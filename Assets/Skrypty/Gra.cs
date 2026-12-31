@@ -229,10 +229,10 @@ public class Gra : MonoBehaviour
         GUI.Box(new Rect(sz - 330, 930, 300, 120), GUIContent.none, ramka);
         GUI.Label(new Rect(sz - 330, 925, 300, 85), $"{(pieszy.Aktywny ? pieszy.Predkosc : rower.Cialo.linearVelocity).magnitude * 3.6f:0}", duzy);
         GUI.Label(new Rect(sz - 330, 1000, 300, 45), "km/h", sredni);
-        GUI.Box(new Rect(30, 25, 360, 92), GUIContent.none, ramka);
+        GUI.Box(new Rect(30, 25, 420, 92), GUIContent.none, ramka);
         GUI.Label(new Rect(48, 30, 310, 42), $"<b>Punkty: {punkty}</b>", maly);
         GUI.Label(new Rect(48, 68, 310, 42), $"Rekord: {rekord}", maly);
-        GUI.Label(new Rect(210, 68, 150, 42), $"Kapsle: {kapsle.Zebrane}/{kapsle.Wszystkie}", maly);
+        GUI.Label(new Rect(262, 68, 188, 42), $"Kapsle: {kapsle.Zebrane}/{kapsle.Wszystkie}", maly);
         if (wyzwania.Trwa >= 0) RysujWyzwanie(sz);
         if (wZjezdzie) Cien(new Rect(sz / 2 - 200, 25, 400, 80), $"{czasZjazdu:0.00} s", duzy, Color.white);
         if (trikCzas > 0) Cien(new Rect(sz / 2 - 700, 210, 1400, 80), trik, duzy, trik == "UPADEK" ? new Color(1, .35f, .25f) : new Color(1, .8f, .25f));

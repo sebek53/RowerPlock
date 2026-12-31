@@ -27,7 +27,7 @@ public class Test
             "park" => (WidokiParku.Length * 1.2f + 1, Enumerable.Range(0, WidokiParku.Length).Select(i => i * 1.2f + 1).ToArray()),
             "bowl" => (16f, new[] { 2f, 2.8f, 3.4f, 4f, 5f, 6f }), "polrura" => (12f, new[] { 1.5f, 2.5f, 3.5f, 5f }), "pump" => (30f, new[] { 3f, 7f, 10f, 18f }), "hopy" => (14f, new[] { 3.5f, 6f, 8.5f, 9.5f }), "schody" => (8f, new[] { 1.5f, 2.6f, 3.2f }),
             "ruchy" => (26f, Enumerable.Range(0, 48).Select(i => i < 24 ? 1.2f + i * .5f : 14.6f + (i - 24) * .45f).ToArray()),
-            "wyzwanie" => (Arg("-trasa", "0") == "3" ? 225f : 62f, new[] { 1.5f, 4f, 8f, 12f, 16f, 20f }), "chodniki" => (3f, new float[0]), "kapsle" => (32f, new[] { .5f, 8.5f }), "ludzie" => (24f, Enumerable.Range(1, 12).Select(i => i * 1.9f).ToArray()), "golebie" => (12f, new[] { 1f, 2.0f, 2.3f, 2.6f, 3f, 3.6f }),
+            "wyzwanie" => (Arg("-trasa", "0") == "3" ? 225f : 62f, new[] { 1.5f, 4f, 8f, 12f, 16f, 20f }), "chodniki" => (3f, new float[0]), "kapsle" => (32f, new[] { .5f, 8.5f, 31f }), "ludzie" => (24f, Enumerable.Range(1, 12).Select(i => i * 1.9f).ToArray()), "golebie" => (12f, new[] { 1f, 2.0f, 2.3f, 2.6f, 3f, 3.6f }),
             "drganie" => (8f, new float[0]), "trawnik" => (20f, new[] { 3f }),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
             "ulica" => (9f, new[] { 0.6f, 3f, 5.5f, 7f }),
