@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>RowerPlock: jazda po Osiedlu Tysiąclecia w Płocku</title>
+<meta name="description" content="Darmowa gra w przeglądarce. Rower, hulajnoga i deskorolka na odwzorowanym Osiedlu Tysiąclecia w Płocku, także ze znajomymi.">
+<meta property="og:title" content="RowerPlock: Osiedle Tysiąclecia">
+<meta property="og:description" content="Rower, hulajnoga i deskorolka na odwzorowanym osiedlu w Płocku. Gra w przeglądarce, także ze znajomymi.">
+<meta property="og:image" content="https://sebek53.github.io/RowerPlock/img/osiedle.jpg">
+<style>
+  :root { --tabliczka: #0f4c9c; --tlo: #f3f5f1; --tekst: #1d262b; --cichy: #55636b; --linia: #cfd6d0; --akcent: #c94f07; --karta: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --tabliczka: #1b5fb8; --tlo: #151b1e; --tekst: #e8edea; --cichy: #a3b0b3; --linia: #33403f; --akcent: #f08a3c; --karta: #1d2529; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 18px/1.6 "Segoe UI", system-ui, sans-serif; }
+  a { color: inherit; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--akcent); outline-offset: 3px; }
+  .srodek { width: min(1080px, 100% - 40px); margin-inline: auto; }
+  header { position: relative; min-height: min(82vh, 760px); display: flex; align-items: flex-end; background: #2b3a2c url(img/osiedle.jpg) center / cover; }
+  header::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, #0b1210d0); }
+  header .srodek { position: relative; z-index: 1; padding: 0 0 48px; color: #fff; }
+  /* Tytuł jak emaliowana tabliczka z nazwą ulicy */
+  h1 { display: inline-block; margin: 0 0 18px; padding: 14px 26px 18px; background: #0f4c9c; border: 3px solid #fff; border-radius: 10px; box-shadow: 0 0 0 4px #0f4c9c, 0 10px 30px #0006; font-size: clamp(28px, 5.4vw, 54px); line-height: 1.1; text-wrap: balance; }
+  h1 small { display: block; font-size: .42em; font-weight: 500; }
+  header p { max-width: 34em; margin: 0 0 24px; font-size: 20px; }
+  .guziki { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .graj { padding: 14px 30px; border-radius: 8px; background: #c94f07; color: #fff; font-weight: 700; font-size: 21px; text-decoration: none; }
+  .graj:hover { background: #a94106; }
+  .pobierz { color: #fff; }
+  section { padding: 56px 0 0; }
+  h2 { margin: 0 0 18px; font-size: 30px; line-height: 1.2; text-wrap: balance; }
+  .pojazdy { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+  .pojazdy li { background: var(--karta); border-radius: 10px; overflow: hidden; }
+  .pojazdy img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+  .pojazdy div { padding: 12px 16px 16px; font-size: 16px; line-height: 1.45; }
+  .pojazdy strong { display: block; font-size: 19px; }
+  .dwa { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 40px; align-items: start; }
+  .dwa img { width: 100%; border-radius: 10px; display: block; }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 9px 18px; }
+  dt { font-weight: 600; } dd { margin: 0; color: var(--cichy); }
+  kbd { display: inline-block; min-width: 1.9em; padding: 0 .45em; border: 1px solid var(--linia); border-bottom-width: 3px; border-radius: 5px; background: var(--karta); font: 600 15px/1.6 inherit; font-family: inherit; text-align: center; color: var(--tekst); }
+  form { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 6px; }
+  label { width: 100%; font-weight: 600; }
+  input { flex: 1 1 200px; min-width: 0; padding: 11px 14px; border: 1px solid var(--linia); border-radius: 8px; background: var(--karta); color: inherit; font: inherit; }
+  button { padding: 11px 20px; border: 0; border-radius: 8px; background: var(--tabliczka); color: #fff; font: 600 17px/1.4 inherit; font-family: inherit; cursor: pointer; }
+  #link { overflow-wrap: anywhere; min-height: 1.6em; }
+  .cichy { color: var(--cichy); font-size: 16px; }
+  footer { margin-top: 64px; padding: 28px 0 48px; border-top: 1px solid var(--linia); color: var(--cichy); font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="srodek">
+    <h1><small>Płock</small>Osiedle Tysiąclecia</h1>
+    <p>Jeździsz po prawdziwym osiedlu odtworzonym z mapy i zdjęć lotniczych. Rowerem, hulajnogą albo deskorolką, samemu lub ze znajomymi.</p>
+    <div class="guziki"><a class="graj" href="gra/">Zagraj w przeglądarce</a><a class="pobierz" href="https://github.com/sebek53/RowerPlock/releases/latest">Pobierz na Windows</a></div>
+  </div>
+</header>
+<main class="srodek">
+  <section>
+    <h2>Na czym jedziesz</h2>
+    <ul class="pojazdy">
+      <li><img src="img/pojazd0.jpg" alt="Chłopak w kasku na niebieskim rowerze" loading="lazy"><div><strong>Rower</strong>Najszybszy, do 55 km/h ze zjazdu. Najlepszy na skatepark.</div></li>
+      <li><img src="img/pojazd1.jpg" alt="Jazda na zwykłej hulajnodze, odpychanie nogą" loading="lazy"><div><strong>Hulajnoga</strong>Odpychasz się nogą. Zwrotna i skoczna.</div></li>
+      <li><img src="img/pojazd2.jpg" alt="Jazda na hulajnodze elektrycznej" loading="lazy"><div><strong>Hulajnoga elektryczna</strong>Sam gaz: 20 km/h, w trybie sport 32 km/h.</div></li>
+      <li><img src="img/pojazd3.jpg" alt="Skok na deskorolce" loading="lazy"><div><strong>Deskorolka</strong>Stoisz bokiem i skaczesz najwyżej.</div></li>
+    </ul>
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Granie ze znajomymi</h2>
+      <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. Działa też między przeglądarką a wersją na Windows.</p>
+      <form id="pokoj"><label for="nazwa">Nazwa pokoju</label><input id="nazwa" maxlength="20" pattern="[A-Za-z0-9\-]+" title="Litery bez polskich znaków, cyfry i myślnik" placeholder="np. blok17" required autocomplete="off"><button>Zrób link</button></form>
+      <p id="link" aria-live="polite"></p>
+      <p class="cichy">Gra wysyła do pokoju tylko pseudonim i ruch pojazdu, przez publiczne serwery, bez szyfrowania między graczami. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
+    </div>
+    <img src="img/razem.jpg" alt="Dwoje graczy na skateparku, nad drugim widać pseudonim" loading="lazy">
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Sterowanie</h2>
+      <dl>
+        <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>jazda, hamowanie i cofanie</dd>
+        <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>skręt, w powietrzu obrót</dd>
+        <dt><kbd>Shift</kbd></dt><dd>szybciej</dd>
+        <dt><kbd>Spacja</kbd></dt><dd>przytrzymaj i puść: skok</dd>
+        <dt><kbd>W</kbd> <kbd>S</kbd> w locie</dt><dd>salto w przód i w tył</dd>
+        <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>beczka</dd>
+        <dt><kbd>F</kbd></dt><dd>jazda na tylnym kole</dd>
+        <dt><kbd>V</kbd></dt><dd>zmiana pojazdu</dd>
+        <dt><kbd>1</kbd> do <kbd>7</kbd></dt><dd>przeniesienie w inne miejsce</dd>
+        <dt><kbd>R</kbd></dt><dd>powrót po upadku</dd>
+        <dt><kbd>J</kbd></dt><dd>jakość obrazu, gdy gra zwalnia</dd>
+        <dt><kbd>M</kbd></dt><dd>menu</dd>
+      </dl>
+      <p class="cichy">Potrzebny jest komputer z klawiaturą. Na telefonie gra się nie nada.</p>
+    </div>
+    <img src="img/ulica.jpg" alt="Ulica na osiedlu: jezdnia, drzewa i jadące auta" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/zgory.jpg" alt="Osiedle z góry: bloki, boiska i aleja między drzewami" loading="lazy">
+    <div>
+      <h2>Co jest prawdziwe</h2>
+      <p>Budynki, ulice, chodniki, boiska i ukształtowanie terenu leżą tam, gdzie w rzeczywistości. Ponad trzy tysiące drzew stoi w miejscach odczytanych ze zdjęcia lotniczego, a adresy pochodzą z mapy.</p>
+      <p>Kolory elewacji, liczba pięter części budynków i gatunki drzew są przybliżone. Skatepark i góra na południe od al. Kobylińskiego są zmyślone i zastępują stojące tam budynki.</p>
+    </div>
+  </section>
+</main>
+<footer><div class="srodek">
+  Dane mapy: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, licencja ODbL. Ortofotomapa i model terenu: Główny Urząd Geodezji i Kartografii, <a href="https://www.geoportal.gov.pl/">geoportal.gov.pl</a>.<br>
+  <a href="https://github.com/sebek53/RowerPlock">Kod gry na GitHubie</a>
+</div></footer>
+<script>
+  // Link do gry z nazwą pokoju; te same zasady co w grze: małe litery, cyfry, myślnik
+  document.getElementById('pokoj').addEventListener('submit', e => {
+    e.preventDefault();
+    const p = document.getElementById('nazwa').value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (!p) return;
+    const adres = new URL('gra/?pokoj=' + p, location.href).href, a = Object.assign(document.createElement('a'), { href: adres, textContent: adres });
+    document.getElementById('link').replaceChildren('Wyślij znajomym: ', a);
+  });
+</script>
+</body>
+</html>

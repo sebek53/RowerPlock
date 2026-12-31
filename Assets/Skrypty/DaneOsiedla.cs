@@ -25,6 +25,14 @@ public class DaneOsiedla
         return (maska[(j * maskaN + i) >> 3] >> (i & 7) & 1) != 0;
     }
 
+    /// <summary>Usuwa trawę z prostokąta.</summary>
+    public void Wytnij(Bounds b)
+    {
+        int i0 = Mathf.FloorToInt((-b.max.x - maskaX) * 2), i1 = Mathf.CeilToInt((-b.min.x - maskaX) * 2), j0 = Mathf.FloorToInt((-b.max.z - maskaY) * 2), j1 = Mathf.CeilToInt((-b.min.z - maskaY) * 2);
+        for (int j = Mathf.Max(0, j0); j < Mathf.Min(maskaN, j1); j++)
+            for (int i = Mathf.Max(0, i0); i < Mathf.Min(maskaN, i1); i++) { int k = j * maskaN + i; maska[k >> 3] &= (byte)~(1 << (k & 7)); }
+    }
+
     public float Teren(float x, float z)
     {
         float a = Mathf.Clamp((-x - terenX) / terenKrok, 0, terenNx - 1.001f), b = Mathf.Clamp((-z - terenY) / terenKrok, 0, terenNy - 1.001f);

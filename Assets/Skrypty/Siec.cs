@@ -99,7 +99,7 @@ public class Siec : MonoBehaviour
         if (!gracze.TryGetValue(kto, out var z))
         {
             if (gracze.Count >= MaxGraczy) return;
-            z = Instantiate(wzor); z.gameObject.SetActive(true); gracze[kto] = z;
+            z = Instantiate(wzor); z.gameObject.SetActive(true); gracze[kto] = z; z.UstawKolor(kto);
             Debug.Log("[SIEC] dołączył gracz");
         }
         z.Nick = CzystyNick(Encoding.UTF8.GetString(d, od + Stale, ile - Stale));

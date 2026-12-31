@@ -141,10 +141,10 @@ public class Jezdziec : MonoBehaviour
         else odbicie = Vector3.Lerp(tyl, prawa, (f - 0.62f) / 0.38f) + Vector3.up * (0.13f * Mathf.Sin((f - 0.62f) / 0.38f * Mathf.PI));
         prawa = Vector3.Lerp(prawa, odbicie, pchanie); prawa = Vector3.Lerp(prawa, new Vector3(bok, 0, -0.02f), postoj);
 
-        float pochyl = Mathf.Lerp(deska ? 6 : 9, deska ? 30 : 38, c) + 9 * pchanie - 8 * manual;
+        float pochyl = Mathf.Lerp(deska ? 6 : 9, deska ? 30 : 46, c) + 9 * pchanie - 8 * manual;
         Quaternion obrot = Quaternion.Euler(0, zwrot, 0);
         Quaternion Cz(float ile) => obrot * Quaternion.Euler(pochyl * ile, 0, 0);
-        Vector3 biodra = new Vector3(0.03f * pchanie + 0.05f * postoj, h + kosci["Miednica"].poz.y - 0.035f - 0.27f * c - 0.06f * pchanie, (deska ? 0 : -0.06f) - 0.10f * c - 0.16f * manual)
+        Vector3 biodra = new Vector3(0.03f * pchanie + 0.05f * postoj, h + kosci["Miednica"].poz.y - 0.035f - 0.23f * c - 0.06f * pchanie, (deska ? 0 : -0.06f) - 0.10f * c - 0.16f * manual)
                          - obrot * Vector3.forward * (deska ? 0.03f + 0.1f * c : 0);
         Ustaw("Miednica", Cz(0.35f)); kosci["Miednica"].t.position = modelRoweru.TransformPoint(biodra);
         Ustaw("Kregoslup", Cz(0.7f)); Ustaw("Klatka", Cz(1)); Ustaw("Szyja", Quaternion.Euler(0, zwrot * 0.45f, 0) * Quaternion.Euler(pochyl * 0.5f, 0, 0));

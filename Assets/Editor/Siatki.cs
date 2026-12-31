@@ -59,14 +59,14 @@ public class Siatki : ScriptableObject
         }
     }
 
-    /// <summary>Kępka trawy: siedem wygiętych źdźbeł; czerwień wierzchołka to wysokość na źdźble.</summary>
+    /// <summary>Kępka trawy: szesnaście wygiętych źdźbeł; czerwień wierzchołka to wysokość na źdźble.</summary>
     public static Mesh Kepka()
     {
         var los = new System.Random(3); float L(float a, float b) => a + (b - a) * (float)los.NextDouble();
         var v = new List<Vector3>(); var k = new List<Color32>(); var t = new List<int>();
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 16; i++)
         {
-            float kat = L(0, 6.28f), wys = L(.07f, .15f), sz = L(.006f, .011f); var o = new Vector3(L(-.13f, .13f), 0, L(-.13f, .13f)); var bok = new Vector3(Mathf.Cos(kat), 0, Mathf.Sin(kat)); var zgiecie = new Vector3(-bok.z, 0, bok.x) * L(.02f, .07f); int s = v.Count;
+            float kat = L(0, 6.28f), wys = L(.08f, .19f), sz = L(.006f, .012f); var o = new Vector3(L(-.2f, .2f), 0, L(-.2f, .2f)); var bok = new Vector3(Mathf.Cos(kat), 0, Mathf.Sin(kat)); var zgiecie = new Vector3(-bok.z, 0, bok.x) * L(.02f, .07f); int s = v.Count;
             v.Add(o - bok * sz); v.Add(o + bok * sz); v.Add(o - bok * sz * .7f + zgiecie * .35f + Vector3.up * wys * .6f); v.Add(o + bok * sz * .7f + zgiecie * .35f + Vector3.up * wys * .6f); v.Add(o + zgiecie + Vector3.up * wys);
             foreach (byte c in new byte[] { 0, 0, 150, 150, 255 }) k.Add(new Color32(c, 0, 0, 255));
             foreach (int x in new[] { 0, 2, 1, 1, 2, 3, 2, 4, 3 }) t.Add(s + x);

@@ -5,7 +5,7 @@ using UnityEngine;
 [DefaultExecutionOrder(-50)]
 public class Gra : MonoBehaviour
 {
-    public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec;
+    public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec; public Jakosc jakosc;
     public string[] nazwyStartow; public Vector3[] starty; public float[] katy; public Vector3[] zjazd; public Vector3 przesuniecie;
 
     // Punkty i triki
@@ -104,6 +104,7 @@ public class Gra : MonoBehaviour
         rower.we = w;
         if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.JoystickButton3)) Wroc();
         for (int i = 0; i < starty.Length; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) Teleport(i);
+        if (Input.GetKeyDown(KeyCode.J)) Komunikat("Jakość obrazu: " + jakosc.Nastepny());
         if (Input.GetKeyDown(KeyCode.C)) kamera.Zmien();
         if (Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.Tab)) pomoc = !pomoc;
         if (Input.GetKeyDown(KeyCode.T)) { rower.asysta = !rower.asysta; Komunikat(rower.asysta ? "Pomoc w locie włączona" : "Pomoc w locie wyłączona"); }
@@ -165,6 +166,7 @@ public class Gra : MonoBehaviour
 
     void OnGUI()
     {
+        if (test != null && test.BezNapisow) return;
         if (duzy == null)
         {
             tlo = Kolor(new Color(0.03f, 0.05f, 0.08f, 0.62f)); pasek = Kolor(new Color(1f, 0.55f, 0.1f));
@@ -203,7 +205,7 @@ public class Gra : MonoBehaviour
             $"<b>{rower.Dane.nazwa.ToUpper()}</b>\n<b>W</b> {(rower.Dane.naped ? "gaz" : rower.typ == Typ.Rower ? "pedałuj" : "odpychaj się")}     <b>Shift</b> szybciej     <b>S</b> hamuj, potem cofaj\n<b>A / D</b> skręt     <b>{KlawiszManual}</b> jazda na tylnym kole\n" +
             "<b>Spacja</b> przytrzymaj i puść: skok\n\n<b>W POWIETRZU</b>\n<b>S</b> salto w tył     <b>W</b> salto w przód (wciśnij w locie)\n<b>A / D</b> obrót     <b>Q / E</b> beczka\n" +
             "Puść klawisze przed lądowaniem, pojazd się wyrówna.\n\n<b>MIEJSCA</b>\n<b>1</b> aleja spacerowa     <b>2</b> skwer z fontanną     <b>3</b> wieżowce\n<b>4</b> ul. Hermana     <b>5</b> skatepark     <b>6</b> wieża startowa\n<b>7</b> góra, zjazd na czas\n\n" +
-            "<b>V</b> pojazd     <b>R</b> powrót     <b>C</b> kamera     <b>T</b> pomoc w locie\n<b>H</b> ukryj     <b>M</b> menu" + (Przegladarka ? "" : "     <b>F11</b> pełny ekran"), maly);
+            "<b>V</b> pojazd     <b>R</b> powrót     <b>C</b> kamera     <b>T</b> pomoc w locie\n<b>J</b> jakość obrazu     <b>H</b> ukryj     <b>M</b> menu" + (Przegladarka ? "" : "     <b>F11</b> pełny ekran"), maly);
     }
 
     // ------------------------------------------------------------ menu i gracze

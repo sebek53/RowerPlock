@@ -30,6 +30,7 @@ public class Test
             "widoki" => (Widoki.Length * 1.5f + 1, Enumerable.Range(0, Widoki.Length).Select(i => i * 1.5f + 1.2f).ToArray()),
             "siec" => (24f, new[] { 8f, 11f, 14f, 17f, 20f }),
             "menu" => (4f, new[] { 3f }),
+            "bok" => (8f, new[] { 1.0f, 3f, 3.25f, 3.5f, 5.9f, 6.35f }),
             _ => (6f, new[] { 1f })
         };
         switch (n)
@@ -41,6 +42,7 @@ public class Test
             case "auto": var au = Object.FindObjectsByType<Ruch>()[0]; g.Postaw(au.Punkt(au.S + 60), 90); break;
             case "siec": g.Teleport(4); g.siec.Dolacz(Arg("-nick", "Test"), Arg("-pokoj", "test-lokalny")); break;
             case "menu": g.OtworzMenu(true); break;
+            case "bok": g.Postaw(P(-10, 90), 0); break;
             case "skret": g.Postaw(P(-10, 90), 0); break;
             case "upadek": g.Postaw(P(-12, 122), 270); break;
         }
@@ -84,6 +86,12 @@ public class Test
             g.kamera.enabled = false; var w0 = Widoki[Mathf.Min(Widoki.Length - 1, (int)(t / 1.5f))]; var kam = Camera.main.transform; kam.GetComponent<Camera>().fieldOfView = 60;
             kam.SetPositionAndRotation(new Vector3(w0[0], Otoczenie.Dane.Teren(w0[0], w0[2]) + w0[1], w0[2]), Quaternion.Euler(w0[4], w0[3], 0));
         }
+        if (nazwa == "bok")
+        {
+            // Zdjęcia postawy z bliska: stojąc, w czasie odpychania i w skoku
+            g.kamera.enabled = false; var kam = Camera.main.transform; Vector3 c = r.transform.position + Vector3.up * .8f, od = Quaternion.Euler(0, r.transform.eulerAngles.y, 0) * new Vector3(2.4f, .25f, 1.1f);
+            kam.SetPositionAndRotation(c + od, Quaternion.LookRotation(-od)); kam.GetComponent<Camera>().fieldOfView = 48;
+        }
         if (t > koniec) Koniec();
 
         var w = new Polecenia();
@@ -96,6 +104,7 @@ public class Test
             case "skret": w.gaz = t < 8 ? 0.6f : 0; w.skret = t < 2 ? 0 : t < 5 ? 1 : -1; break;
             case "osiedle": w.gaz = 1; w.sprint = t > 8; w.skret = Mathf.Sin(t * .9f) * .12f; w.skok = t > 11 && t < 11.4f; break;
             case "siec": w.gaz = t > 3 ? .8f : 0; w.skret = t > 5 ? (Arg("-nick", "") == "A" ? 1 : .8f) : 0; w.skok = Mathf.Repeat(t, 4) < .4f; break;
+            case "bok": w.gaz = t > 1.5f && t < 5 ? 1 : 0; w.skok = t > 5.4f && t < 5.8f; break;
             case "wieza": w.gaz = t < 2.0f ? 1 : 0; break;
             case "salto":
                 w.gaz = t < 2.2f ? 1 : 0; w.skok = r.NaZiemi && t > 1.8f && Z > 111.6f;
@@ -108,6 +117,7 @@ public class Test
         return w;
     }
     float obrot;
+    public bool BezNapisow => nazwa == "widoki" || nazwa == "bok" || Arg("-czysto", "") != "";
     public bool Reczny => nazwa == "klawisze";
 
     /// <summary>Jedzie po osi trasy zjazdowej, hamując przed zakrętami.</summary>

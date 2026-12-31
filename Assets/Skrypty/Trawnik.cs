@@ -11,14 +11,16 @@ public class Trawnik : MonoBehaviour
 
     void Start()
     {
-        kam = Camera.main.transform; if (Otoczenie.Slaby) odstep *= 1.35f;
+        kam = Camera.main.transform; if (Jakosc.Przegladarka) odstep *= 1.3f;
         int n = Mathf.CeilToInt(Mathf.PI * (zasieg + 3) * (zasieg + 3) / (odstep * odstep) / NaRaz) + 1;
         m = new Matrix4x4[n][]; ile = new int[n]; for (int i = 0; i < n; i++) m[i] = new Matrix4x4[NaRaz];
-        material.SetFloat("_Zasieg", zasieg);
+        zasieg = 0;
     }
 
     void LateUpdate()
     {
+        if (zasieg != Jakosc.Teraz.trawa) { zasieg = Jakosc.Teraz.trawa; material.SetFloat("_Zasieg", zasieg); srodek = Vector3.one * 1e6f; }
+        if (zasieg <= 0) return;
         // Środek lekko przed kamerą, bo tam trawa jest widoczna
         Vector3 p = kam.position + Vector3.ProjectOnPlane(kam.forward, Vector3.up).normalized * (zasieg * .55f);
         Shader.SetGlobalVector(Srodek, p);

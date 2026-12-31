@@ -14,6 +14,18 @@ public class Zdalny : Jazda
 
     void Awake() { jez = GetComponent<Jezdziec>(); OstatniPakiet = Time.realtimeSinceStartup; }
 
+    /// <summary>Kolor koszulki wynika z identyfikatora, więc u wszystkich jest taki sam.</summary>
+    public void UstawKolor(string id)
+    {
+        int h = 0; foreach (char c in id) h = h * 31 + c;
+        var blok = new MaterialPropertyBlock(); blok.SetColor("_Color", Color.HSVToRGB((h & 255) / 255f, .75f, .8f));
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+        {
+            var m = r.sharedMaterials;
+            for (int i = 0; i < m.Length; i++) if (m[i] && m[i].name == "Koszulka") r.SetPropertyBlock(blok, i);
+        }
+    }
+
     public void Przyjmij(Stan s)
     {
         // Ten sam pakiet przychodzi z dwóch serwerów; bierzemy pierwszy i tylko nowsze

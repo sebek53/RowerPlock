@@ -243,7 +243,7 @@ public static class Budowa
         UnityEngine.Object.DestroyImmediate(wzor.GetComponent<Rower>()); UnityEngine.Object.DestroyImmediate(wzor.GetComponent<Rigidbody>()); wzor.SetActive(false);
 
         // Drzewa, trawa i tabliczki
-        var ot = new GameObject("Otoczenie"); var oto = ot.AddComponent<Otoczenie>(); oto.gracz = rower;
+        var ot = new GameObject("Otoczenie"); var oto = ot.AddComponent<Otoczenie>(); oto.gracz = rower; oto.bezTrawy = miasto.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith("Park_")).Select(r => r.bounds).ToArray();
         oto.json = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Modele/osiedle.json"); oto.maska = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Modele/maska_trawy.bytes");
         Mesh Sd(string g, string c, int l) => siatki.TryGetValue($"Drzewo_{g}_{c}_{l}", out var x) ? x : null; string[] gatunki = { "lipa", "klon", "brzoza", "swierk", "krzew" };
         var las = ot.AddComponent<Las>(); las.lisc = gatunki.SelectMany(g => Enumerable.Range(0, 3).Select(l => Sd(g, "lisc", l))).ToArray(); las.pien = gatunki.SelectMany(g => Enumerable.Range(0, 3).Select(l => Sd(g, "pien", l))).ToArray();
@@ -258,7 +258,7 @@ public static class Budowa
         new GameObject("Dzwiek").AddComponent<Dzwiek>().rower = rower;
         var gra = new GameObject("Gra").AddComponent<Gra>();
         gra.rower = rower; gra.jezdziec = jez; gra.kamera = k;
-        var siec = new GameObject("Siec").AddComponent<Siec>(); siec.rower = rower; siec.wzor = zdalny; gra.siec = siec; gra.przesuniecie = przes;
+        var siec = new GameObject("Siec").AddComponent<Siec>(); siec.rower = rower; siec.wzor = zdalny; gra.siec = siec; gra.jakosc = ot.AddComponent<Jakosc>(); gra.przesuniecie = przes;
         // Najpierw miejsca na osiedlu, potem skatepark, wieża i góra
         var park = mapa.starty.Skip(1).ToArray();
         gra.nazwyStartow = os.starty.Concat(park).Select(x => x.nazwa).ToArray(); gra.katy = os.starty.Concat(park).Select(x => x.kat).ToArray();

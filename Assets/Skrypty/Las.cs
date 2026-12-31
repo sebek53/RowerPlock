@@ -46,14 +46,14 @@ public class Las : MonoBehaviour
     {
         if ((czasPni -= Time.deltaTime) < 0) { czasPni = .2f; UstawPnie(); }
         GeometryUtility.CalculateFrustumPlanes(kam, stozek);
-        Vector3 oko = kam.transform.position; float dal = kam.farClipPlane, wsp = Otoczenie.Slaby ? .7f : 1;
+        Vector3 oko = kam.transform.position; float dal = kam.farClipPlane, wsp = Jakosc.Teraz.drzewa;
         for (int i = 0; i < drzewa.Length; i++)
         {
             ref var d = ref drzewa[i];
             float odl = (d.p - oko).magnitude;
             if (odl > (d.gat == Krzew ? 220 * wsp : dal)) continue;
             // Blisko rysuj także drzewa za plecami, bo rzucają cień w kadr
-            if (odl > 45 && !Widac(d.p + Vector3.up * d.r * .8f, d.r * 1.6f)) continue;
+            if (odl > (Jakosc.Teraz.cienie > 0 ? 45 : 12) && !Widac(d.p + Vector3.up * d.r * .8f, d.r * 1.6f)) continue;
             int lod = odl < 38 * wsp ? 0 : odl < 120 * wsp ? 1 : 2, w = d.gat * Poziomy + lod; var x = wiadra[w];
             x.m[x.n] = d.m; x.k[x.n] = d.kolor; if (++x.n == NaRaz) Rysuj(w);
         }

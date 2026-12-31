@@ -1,5 +1,7 @@
 // WebSocket dla wersji przeglądarkowej: C# odpytuje kolejkę odebranych ramek
 mergeInto(LibraryManager.library, {
+  // Rozdzielczość obrazu względem ekranu; mniejsza odciąża słabe karty graficzne
+  UstawPiksele: function (ile) { Module.devicePixelRatio = Math.min(window.devicePixelRatio || 1, ile); },
   $Gniazda: { lista: [] },
   GniazdoOtworz__deps: ['$Gniazda'],
   GniazdoOtworz: function (adres) {
