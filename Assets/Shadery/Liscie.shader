@@ -32,10 +32,11 @@ Shader "Rower/Liscie"
             o.kol = v.color;
         }
         // Światło przechodzi przez liście, więc strona zacieniona nie jest czarna
-        half4 LightingLisc(SurfaceOutput s, half3 l, half at)
+        half4 LightingLisc(SurfaceOutput s, half3 l, half3 v, half at)
         {
             half d = saturate(dot(s.Normal, l) * 0.5 + 0.5);
-            return half4(s.Albedo * _LightColor0.rgb * d * at, 1);
+            half pod = pow(saturate(dot(-v, l)), 3) * .9;      // pod słońce korona świeci na żółtozielono
+            return half4(s.Albedo * _LightColor0.rgb * (d + pod * half3(1.1, 1, .45)) * at, 1);
         }
         void surf(Input i, inout SurfaceOutput o)
         {
@@ -51,8 +52,10 @@ Shader "Rower/Liscie"
             #endif
             clip(t.a - _Odciecie);
             o.Albedo = t.rgb * i.kol.rgb * UNITY_ACCESS_INSTANCED_PROP(Props, _Kolor).rgb; o.Alpha = 1;
+            // Prawdziwe liście są mniej jaskrawe niż na teksturze
+            o.Albedo = lerp(dot(o.Albedo, half3(.3, .59, .11)).xxx, o.Albedo, .80) * half3(1.04, 1, .98);
             // Światło nieba przebija przez koronę, więc od spodu liście nie są czarne
-            o.Emission = o.Albedo * half3(.30, .36, .20);
+            o.Emission = o.Albedo * half3(.20, .23, .15);
         }
         ENDCG
     }

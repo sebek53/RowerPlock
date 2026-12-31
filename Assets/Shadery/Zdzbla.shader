@@ -1,7 +1,7 @@
 // Kępki trawy rysowane wokół gracza; na brzegu zasięgu chowają się w ziemi
 Shader "Rower/Zdzbla"
 {
-    Properties { _Dol ("Kolor przy ziemi", Color) = (0.115,0.18,0.045,1) _Gora ("Kolor końcówek", Color) = (0.36,0.52,0.15,1) _Zasieg ("Zasięg", Float) = 26 }
+    Properties { _Dol ("Kolor przy ziemi", Color) = (0.112,0.152,0.05,1) _Gora ("Kolor końcówek", Color) = (0.35,0.44,0.17,1) _Zasieg ("Zasięg", Float) = 26 }
     SubShader
     {
         Tags { "RenderType"="Opaque" }

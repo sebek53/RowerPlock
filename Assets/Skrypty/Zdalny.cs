@@ -26,12 +26,7 @@ public class Zdalny : Jazda
     public void UstawKolor(string id)
     {
         int h = 0; foreach (char c in id) h = h * 31 + c;
-        var blok = new MaterialPropertyBlock(); blok.SetColor("_Color", Color.HSVToRGB((h & 255) / 255f, .75f, .8f));
-        foreach (var r in GetComponentsInChildren<Renderer>(true))
-        {
-            var m = r.sharedMaterials;
-            for (int i = 0; i < m.Length; i++) if (m[i] && m[i].name == "Koszulka") r.SetPropertyBlock(blok, i);
-        }
+        Color k = Color.HSVToRGB((h & 255) / 255f, .75f, .8f); jez.UstawKolor(k, Color.Lerp(k, Color.white, .15f));
     }
 
     /// <summary>Zwraca false, gdy stan jest powtórzony albo starszy.</summary>
@@ -57,7 +52,7 @@ public class Zdalny : Jazda
         Stan a = bufor[i], b = bufor[Mathf.Min(i + 1, bufor.Count - 1)]; float u = b.czas > a.czas ? Mathf.Clamp01((t - a.czas) / (b.czas - a.czas)) : 0;
         if (a.pieszo != b.pieszo) { a = b; u = 1; }          // zejście i wsiadanie bez przelotu w powietrzu
         Vector3 p = Vector3.Lerp(a.p, b.p, u); if (i == bufor.Count - 1) p += a.v * Mathf.Clamp(t - a.czas, 0, .3f);
-        Quaternion q = Quaternion.Slerp(a.q, b.q, u); ZmienChod(a.pieszo);
+        Quaternion q = Quaternion.Slerp(a.q, b.q, u); ZmienChod(a.pieszo); jez.UstawPostac((a.flagi & 32) != 0 ? 1 : 0);
         if (a.pieszo) { Idz(a, b, u, p, q); return; }
         Trik = a.akcja == b.akcja ? a.akcja : 0; PostepTriku = Mathf.Lerp(a.postep, b.postep, u);
         transform.SetPositionAndRotation(p, q);

@@ -82,7 +82,7 @@ public static class Budowa
             i.globalScale = 1; i.useFileScale = true; i.importAnimation = false; i.importCameras = i.importLights = false;
             i.importNormals = ModelImporterNormals.Import; i.importTangents = ModelImporterTangents.CalculateMikk;
             i.meshCompression = ModelImporterMeshCompression.Off; i.isReadable = true; i.preserveHierarchy = true; i.generateSecondaryUV = false;
-            i.animationType = s.Contains("Postac") ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+            i.animationType = s.Contains("Chlopiec") || s.Contains("Dziewczyna") ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             i.optimizeGameObjects = false; i.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             i.SaveAndReimport();
         }
@@ -132,7 +132,8 @@ public static class Budowa
             m.mainTexture = d.tex == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{d.tex}.png"); m.color = d.tex == null ? Color.white : Wyrownanie(d.tex);
             m.SetTexture("_Normalna", d.tex == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{d.tex}_n.png")); m.SetFloat("_Sila", d.tex == "asfalt" ? .6f : 1);
         }
-        mat["O_Trawa"].color = (new Color(.105f, .165f, .040f) * mat["O_Trawa"].color.linear).gamma;        // siatka trawnika ma białe wierzchołki
+        mat["O_Trawa"].color = (new Color(.108f, .142f, .046f) * mat["O_Trawa"].color.linear).gamma;        // siatka trawnika ma białe wierzchołki
+        mat["O_Plyty"].color *= .88f; mat["O_Plyty"].SetFloat("_Sila", 1.3f); mat["O_Kostka"].SetFloat("_Sila", 1.4f); mat["O_Elewacja"].SetFloat("_Sila", 1.4f);
         mat["O_Tab_niebieska"].color = new Color(.05f, .22f, .55f); mat["O_Tab_biala"].color = new Color(.93f, .93f, .90f); mat["O_Tab_zielona"].color = new Color(.05f, .50f, .25f);
         foreach (var (n, tex) in new[] { ("O_Liscie", "lisc"), ("O_Igly", "igly") })
         {
@@ -140,6 +141,11 @@ public static class Budowa
             var i = (TextureImporter)AssetImporter.GetAtPath($"Assets/Tekstury/{tex}.png"); i.alphaIsTransparency = true; i.mipMapsPreserveCoverage = true; i.alphaTestReferenceValue = .4f; i.wrapMode = TextureWrapMode.Clamp; i.SaveAndReimport();
             NowyMaterial(n, "Rower/Liscie").mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{tex}.png");
         }
+        foreach (var n in new[] { "Chlopiec", "Dziewczyna" }) foreach (var c in new[] { "cialo", "glowa" })
+        {
+            var m = NowyMaterial($"{n}_{c}", "Rower/Postac"); m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{c}.png"); m.SetTexture("_Normalna", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{c}_n.png")); m.SetFloat("_Skora", c == "glowa" ? 1 : 0);
+        }
+        NowyMaterial("Kask", "Standard").color = new Color(.07f, .075f, .085f); mat["Kask"].SetFloat("_Glossiness", .62f);
         NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); NowyMaterial("O_Auto", "Rower/Auto"); NowyMaterial("Ekran", "Rower/Ekran"); AssetDatabase.SaveAssets();
     }
 
@@ -177,18 +183,22 @@ public static class Budowa
 
     static Vector3 W(float[] p, int i = 0) => new Vector3(p[i], p[i + 1], p[i + 2]);
 
+    // Cała scena jest ciemniejsza o ten mnożnik, a krzywa filmowa w Ekran.shader przywraca jasność bez przepaleń
+    const float Swiatlo = .62f;
+    static Color Ciemniej(float r, float g, float b) => (new Color(r, g, b).linear * Swiatlo).gamma;
+
     static void ZlozScene(Mapa mapa, Osiedle os)
     {
         var sc = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         // Światło, niebo, mgła
         var sl = new GameObject("Slonce").AddComponent<Light>();
-        sl.type = LightType.Directional; sl.intensity = 1.25f; sl.color = new Color(1, .94f, .84f); sl.shadows = LightShadows.Soft; sl.shadowBias = .03f; sl.shadowNormalBias = .3f;
+        sl.type = LightType.Directional; sl.intensity = 1.35f * Swiatlo; sl.color = new Color(1, .93f, .80f); sl.shadows = LightShadows.Soft; sl.shadowBias = .03f; sl.shadowNormalBias = .3f;
         sl.transform.rotation = Quaternion.Euler(44, 145, 0);
         var niebo = NowyMaterial("Niebo", "Rower/Niebo"); niebo.SetTexture("_Chmury", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Tekstury/chmury.png"));
         RenderSettings.skybox = niebo; RenderSettings.sun = sl; RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.56f, .66f, .80f); RenderSettings.ambientEquatorColor = new Color(.46f, .49f, .50f); RenderSettings.ambientGroundColor = new Color(.24f, .24f, .20f);
-        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = .0022f; RenderSettings.fogColor = new Color(.70f, .79f, .88f);
+        RenderSettings.ambientSkyColor = Ciemniej(.56f, .65f, .78f); RenderSettings.ambientEquatorColor = Ciemniej(.44f, .47f, .48f); RenderSettings.ambientGroundColor = Ciemniej(.25f, .24f, .20f);
+        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = .0022f; RenderSettings.fogColor = Ciemniej(.72f, .79f, .86f);
 
         // Osiedle z ortofotomapy: osobno siatki widoczne i kolizje
         var przes = W(os.przesuniecie); var osiedle = new GameObject("Osiedle");
@@ -220,18 +230,18 @@ public static class Budowa
         // Rower z fizyką
         var rg = new GameObject("Rower") { layer = 8 };
         rg.AddComponent<Rigidbody>(); var rower = rg.AddComponent<Rower>(); var jez = rg.AddComponent<Jezdziec>();
-        var model = Wstaw("Rower", rg.transform); model.name = "Model"; var post = Wstaw("Postac", model.transform);
+        var model = Wstaw("Rower", rg.transform); model.name = "Model"; var postacie = new[] { "Chlopiec", "Dziewczyna" }.Select(n => Wstaw(n, model.transform)).ToArray();
         foreach (var t in rg.GetComponentsInChildren<Transform>()) t.gameObject.layer = 8;
         foreach (var s in rg.GetComponentsInChildren<SkinnedMeshRenderer>()) { s.updateWhenOffscreen = true; s.quality = SkinQuality.Bone4; }
         foreach (var a in rg.GetComponentsInChildren<Animator>()) UnityEngine.Object.DestroyImmediate(a);
         Transform Cz(string n) => model.GetComponentsInChildren<Transform>().First(x => x.name == n);
-        rower.model = model.transform; jez.rower = rower; jez.postac = post.transform; jez.modelRoweru = model.transform;
+        rower.model = model.transform; jez.rower = rower; jez.postacie = postacie.Select(x => x.transform).ToArray(); jez.modelRoweru = model.transform;
         jez.ster = Cz("Ster"); jez.koloP = Cz("KoloP"); jez.koloT = Cz("KoloT"); jez.korby = Cz("Korby"); jez.pedalL = Cz("PedalL"); jez.pedalR = Cz("PedalR");
         foreach (var t in model.GetComponentsInChildren<Transform>()) if (t.parent == model.transform || t.name.Contains("Dlon") || t.name == "Miednica")
             Debug.Log($"[BUDOWA] {t.name} poz={t.position:0.000} rot={t.eulerAngles:0} skala={t.lossyScale:0.00}");
 
         // Widoczne części każdego pojazdu w osobnym węźle, włączany jest jeden
-        var czesci = new List<Transform>(); foreach (Transform t in model.transform) if (t != post.transform) czesci.Add(t);
+        var czesci = new List<Transform>(); foreach (Transform t in model.transform) if (postacie.All(x => x.transform != t)) czesci.Add(t);
         Transform Zestaw(string n) { var z = new GameObject(n) { layer = 8 }.transform; z.SetParent(model.transform, false); return z; }
         var zestawy = new List<Transform> { Zestaw("Zestaw_Rower") }; foreach (var t in czesci) t.SetParent(zestawy[0], true);
         foreach (var o in os.pojazdy)
@@ -278,6 +288,14 @@ public static class Budowa
         var gra = new GameObject("Gra").AddComponent<Gra>();
         gra.rower = rower; gra.jezdziec = jez; gra.kamera = k; gra.pieszy = pieszy; gra.boiska = boiska;
         var siec = new GameObject("Siec").AddComponent<Siec>(); siec.rower = rower; siec.wzor = zdalny; siec.pieszy = pieszy; siec.boiska = boiska; siec.kamienie = kamienie; gra.siec = siec; gra.jakosc = ot.AddComponent<Jakosc>(); gra.przesuniecie = przes;
+        // Życie na osiedlu: wyzwania, kapsle, przechodnie i gołębie
+        var zycie = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Modele/zycie.json"); var zg = new GameObject("Zycie"); NowyMaterial("Znacznik", "Rower/Znacznik");
+        var wyz = zg.AddComponent<Wyzwania>(); wyz.rower = rower; wyz.gra = gra; wyz.json = zycie; wyz.material = mat["Znacznik"]; gra.wyzwania = wyz;
+        var kap = zg.AddComponent<Kapsle>(); kap.rower = rower; kap.pieszy = pieszy; kap.gra = gra; kap.json = zycie; kap.siatka = Nowa(Siatki.Kapsel()); kap.material = mat["O_Auto"]; gra.kapsle = kap;
+        var gol = zg.AddComponent<Golebie>(); gol.rower = rower; gol.pieszy = pieszy; gol.json = zycie; gol.tulow = Nowa(Siatki.Golab()); gol.skrzydlo = Nowa(Siatki.Skrzydlo()); gol.material = mat["O_Auto"];
+        var czl = new GameObject("Wzor_przechodnia"); var przechodzien = czl.AddComponent<Przechodzien>(); var jp = czl.AddComponent<Jezdziec>(); jp.rower = przechodzien; jp.postacie = new[] { "Chlopiec", "Dziewczyna" }.Select(n => Wstaw(n + "_przechodzien", czl.transform).transform).ToArray();
+        foreach (var a in czl.GetComponentsInChildren<Animator>()) UnityEngine.Object.DestroyImmediate(a); czl.SetActive(false);
+        var prz = zg.AddComponent<Przechodnie>(); prz.rower = rower; prz.pieszy = pieszy; prz.json = zycie; prz.wzor = przechodzien;
         // Najpierw miejsca na osiedlu, potem skatepark, wieża i góra
         var park = mapa.starty.Skip(1).ToArray();
         gra.nazwyStartow = os.starty.Concat(park).Select(x => x.nazwa).ToArray(); gra.katy = os.starty.Concat(park).Select(x => x.kat).ToArray();

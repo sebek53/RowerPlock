@@ -5,7 +5,7 @@ using UnityEngine;
 [DefaultExecutionOrder(-50)]
 public class Gra : MonoBehaviour
 {
-    public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec; public Jakosc jakosc; public Pieszy pieszy; public Boiska boiska;
+    public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec; public Jakosc jakosc; public Pieszy pieszy; public Boiska boiska; public Wyzwania wyzwania; public Kapsle kapsle;
     public string[] nazwyStartow; public Vector3[] starty; public float[] katy; public Vector3[] zjazd; public Vector3 przesuniecie;
 
     // Punkty i triki
@@ -199,7 +199,13 @@ public class Gra : MonoBehaviour
         }
     }
 
-    void Komunikat(string s, float t = 2.5f) { komunikat = s; komunikatCzas = t; }
+    /// <summary>Test nie nadpisuje rekordów gracza.</summary>
+    public bool Zapisuje => !Test.Uruchomiony;
+    public void Nagroda(string opis, int pkt) { Dopisz(pkt); trik = $"{opis}   +{pkt}"; trikCzas = 2.6f; }
+    /// <summary>Wygląd postaci z ustawień: wybrana osoba, a za komplet kapsli złoty kask.</summary>
+    public void UbierzPostac() { jezdziec.UstawPostac(rower.postac); jezdziec.UstawKolor(null, kapsle.Wszystkie > 0 && kapsle.Komplet ? new Color(1, .70f, .15f) : new Color(.07f, .075f, .085f)); }
+
+    public void Komunikat(string s, float t = 2.5f) { komunikat = s; komunikatCzas = t; }
 
     void OnGUI()
     {
@@ -223,9 +229,11 @@ public class Gra : MonoBehaviour
         GUI.Box(new Rect(sz - 330, 930, 300, 120), GUIContent.none, ramka);
         GUI.Label(new Rect(sz - 330, 925, 300, 85), $"{(pieszy.Aktywny ? pieszy.Predkosc : rower.Cialo.linearVelocity).magnitude * 3.6f:0}", duzy);
         GUI.Label(new Rect(sz - 330, 1000, 300, 45), "km/h", sredni);
-        GUI.Box(new Rect(30, 25, 330, 92), GUIContent.none, ramka);
+        GUI.Box(new Rect(30, 25, 360, 92), GUIContent.none, ramka);
         GUI.Label(new Rect(48, 30, 310, 42), $"<b>Punkty: {punkty}</b>", maly);
         GUI.Label(new Rect(48, 68, 310, 42), $"Rekord: {rekord}", maly);
+        GUI.Label(new Rect(210, 68, 150, 42), $"Kapsle: {kapsle.Zebrane}/{kapsle.Wszystkie}", maly);
+        if (wyzwania.Trwa >= 0) RysujWyzwanie(sz);
         if (wZjezdzie) Cien(new Rect(sz / 2 - 200, 25, 400, 80), $"{czasZjazdu:0.00} s", duzy, Color.white);
         if (trikCzas > 0) Cien(new Rect(sz / 2 - 700, 210, 1400, 80), trik, duzy, trik == "UPADEK" ? new Color(1, .35f, .25f) : new Color(1, .8f, .25f));
         if (komunikatCzas > 0) Cien(new Rect(sz / 2 - 600, 130, 1200, 60), komunikat, sredni, Color.white);
@@ -250,7 +258,31 @@ public class Gra : MonoBehaviour
         GUI.Box(new Rect(30, 330, 740, 720), GUIContent.none, ramka); GUI.Label(new Rect(55, 340, 710, 710), pieszy.Aktywny ? PomocPieszo : PomocJazdy, maly);
     }
 
-    const string PomocMiejsca = "\n\n<b>MIEJSCA</b>\n<b>1</b> aleja spacerowa     <b>2</b> skwer z fontanną     <b>3</b> wieżowce\n<b>4</b> ul. Hermana     <b>5</b> skatepark     <b>6</b> wieża startowa\n<b>7</b> góra, zjazd na czas     <b>8</b> boiska przy szkole\n\n";
+    /// <summary>Czas, numer bramki i strzałka do następnej.</summary>
+    void RysujWyzwanie(float sz)
+    {
+        var w = wyzwania; GUI.Box(new Rect(sz / 2 - 170, 14, 340, 104), GUIContent.none, ramka);
+        Cien(new Rect(sz / 2 - 170, 12, 340, 70), $"{w.Czas:0.0} s", duzy, Color.white); GUI.Label(new Rect(sz / 2 - 170, 76, 340, 40), $"<size=26>bramka {w.Bramka} z {w.Ile}</size>", sredni);
+        Vector3 d = w.Cel - Camera.main.transform.position; float kat = Vector3.SignedAngle(Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up), Vector3.ProjectOnPlane(d, Vector3.up), Vector3.up);
+        if (Mathf.Abs(kat) < 14) return;                       // bramka jest na wprost, strzałka tylko by zasłaniała
+        var stara = GUI.matrix; GUIUtility.RotateAroundPivot(kat, new Vector2(sz / 2, 178) * (Screen.height / 1080f)); GUI.DrawTexture(new Rect(sz / 2 - 34, 144, 68, 68), Strzalka); GUI.matrix = stara;
+    }
+    Texture2D strzalka; Texture2D Strzalka
+    {
+        get
+        {
+            if (strzalka) return strzalka;
+            strzalka = new Texture2D(64, 64, TextureFormat.RGBA32, false); 
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+            {
+                // Grot z wcięciem u dołu, miękki brzeg
+                float bok = Mathf.Abs(x - 31.5f), g = Mathf.Min((62 - y) * .5f - bok, y - 4 - (22 - bok * .8f)); strzalka.SetPixel(x, y, new Color(1, .55f, .1f, Mathf.Clamp01(g * .7f + .5f)));
+            }
+            strzalka.Apply(); return strzalka;
+        }
+    }
+
+    const string PomocMiejsca = "\n\n<b>MIEJSCA</b>\n<b>1</b> aleja spacerowa     <b>2</b> skwer z fontanną     <b>3</b> wieżowce\n<b>4</b> ul. Hermana     <b>5</b> skatepark     <b>6</b> wieża startowa\n<b>7</b> góra, zjazd na czas     <b>8</b> boiska przy szkole\n<b>Niebieska bramka</b>: wyzwanie na czas\n\n";
     static string PomocKoniec => "<b>C</b> kamera     <b>J</b> jakość obrazu     <b>H</b> ukryj     <b>M</b> menu" + (Przegladarka ? "" : "     <b>F11</b> pełny ekran");
 
     string PomocJazdy
@@ -305,6 +337,7 @@ public class Gra : MonoBehaviour
         nick = PlayerPrefs.GetString("nick", "Gracz" + Random.Range(100, 1000)); pokoj = PlayerPrefs.GetString("pokoj", "plock"); wspolna = PlayerPrefs.GetInt("wspolna", 1) == 1;
         // Link z pokojem: ...?pokoj=nazwa
         string u = Application.absoluteURL ?? ""; int i = u.IndexOf("pokoj="); if (i >= 0) { pokoj = Siec.CzystyPokoj(u.Substring(i + 6).Split('&', '#')[0]); wspolna = true; }
+        rower.postac = (Test.Postac >= 0 ? Test.Postac : PlayerPrefs.GetInt("postac", 0)) == 1 ? 1 : 0;
         UstawPojazd((Typ)Mathf.Clamp(PlayerPrefs.GetInt("pojazd", 0), 0, Pojazd.Wszystkie.Length - 1));
     }
 
@@ -335,8 +368,29 @@ public class Gra : MonoBehaviour
             GUI.Label(new Rect(x + 375, 824, 90, 40), "Pokój", maly); pokoj = GUI.TextField(new Rect(x + 455, 822, 215, 42), pokoj, 20, pole);
             GUI.Label(new Rect(x + 30, 870, 660, 40), "<size=20>Ten sam pokój = jeździcie razem. Nie podawaj nazwiska.</size>", maly);
         }
+        RysujZabawy();
         if (GUI.Button(new Rect(x + 30, 925, Przegladarka ? 640 : 420, 80), "JEDŹ", start)) OtworzMenu(false);
         if (!Przegladarka && GUI.Button(new Rect(x + 470, 925, 200, 80), "Wyjście", przycisk)) Application.Quit();
+    }
+
+    /// <summary>Prawa strona menu: postać, wyzwania i kapsle.</summary>
+    void RysujZabawy()
+    {
+        float x = Screen.width * 1080f / Screen.height - 420; GUI.Box(new Rect(x, 130, 380, 600), GUIContent.none, ramka);
+        GUI.Label(new Rect(x + 25, 145, 330, 35), "<b>Kim jesteś?</b>", maly);
+        for (int i = 0; i < 2; i++)
+        {
+            var r = new Rect(x + 25 + i * 168, 185, 160, 48); if (GUI.Button(r, GUIContent.none, rower.postac == i ? wybrany : przycisk)) { rower.postac = i; PlayerPrefs.SetInt("postac", i); UbierzPostac(); }
+            GUI.Label(new Rect(r.x + 12, r.y + 7, 150, 38), i == 0 ? "Chłopak" : "Dziewczyna", maly);
+        }
+        GUI.Label(new Rect(x + 25, 258, 330, 35), "<b>Wyzwania na czas</b>", maly);
+        for (int i = 0; i < wyzwania.Lista.Length; i++)
+        {
+            var r = new Rect(x + 25, 298 + i * 70, 330, 62); if (GUI.Button(r, GUIContent.none, przycisk)) { var (p, kat) = wyzwania.Start(i); wZjezdzie = false; miejsce = -1; Postaw(p, kat); OtworzMenu(false); Komunikat("Wjedź w niebieską bramkę, żeby ruszył czas", 5); return; }
+            float rek = wyzwania.Rekord(i); int m = rek > 0 ? wyzwania.Medal(i, rek) : 3; string kolor = m == 0 ? "#ffd24a" : m == 1 ? "#d5dbe2" : m == 2 ? "#e09a5a" : "#ffffff";
+            GUI.Label(new Rect(r.x + 14, r.y + 3, 310, 60), $"<size=23>{wyzwania.Lista[i].nazwa}, {wyzwania.Lista[i].dlugosc:0} m</size>\n<size=19><color={kolor}>{(rek > 0 ? $"rekord {rek:0.0} s" : "jeszcze bez rekordu")}</color></size>", maly);
+        }
+        GUI.Label(new Rect(x + 25, 590, 330, 130), $"<b>Złote kapsle: {kapsle.Zebrane} z {kapsle.Wszystkie}</b>\n<size=20>{(kapsle.Komplet ? "Komplet! Masz złoty kask." : "Szukaj ich na chodnikach,\nboiskach i w skateparku.\nZa komplet jest złoty kask.")}</size>", maly);
     }
 
     /// <summary>Pseudonimy nad innymi graczami.</summary>

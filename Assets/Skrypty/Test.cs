@@ -8,12 +8,15 @@ using UnityEngine;
 /// </summary>
 public class Test
 {
+    public static bool Uruchomiony { get; private set; }
+    /// <summary>Opcja -postac 0 albo 1; bez niej -1, czyli wybór gracza.</summary>
+    public static int Postac => int.Parse(Arg("-postac", "-1"));
     readonly Gra g; readonly string nazwa, folder; readonly float koniec; readonly float[] zrzuty;
     float t, logCzas; int nrZrzutu, indeks, upadki, loty; float vMax; Rower r => g.rower;
 
     Test(Gra g, string n, string f)
     {
-        this.g = g; nazwa = n; folder = f;
+        this.g = g; nazwa = n; folder = f; Uruchomiony = true;
         (koniec, zrzuty) = n switch
         {
             "trzymaj" => (7f, new[] { 4f }),
@@ -24,6 +27,7 @@ public class Test
             "park" => (WidokiParku.Length * 1.2f + 1, Enumerable.Range(0, WidokiParku.Length).Select(i => i * 1.2f + 1).ToArray()),
             "bowl" => (16f, new[] { 2f, 2.8f, 3.4f, 4f, 5f, 6f }), "polrura" => (12f, new[] { 1.5f, 2.5f, 3.5f, 5f }), "pump" => (30f, new[] { 3f, 7f, 10f, 18f }), "hopy" => (14f, new[] { 3.5f, 6f, 8.5f, 9.5f }), "schody" => (8f, new[] { 1.5f, 2.6f, 3.2f }),
             "ruchy" => (26f, Enumerable.Range(0, 48).Select(i => i < 24 ? 1.2f + i * .5f : 14.6f + (i - 24) * .45f).ToArray()),
+            "wyzwanie" => (Arg("-trasa", "0") == "3" ? 225f : 62f, new[] { 1.5f, 4f, 8f, 12f, 16f, 20f }), "chodniki" => (3f, new float[0]), "kapsle" => (32f, new[] { .5f, 8.5f }), "ludzie" => (24f, Enumerable.Range(1, 12).Select(i => i * 1.9f).ToArray()), "golebie" => (12f, new[] { 1f, 2.0f, 2.3f, 2.6f, 3f, 3.6f }),
             "drganie" => (8f, new float[0]), "trawnik" => (20f, new[] { 3f }),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
             "ulica" => (9f, new[] { 0.6f, 3f, 5.5f, 7f }),
@@ -51,6 +55,7 @@ public class Test
             case "pump": g.Postaw(P(-82.5f, 150), 180); break;
             case "hopy": g.Postaw(P(-48, 137), 0); break;
             case "schody": g.Postaw(P(12.5f, 83.5f), 0); break;
+            case "wyzwanie": case "chodniki": case "kapsle": case "ludzie": case "golebie": g.Teleport(0); break;
             case "ruchy": g.Postaw(g.starty[0], g.katy[0]); break;
             case "drganie": g.Teleport(3); Camera.onPreCull += k => { if (k == Camera.main) MierzKadr(k); }; break;
             case "plot": g.Postaw(new Vector3(165, Otoczenie.Dane.Teren(165, 116) + .5f, 116), 0); break;
@@ -95,6 +100,58 @@ public class Test
     }
     float przejechane, pozaTorem;
 
+    /// <summary>Robot jedzie przez bramki wyzwania z opcji -trasa; sprawdza, czy trasa jest przejezdna.</summary>
+    void Wyzwanie(ref Polecenia w)
+    {
+        int nr = int.Parse(Arg("-trasa", "0"));
+        if (etap == 0 && t > .6f) { etap = 1; var (p, kat) = g.wyzwania.Start(nr); g.Postaw(p, kat); }
+        if (etap == 0) return;
+        if (etap == 1 && g.wyzwania.Trwa >= 0) etap = 2; if (etap == 2 && g.wyzwania.Trwa < 0) { etap = 3; Debug.Log($"[TEST wyzwanie] META koniec t={t:0.0}"); }
+        if (etap == 3) { w.hamulec = r.Predkosc > .5f ? 1 : 0; return; }
+        Vector3 cel = etap == 2 ? g.wyzwania.Cel : r.transform.position + r.transform.forward * 9, d = r.transform.InverseTransformPoint(cel); float kat2 = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        // Po zderzeniu cofnij i spróbuj inaczej
+        if (r.Predkosc < .5f) stoi += Time.deltaTime; else if (r.Predkosc > 2) stoi = 0; if (stoi > 1.6f) { w.hamulec = 1; w.skret = -Mathf.Sign(kat2); if (stoi > 3) { stoi = -1; Debug.Log($"[TEST wyzwanie] cofam przy {r.transform.position} bramka {g.wyzwania.Bramka}"); } return; }
+        w.skret = Mathf.Clamp(kat2 / 28, -1, 1); w.gaz = r.Predkosc < (Mathf.Abs(kat2) > 30 ? 3.2f : 6.8f) ? 1 : 0; w.hamulec = r.Predkosc > (Mathf.Abs(kat2) > 30 ? 4 : 8) ? .7f : 0;
+    }
+    float stoi;
+
+    /// <summary>Szuka odcinków chodników zastawionych ławką, słupkiem albo płotem. Wynik czyta Narzedzia/zycie.py.</summary>
+    void Chodniki()
+    {
+        if (t < 1 || etap > 0) return; etap = 1; var zle = new System.Collections.Generic.List<string>(); var ci = System.Globalization.CultureInfo.InvariantCulture; var wiersze = System.IO.File.ReadAllLines(folder + "/../odcinki.csv");
+        foreach (string wiersz in wiersze)
+        {
+            float[] o = wiersz.Split(',').Select(x => float.Parse(x, ci)).ToArray(); Vector3 a = DaneZycia.NaZiemi(new Vector3(o[0], 0, o[1])) + Vector3.up * .85f, b = DaneZycia.NaZiemi(new Vector3(o[2], 0, o[3])) + Vector3.up * .85f; Vector3 k = b - a;
+            bool stoi = Physics.CheckSphere(a, .5f, DaneZycia.Podloze, QueryTriggerInteraction.Ignore) || Physics.CheckSphere(b, .5f, DaneZycia.Podloze, QueryTriggerInteraction.Ignore);
+            if (stoi || Physics.SphereCast(a, .5f, k.normalized, out _, k.magnitude, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) zle.Add(wiersz);
+        }
+        System.IO.File.WriteAllText(folder + "/zastawione.csv", string.Join("\n", zle)); Debug.Log($"[TEST chodniki] META zastawionych {zle.Count} z {wiersze.Length}");
+    }
+
+    /// <summary>Przenosi rower do każdego kapsla po kolei: wszystkie muszą dać się zebrać.</summary>
+    void SprawdzKapsle()
+    {
+        var k = g.kapsle; if (t < 1 + etap * .9f || etap > k.Wszystkie) return;
+        if (etap > 0 && k.Zebrane != etap) Debug.Log($"[TEST kapsle] Exception: kapsel {etap - 1} w {k.Miejsce(etap - 1)} nie zebrany, rower {r.transform.position}");
+        if (etap < k.Wszystkie) g.Postaw(k.Miejsce(etap) + Vector3.down * .5f, 0); else Debug.Log($"[TEST kapsle] META zebrane {k.Zebrane} z {k.Wszystkie}"); etap++;
+    }
+
+    /// <summary>Jazda aleją między ludźmi, z kamerą przy najbliższym przechodniu.</summary>
+    void Ludzie(ref Polecenia w)
+    {
+        w.gaz = t > 9 && t < 15 ? .8f : 0; var l = Object.FindAnyObjectByType<Przechodnie>(); if (t > koniec - .1f && etap == 0) { etap = 1; Debug.Log($"[TEST ludzie] META widocznych {l.Ludzie.Count(x => x.gameObject.activeSelf)} z {l.Ludzie.Count}, uskokow {l.Uskoki}, najszybszy ruch kosci {szarpMax:0}"); }
+        if (t > 9 && t < 15) { g.kamera.enabled = true; return; }
+        var p = l.Ludzie.Where(x => x.gameObject.activeSelf).OrderBy(x => (x.transform.position - r.transform.position).sqrMagnitude).Skip((int)(t / 1.9f) % 4).FirstOrDefault(); if (!p) return;
+        g.kamera.enabled = false; var kam = Camera.main.transform; Vector3 c = p.transform.position + Vector3.up * .95f, od = p.transform.rotation * new Vector3(1.5f, .25f, 2.3f); kam.SetPositionAndRotation(c + od, Quaternion.LookRotation(-od));
+    }
+
+    void StadoGolebi(ref Polecenia w)
+    {
+        var s = Object.FindAnyObjectByType<Golebie>(); if (t > .3f && etap == 0) { etap = 1; g.Postaw(s.Srodek(0) + new Vector3(-9, .3f, 0), 90); }
+        if (etap == 0) return; w.gaz = t > 1.1f && t < 3 ? 1 : 0; w.sprint = true; w.hamulec = t > 3.2f ? 1 : 0;
+        g.kamera.enabled = false; var kam = Camera.main.transform; kam.position = s.Srodek(0) + new Vector3(1.5f, .9f, -4.2f); kam.LookAt(s.Srodek(0) + Vector3.up * (t < 1.8f ? .1f : 1)); if (t > 11.8f && etap == 1) { etap = 2; Debug.Log($"[TEST golebie] META zerwanych stad {s.Zerwane}"); }
+    }
+
     /// <summary>Pokaz ruchów postaci: postój, jazda, sprint, zakręty, a potem stanie, chód, bieg i skok.</summary>
     void Ruchy(ref Polecenia w)
     {
@@ -107,7 +164,7 @@ public class Test
     /// <summary>Szuka skoków animacji: największa zmiana zgięcia kości w jednej klatce, w stopniach na sekundę.</summary>
     void Szarpniecia()
     {
-        sledzone ??= r.GetComponent<Jezdziec>().postac.GetComponentsInChildren<Transform>().Where(x => x.name.StartsWith("Pod") || x.name.StartsWith("Przed") || x.name is "Klatka" or "Glowa" or "Miednica").ToArray();
+        sledzone ??= r.GetComponent<Jezdziec>().Postac.GetComponentsInChildren<Transform>().Where(x => x.name.StartsWith("Pod") || x.name.StartsWith("Przed") || x.name is "Klatka" or "Glowa" or "Miednica").ToArray();
         if (r.Rozbity) poprzKosci.Clear();
         foreach (var k in sledzone)
         {
@@ -195,6 +252,11 @@ public class Test
             case "drganie": w.gaz = 1; System.Threading.Thread.Sleep(nrKlatki++ % 3 == 0 ? 32 : 13); break;      // nierówne klatki jak w przeglądarce
             case "trawnik": Trawnik(ref w); break;
             case "ruchy": Ruchy(ref w); break;
+            case "wyzwanie": Wyzwanie(ref w); break;
+            case "chodniki": Chodniki(); break;
+            case "kapsle": SprawdzKapsle(); break;
+            case "ludzie": Ludzie(ref w); break;
+            case "golebie": StadoGolebi(ref w); break;
             case "bowl": case "polrura": w.gaz = t > .5f && t < (nazwa == "bowl" ? 9 : 7) ? 1 : 0; break;
             case "pump": Tor(ref w); break;
             case "hopy": w.gaz = t > .5f && r.NaZiemi ? 1 : 0; w.sprint = true; break;

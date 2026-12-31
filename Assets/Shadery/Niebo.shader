@@ -37,7 +37,7 @@ Shader "Rower/Niebo"
                     half cien = saturate((g - Gestosc(uv + _WorldSpaceLightPos0.xz * .018)) * 3 + .62);
                     k = lerp(k, lerp(half3(.50, .56, .66), half3(1.05, 1.02, .98), cien), ch * smoothstep(.02, .22, d.y) * .92);
                 }
-                k = lerp(unity_FogColor.rgb, k, smoothstep(0, .16, d.y));
+                k = lerp(unity_FogColor.rgb, k * .62, smoothstep(0, .16, d.y));
                 return half4(k, 1);
             }
             ENDCG

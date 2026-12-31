@@ -114,6 +114,50 @@ public class Siatki : ScriptableObject
         var m = new Mesh { name = nazwa }; m.SetVertices(v); m.SetColors(k); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
     }
 
+    /// <summary>Złoty kapsel z karbowanym brzegiem.</summary>
+    public static Mesh Kapsel()
+    {
+        const int n = 84; var v = new List<Vector3>(); var k = new List<Color32>(); var t = new List<int>(); (float r, float y)[] obrys = { (0, .035f), (.15f, .035f), (.185f, .022f), (.215f, -.035f), (.200f, -.035f), (.170f, .010f), (0, .018f) };
+        for (int j = 0; j < obrys.Length; j++) for (int i = 0; i <= n; i++)
+        {
+            float a = i * 2 * Mathf.PI / n, r = obrys[j].r * (j >= 2 && j <= 4 ? 1 + .045f * Mathf.Sign(Mathf.Sin(a * 21)) : 1); v.Add(new Vector3(Mathf.Cos(a) * r, obrys[j].y, Mathf.Sin(a) * r)); k.Add(new Color32(255, 255, 255, 255));
+            if (i == n || j == obrys.Length - 1) continue; int p = j * (n + 1) + i; foreach (int x in new[] { p, p + 1, p + n + 1, p + 1, p + n + 2, p + n + 1 }) t.Add(x);
+        }
+        var m = new Mesh { name = "Kapsel" }; m.SetVertices(v); m.SetColors(k); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+    }
+
+    /// <summary>Gołąb bez skrzydeł: obręcze od ogona do dzioba i dwie nogi. Alfa 0 daje matowe pióra.</summary>
+    public static Mesh Golab()
+    {
+        var v = new List<Vector3>(); var k = new List<Color32>(); var t = new List<int>(); const int n = 12; Color32 K(int r, int g, int b) => new Color32((byte)r, (byte)g, (byte)b, 0);
+        (float z, float y, float rx, float ry, Color32 b)[] o = { (-.205f, .094f, .030f, .003f, K(48, 52, 60)), (-.165f, .098f, .030f, .008f, K(70, 76, 86)), (-.105f, .102f, .030f, .024f, K(120, 126, 138)), (-.05f, .098f, .046f, .044f, K(134, 140, 152)), (.01f, .096f, .054f, .052f, K(128, 134, 146)), (.055f, .106f, .046f, .047f, K(98, 104, 122)),
+            (.083f, .132f, .029f, .030f, K(66, 104, 96)), (.093f, .162f, .021f, .022f, K(88, 72, 112)), (.104f, .182f, .021f, .021f, K(76, 84, 98)), (.120f, .184f, .015f, .015f, K(76, 84, 98)), (.127f, .181f, .006f, .006f, K(210, 205, 200)), (.146f, .175f, .0015f, .0015f, K(50, 46, 46)) };
+        for (int j = 0; j < o.Length; j++) for (int i = 0; i <= n; i++)
+        {
+            float a = i * 2 * Mathf.PI / n; v.Add(new Vector3(Mathf.Cos(a) * o[j].rx, o[j].y + Mathf.Sin(a) * o[j].ry, o[j].z)); k.Add(o[j].b);
+            if (i == n || j == o.Length - 1) continue; int p = j * (n + 1) + i; foreach (int x in new[] { p, p + 1, p + n + 1, p + 1, p + n + 2, p + n + 1 }) t.Add(x);
+        }
+        foreach (float zn in new[] { -1f, 1f })
+        {
+            // Noga: cienki trójkątny słupek
+            int s = v.Count; for (int i = 0; i < 6; i++) { float a = i % 3 * 2.094f; v.Add(new Vector3(zn * .018f + Mathf.Cos(a) * .0035f, i < 3 ? 0 : .06f, .005f + Mathf.Sin(a) * .0035f)); k.Add(K(190, 84, 78)); }
+            for (int i = 0; i < 3; i++) foreach (int x in new[] { i, i + 3, (i + 1) % 3, (i + 1) % 3, i + 3, (i + 1) % 3 + 3 }) t.Add(s + x);
+        }
+        var m = new Mesh { name = "Golab" }; m.SetVertices(v); m.SetColors(k); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+    }
+
+    /// <summary>Rozłożone skrzydło w stronę +X, widoczne z obu stron.</summary>
+    public static Mesh Skrzydlo()
+    {
+        (float x, float przod, float tyl)[] o = { (0, .055f, -.085f), (.09f, .070f, -.080f), (.18f, .060f, -.075f), (.27f, .010f, -.070f), (.33f, -.055f, -.075f) }; var v = new List<Vector3>(); var k = new List<Color32>(); var t = new List<int>();
+        foreach (int strona in new[] { 1, -1 })
+        {
+            int s = v.Count; for (int i = 0; i < o.Length; i++) for (int j = 0; j < 4; j++) { float u = j / 3f; v.Add(new Vector3(o[i].x, .010f * Mathf.Sin(u * Mathf.PI) + strona * .001f, Mathf.Lerp(o[i].przod, o[i].tyl, u))); k.Add(j == 3 || i == 4 ? new Color32(52, 56, 64, 0) : j == 2 ? new Color32(96, 102, 112, 0) : new Color32(150, 156, 168, 0)); }
+            for (int i = 0; i < o.Length - 1; i++) for (int j = 0; j < 3; j++) { int p = s + i * 4 + j; int[] q = { p, p + 4, p + 1, p + 1, p + 4, p + 5 }; if (strona < 0) System.Array.Reverse(q); t.AddRange(q); }
+        }
+        var m = new Mesh { name = "Skrzydlo" }; m.SetVertices(v); m.SetColors(k); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+    }
+
     static float L(System.Random los, float a, float b) => a + (b - a) * (float)los.NextDouble();
 
     class Budowniczy

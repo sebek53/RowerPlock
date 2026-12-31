@@ -36,6 +36,7 @@ public abstract class Jazda : MonoBehaviour
 
     public Typ typ;
     public Polecenia we;
+    public int postac;                                  // 0: chłopiec, 1: dziewczyna
     public readonly Kolo[] kola = new Kolo[2];
     public Pojazd Dane => Pojazd.Wszystkie[(int)typ];
     public bool Pieszo { get; protected set; }           // gracz zszedł, pojazd stoi

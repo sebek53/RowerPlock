@@ -48,7 +48,7 @@ Shader "Rower/Kolor"
                 t *= lerp(fixed3(1.20, 1.00, 0.85), fixed3(0.85, 1.00, 0.95), e);
             }
             half3 w = UnpackNormal(tex2D(_Normalna, uv * _Skala)); w.xy *= _Sila; o.Normal = normalize(w);
-            o.Albedo = t * i.kol.rgb * _Color.rgb; o.Smoothness = _Glossiness; o.Metallic = _Metallic; o.Emission = i.kol.rgb * _Emisja; o.Alpha = 1;
+            o.Albedo = t * i.kol.rgb * _Color.rgb; o.Smoothness = _Glossiness; o.Metallic = _Metallic; o.Emission = i.kol.rgb * _Emisja * .62; o.Alpha = 1;
         }
         ENDCG
     }
@@ -85,7 +85,7 @@ Shader "Rower/Kolor"
             }
             o.Albedo = t * i.kol.rgb * _Color.rgb; o.Alpha = 1;
             // Szyby i lakier odbijają niebo i słońce, bez kosztu pełnego oświetlenia
-            o.Emission = i.kol.rgb * _Emisja; if (_Glossiness < .3) return;      // ściany i chodniki nie płacą za odbicia
+            o.Emission = i.kol.rgb * _Emisja * .62; if (_Glossiness < .3) return;      // ściany i chodniki nie płacą za odbicia
             float3 v = normalize(_WorldSpaceCameraPos - i.worldPos), n = normalize(i.nor); half g = _Glossiness * _Glossiness, p = 1 - saturate(dot(n, v));
             half od = g * (.12 + .75 * p * p * p); half3 w = reflect(-v, n); half4 kostka = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, w, 1.5); half3 nie = DecodeHDR(kostka, unity_SpecCube0_HDR);
             o.Albedo *= 1 - od; o.Emission += nie * od + _LightColor0.rgb * g * pow(saturate(dot(w, _WorldSpaceLightPos0.xyz)), 60) * .8;

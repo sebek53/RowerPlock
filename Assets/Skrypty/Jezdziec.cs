@@ -11,10 +11,9 @@ public class Jezdziec : MonoBehaviour
     public Jazda rower;
     public Transform[] zestawy;                        // widoczne części pojazdów, w kolejności Typ
     public OpisPojazdu[] opisy;                        // położenia części hulajnóg i deskorolki
-    public Transform postac, modelRoweru, ster, koloP, koloT, korby, pedalL, pedalR;
+    public Transform modelRoweru, ster, koloP, koloT, korby, pedalL, pedalR;
 
     class Kosc { public Transform t; public Vector3 poz; public Quaternion obr; }
-    readonly Dictionary<string, Kosc> kosci = new Dictionary<string, Kosc>();
     Vector3 sterPoz, korbyPoz, kolP, kolT; Vector3[] pedalPoz;
     Vector3 osSteru;
     readonly Dictionary<string, Vector3> dlonPoz = new Dictionary<string, Vector3>();
@@ -27,26 +26,65 @@ public class Jezdziec : MonoBehaviour
 
     void Awake()
     {
-        rodzicPostaci = postac.parent; postacPoz = postac.localPosition; postacObr = postac.localRotation;
-        foreach (var t in postac.GetComponentsInChildren<Transform>(true))
-            if (!kosci.ContainsKey(t.name))
-                kosci[t.name] = new Kosc { t = t, poz = postac.InverseTransformPoint(t.position), obr = Quaternion.Inverse(postac.rotation) * t.rotation };
+        var pierwsza = postacie[0]; rodzicPostaci = pierwsza.parent; postacPoz = pierwsza.localPosition; postacObr = pierwsza.localRotation;
+        szkielety = new Dictionary<string, Kosc>[postacie.Length];
+        for (int i = 0; i < postacie.Length; i++)
+        {
+            var k = szkielety[i] = new Dictionary<string, Kosc>(); var p = postacie[i];
+            foreach (var t in p.GetComponentsInChildren<Transform>(true))
+                if (!k.ContainsKey(t.name)) k[t.name] = new Kosc { t = t, poz = p.InverseTransformPoint(t.position), obr = Quaternion.Inverse(p.rotation) * t.rotation };
+        }
+        if (!modelRoweru) { baza = transform; UstawPostac(0); return; }                   // przechodzień: sama postać, bez pojazdu
         sterPoz = ster.localPosition; korbyPoz = korby.localPosition; kolP = koloP.localPosition; kolT = koloT.localPosition;
         pedalPoz = new[] { pedalL.localPosition - korbyPoz, pedalR.localPosition - korbyPoz };
         osSteru = new Vector3(0, 0.12f, -0.045f).normalized;
         sterRower = ster; koloPRower = koloP; koloTRower = koloT; pozRower = new[] { sterPoz, kolP, kolT };
-        // Na zdjęciu rower stał obok, pochylony o 8 stopni: przeliczenie dłoni na układ roweru
-        var uklad = Matrix4x4.TRS(new Vector3(0.40f, 0, -0.08f), Quaternion.Euler(0, 0, 8), Vector3.one);
+        rower.Upadek += Rozpadnij; baza = modelRoweru; UstawPostac(0);
+        Zmien(rower.typ);
+    }
+
+    // ------------------------------------------------------------ wybór postaci
+
+    public Transform[] postacie; Dictionary<string, Kosc>[] szkielety; Dictionary<string, Kosc> kosci; Transform postac;
+    public int Ktora { get; private set; } = -1;
+    public Transform Postac => postac;
+
+    /// <summary>0: chłopiec, 1: dziewczyna. Po upadku postać można zmienić dopiero, gdy wstanie.</summary>
+    public void UstawPostac(int nr)
+    {
+        nr = Mathf.Clamp(nr, 0, postacie.Length - 1); if (nr == Ktora || rower && rower.Rozbity) return;
+        for (int i = 0; i < postacie.Length; i++) postacie[i].gameObject.SetActive(i == nr);
+        Ktora = nr; postac = postacie[nr]; kosci = szkielety[nr]; if (baza) Przenies(baza == modelRoweru || !modelRoweru ? rodzicPostaci : baza);
         foreach (var s in new[] { "L", "R" })
         {
-            var d = kosci["Dlon." + s];
-            dlonPoz[s] = uklad.inverse.MultiplyPoint3x4(d.poz);
-            dlonObr[s] = Quaternion.Inverse(uklad.rotation) * d.obr;
-            Vector3 lokiec = kosci["Przedramie." + s].poz; palce[s] = (d.poz - lokiec).normalized; grzbiet[s] = Vector3.ProjectOnPlane(new Vector3(0, 1, 0.35f), palce[s]).normalized;
-            dlugoscReki = Vector3.Distance(kosci["Ramie." + s].poz, lokiec) + Vector3.Distance(lokiec, d.poz);
+            // Kierunek palców i grzbietu dłoni w pozie spoczynkowej, wyliczony z położenia knykci
+            Vector3 d = kosci["Dlon." + s].poz, w = kosci["Wskazujacy." + s].poz, m = kosci["Maly." + s].poz, sr = (w + m) / 2;
+            palce[s] = (sr - d).normalized; grzbiet[s] = Vector3.Cross(w - d, m - d).normalized * (s == "L" ? 1 : -1); osPalcow[s] = (w - m).normalized;
+            // Chwyt: drążek leży w zgięciu palców, grzbiet dłoni do góry i lekko do przodu
+            Quaternion q = Quaternion.LookRotation(new Vector3(0, -.12f, 1), new Vector3(0, 1, .12f)) * Quaternion.Inverse(Quaternion.LookRotation(palce[s], grzbiet[s]));
+            dlonObr[s] = q * kosci["Dlon." + s].obr; dlonPoz[s] = new Vector3(s == "L" ? -Drazek.x : Drazek.x, Drazek.y, Drazek.z) - q * (sr - d - grzbiet[s] * .026f - palce[s] * .004f);
+            // W którą stronę zgina się łokieć w pozie spoczynkowej
+            Vector3 b = kosci["Ramie." + s].poz, l = kosci["Przedramie." + s].poz; lokiecSpocz[s] = Vector3.ProjectOnPlane(l - b, d - b).normalized;
+            dlugoscReki = Vector3.Distance(b, l) + Vector3.Distance(l, d);
         }
-        rower.Upadek += Rozpadnij; baza = modelRoweru;
-        Zmien(rower.typ);
+    }
+    static readonly Vector3 Drazek = new Vector3(.285f, .932f, .372f);                    // środek chwytu na kierownicy roweru
+    readonly Dictionary<string, Vector3> osPalcow = new Dictionary<string, Vector3>(), lokiecSpocz = new Dictionary<string, Vector3>();
+
+    /// <summary>Obraca dłoń i zgina palce: 0 luźna ręka, 1 zaciśnięta na drążku.</summary>
+    void Dlon(string s, Quaternion obrot, float scisk)
+    {
+        Kosc d = kosci["Dlon." + s], p = kosci["Palce." + s]; d.t.rotation = obrot;
+        p.t.rotation = obrot * Quaternion.Inverse(d.obr) * Quaternion.AngleAxis((s == "L" ? 1 : -1) * Mathf.Lerp(8, 62, scisk), osPalcow[s]) * p.obr;
+    }
+
+    public void SkalaGlowy(float s) { foreach (var k in szkielety) k["Glowa"].t.localScale *= s; }
+
+    /// <summary>Kolor koszulki; bez koloru zostaje oryginalna.</summary>
+    public void UstawKolor(Color? koszulka, Color kask)
+    {
+        var a = new MaterialPropertyBlock(); var b = new MaterialPropertyBlock(); var k = koszulka ?? Color.white; k.a = koszulka.HasValue ? 1 : 0; a.SetColor("_Kolor", k); b.SetColor("_Color", kask);
+        foreach (var p in postacie) foreach (var r in p.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(r.name == "Kask" ? b : a);
     }
 
     [System.Serializable] public class OpisPojazdu { public string nazwa; public float[] ster, koloP, koloT, dlon; public float poklad, r; }
@@ -76,7 +114,7 @@ public class Jezdziec : MonoBehaviour
 
     void LateUpdate()
     {
-        float dt = Time.deltaTime;
+        float dt = Time.deltaTime; if (!modelRoweru) { Ozyw(dt); Idac(dt); return; }
         // Koła na powierzchni: ciało fizyczne ugina się, model roweru zostaje na ziemi
         float up = rower.Rozbity ? 0 : rower.kola[0].ugiecie, ut = rower.Rozbity ? 0 : rower.kola[1].ugiecie;
         float sr = Mathf.Lerp(ut, up, 0.42f / 1.02f), pochyl = Mathf.Atan2(ut - up, 1.02f) * Mathf.Rad2Deg;
@@ -123,14 +161,14 @@ public class Jezdziec : MonoBehaviour
             float brak = Mathf.Max(Vector3.Distance(kosci["Ramie.L"].t.position, Chwyt("L", skret)), Vector3.Distance(kosci["Ramie.R"].t.position, Chwyt("R", skret))) - dlugoscReki * .95f;
             if (brak <= 0) break; pochylT += brak * 150;
         }
-        Ustaw("Szyja", Quaternion.Euler(pochylT * .55f, rower.KatSkretu * .3f - 15, przechylT * .4f));
+        Ustaw("Szyja", Quaternion.Euler(pochylT * .55f, rower.KatSkretu * .3f, przechylT * .4f));
         Glowa(4 + 12 * lot + Mathf.Abs(noga) * 1.5f * wstaje, rower.KatSkretu * .25f);
 
         foreach (var s in new[] { "L", "R" })
         {
             float zn = s == "L" ? -1 : 1;
-            Konczyna("Ramie." + s, "Przedramie." + s, Chwyt(s, skret), modelRoweru.TransformDirection(new Vector3(zn, 0.15f - .5f * podparcie - .3f * siedzi, -0.45f)), new Vector3(zn * .9f, -.55f, -.45f));
-            kosci["Dlon." + s].t.rotation = modelRoweru.rotation * skret * dlonObr[s];
+            Konczyna("Ramie." + s, "Przedramie." + s, Chwyt(s, skret), modelRoweru.TransformDirection(new Vector3(zn, 0.15f - .5f * podparcie - .3f * siedzi, -0.45f)), lokiecSpocz[s]);
+            Dlon(s, modelRoweru.rotation * skret * dlonObr[s], 1);
             // Kolano od wewnętrznej strony zakrętu odchyla się na bok
             Konczyna("Udo." + s, "Podudzie." + s, s == "L" ? kostkaL : kostkaR, modelRoweru.TransformDirection(new Vector3(zn * (.24f + .55f * Mathf.Max(0, zn * skretM) * (1 - pedaluje)) + Szum(zn > 0 ? 4 : 5) * .06f, 0.1f, 1)), Vector3.forward);
             Ustaw("Stopa." + s, s == "L" ? stL : stR);
@@ -155,7 +193,7 @@ public class Jezdziec : MonoBehaviour
         var m = kosci["Miednica"].t;
         for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++)
         {
-            string s = k == 0 ? "L" : "R"; Kosc u = kosci["Udo." + s], p = kosci["Podudzie." + s], st = kosci["Stopa." + s]; float max = (Vector3.Distance(u.poz, p.poz) + Vector3.Distance(p.poz, st.poz)) * ile;
+            string s = k == 0 ? "L" : "R"; Kosc u = kosci["Udo." + s], p = kosci["Podudzie." + s], st = kosci["Stopa." + s]; float max = (Vector3.Distance(u.poz, p.poz) + Vector3.Distance(p.poz, st.poz)) * ile * Skala;
             Vector3 d = (k == 0 ? kostkaL : kostkaR) - u.t.position; if (d.magnitude > max) m.position += d.normalized * (d.magnitude - max);
         }
     }
@@ -189,7 +227,7 @@ public class Jezdziec : MonoBehaviour
     void Glowa(float pochylenie, float obrot)
     {
         patrz = Mathf.Lerp(patrz, rower.we.skret * 34, 1 - Mathf.Exp(-6 * Time.deltaTime));
-        Ustaw("Glowa", Quaternion.Euler(0, 0, -poziomP * .75f) * Quaternion.Euler(pochylenie + spojX - oddech * .6f, patrz + obrot + spojY, -patrz * .12f) * Quaternion.Euler(0, -42, 0));   // w modelu głowa była obrócona o 42 stopnie
+        Ustaw("Glowa", Quaternion.Euler(0, 0, -poziomP * .75f) * Quaternion.Euler(pochylenie + spojX - oddech * .6f, patrz + obrot + spojY, -patrz * .12f));
     }
     float manual;
 
@@ -250,7 +288,7 @@ public class Jezdziec : MonoBehaviour
         {
             float zn = s == "L" ? -1 : 1;
             Ustaw("Obojczyk." + s, Cz(1));
-            Vector3 spocz = new Vector3(zn * .9f, -.55f, -.45f);
+            Vector3 spocz = lokiecSpocz[s];
             if (deska)
             {
                 // Ręce luźno w dół, lekko od ciała; w przysiadzie do przodu, w locie na boki, przy odpychaniu machają na zmianę
@@ -265,14 +303,14 @@ public class Jezdziec : MonoBehaviour
                 // Dłoń przedłuża przedramię, wnętrzem do uda
                 Kosc pr = kosci["Przedramie." + s], dl = kosci["Dlon." + s];
                 Vector3 os = (dl.t.position - pr.t.position).normalized;
-                dl.t.rotation = Quaternion.LookRotation(os, modelRoweru.TransformDirection(obrot * new Vector3(zn, 0.2f, 0.25f))) * Quaternion.Inverse(Quaternion.LookRotation(palce[s], grzbiet[s])) * dl.obr;
+                Dlon(s, Quaternion.LookRotation(os, modelRoweru.TransformDirection(obrot * new Vector3(zn, 0.2f, 0.25f))) * Quaternion.Inverse(Quaternion.LookRotation(palce[s], grzbiet[s])) * dl.obr, .1f);
             }
             else
             {
                 // Chwyt jak na rowerze, przeniesiony na kierownicę hulajnogi
-                Vector3 chwyt = new Vector3(zn * opis.dlon[0], opis.dlon[1], opis.dlon[2]) + dlonPoz[s] - new Vector3(zn * 0.265f, 0.935f, 0.3825f);
+                Vector3 chwyt = new Vector3(zn * opis.dlon[0], opis.dlon[1], opis.dlon[2]) + dlonPoz[s] - new Vector3(zn * Drazek.x, Drazek.y, Drazek.z);
                 Konczyna("Ramie." + s, "Przedramie." + s, modelRoweru.TransformPoint(Vector3.Lerp(sterPoz + skret * (chwyt - sterPoz) + (trik == 2 ? new Vector3(zn * .10f, .10f, -.06f) * unies : Vector3.zero), new Vector3(.09f, h + .02f, -.03f), chwytDeski && s == "R" ? unies : 0)), modelRoweru.TransformDirection(new Vector3(zn * 0.7f, -0.6f, -0.45f)), spocz);
-                kosci["Dlon." + s].t.rotation = modelRoweru.rotation * skret * dlonObr[s];
+                Dlon(s, modelRoweru.rotation * skret * dlonObr[s], 1);
             }
             bool l = s == "L";
             Konczyna("Udo." + s, "Podudzie." + s, Kostka(l), modelRoweru.TransformDirection(obrot * new Vector3(zn * 0.22f, 0.1f, 1)), Vector3.forward);
@@ -303,9 +341,10 @@ public class Jezdziec : MonoBehaviour
     /// <summary>Chód, bieg, skok, przechodzenie przez płot, kopnięcia i rzuty.</summary>
     void Idac(float dt)
     {
-        var ch = rower.chod; float gl = 1 - Mathf.Exp(-10 * dt), v = vKroku = Mathf.Lerp(vKroku, ch.predkosc, 1 - Mathf.Exp(-14 * dt)); bool plot = ch.akcja == Akcja.Wspinanie;
+        var ch = rower.chod; float gl = 1 - Mathf.Exp(-10 * dt), v = vKroku = Mathf.Lerp(vKroku, ch.predkosc / Skala, 1 - Mathf.Exp(-14 * dt)); bool plot = ch.akcja == Akcja.Wspinanie;
         bieg = Mathf.Lerp(bieg, Mathf.Clamp01(Mathf.Abs(v) / 5.5f), gl); lotPieszo = Mathf.Lerp(lotPieszo, ch.wLocie ? 1 : 0, gl);
         faza = Mathf.Repeat(faza + v * dt / Mathf.Lerp(1.05f, 2.8f, bieg) * 2 * Mathf.PI, 2 * Mathf.PI);
+        wyprost = Mathf.Clamp01(bieg * 2.2f - .35f);
         float idzie = Mathf.Clamp01(Mathf.Abs(v) / .8f), krok = Mathf.Lerp(.18f, .34f, bieg) * idzie, unies = Mathf.Lerp(.04f, .13f, bieg) * idzie;
         float zam = ch.akcja == Akcja.Zamach || ch.akcja == Akcja.ZamachNoga ? Mathf.Clamp01(ch.postep * 3) : 0, wyk = ch.akcja == Akcja.Rzut || ch.akcja == Akcja.Kop ? Mathf.Clamp01(ch.postep) : 0;
         bool rzut = ch.akcja == Akcja.Zamach || ch.akcja == Akcja.Rzut, kop = ch.akcja == Akcja.ZamachNoga || ch.akcja == Akcja.Kop;
@@ -340,7 +379,7 @@ public class Jezdziec : MonoBehaviour
         Quaternion Cz(float ile) => Quaternion.Euler(pochyl * ile, bok * Mathf.Lerp(7, -Mathf.Lerp(7, 13, bieg), ile) + 3 * Szum(8) * spokoj * ile + (rzut ? 18 * zam * ile - 14 * Mathf.Sin(wyk * Mathf.PI) * ile : 0), przechylP * ile + (kolysz * 4 + ciezar * 4 * spokoj) * Mathf.Lerp(1, -.6f, ile));
         Ustaw("Miednica", Cz(.1f) * Quaternion.Euler(pochyl * .3f, 0, 0)); kosci["Miednica"].t.position = baza.TransformPoint(new Vector3(kolysz * Mathf.Lerp(.024f, .012f, bieg) + ciezar * .032f * spokoj, kosci["Miednica"].poz.y - .018f - .045f * bieg - wPrzysiad - Mathf.Clamp(ladow, 0, .16f) + Mathf.Lerp(.012f, -.030f, bieg) * -Mathf.Cos(2 * faza) * idzie, .02f * bieg));
         // Biodra schodzą niżej przy długim kroku, płynnie i tylko w pionie
-        var mt = kosci["Miednica"].t; Vector3 mp = mt.position; Siegaj(Noga("L", out _), Noga("R", out _), .985f); obnizenie = Mathf.Lerp(obnizenie, Mathf.Clamp(mp.y - mt.position.y, 0, .09f), 1 - Mathf.Exp(-12 * dt)); mt.position = mp + Vector3.down * obnizenie;
+        var mt = kosci["Miednica"].t; Vector3 mp = mt.position; Siegaj(Noga("L", out _), Noga("R", out _), Mathf.Lerp(.997f, .985f, wyprost)); obnizenie = Mathf.Lerp(obnizenie, Mathf.Clamp(mp.y - mt.position.y, 0, .09f), 1 - Mathf.Exp(-12 * dt)); mt.position = mp + Vector3.down * obnizenie;
         Ustaw("Kregoslup", Cz(.7f)); Ustaw("Klatka", Cz(1)); Ustaw("Szyja", Quaternion.Euler(pochyl * .5f, 0, 0)); Glowa(3 + 6 * lotPieszo, skretP * .12f);
         foreach (var s in new[] { "L", "R" })
         {
@@ -349,8 +388,8 @@ public class Jezdziec : MonoBehaviour
 
             Ustaw("Obojczyk." + s, Cz(1)); Vector3 bark = kosci["Ramie." + s].t.position;
             // Ręka macha przeciwnie do nogi po tej samej stronie; w biegu łokcie są zgięte
-            Vector3 kier = new Vector3(zn * (.20f + .03f * Szum(zn > 0 ? 9 : 10)) - zn * .12f * bieg * Mathf.Max(0, -cs), -1, .07f + .22f * bieg - cs * Mathf.Lerp(.38f, .85f, bieg) * idzie + .04f * Szum(zn > 0 ? 11 : 12)); float zgiecie = Mathf.Lerp(.95f, .74f, bieg) - Mathf.Max(0, -cs) * .07f * idzie;
-            kier = Vector3.Lerp(kier, new Vector3(zn * .9f, -.55f, .1f), lotPieszo * .8f); Vector3 cel = bark + baza.TransformDirection(kier.normalized) * (dlugoscReki * zgiecie), lokiec = new Vector3(zn * .35f, -.1f, -1);
+            Vector3 kier = new Vector3(zn * (.13f + .07f * bieg + .03f * Szum(zn > 0 ? 9 : 10)) - zn * .12f * bieg * Mathf.Max(0, -cs), -1, .07f + .22f * bieg - cs * Mathf.Lerp(.38f, .85f, bieg) * idzie + .04f * Szum(zn > 0 ? 11 : 12)); float zgiecie = Mathf.Lerp(.95f, .74f, bieg) - Mathf.Max(0, -cs) * .07f * idzie;
+            kier = Vector3.Lerp(kier, new Vector3(zn * .9f, -.55f, .1f), lotPieszo * .8f); Vector3 cel = bark + baza.TransformDirection(kier.normalized) * (dlugoscReki * Skala * zgiecie), lokiec = new Vector3(zn * .35f, -.1f, -1);
             if (plot) { cel = baza.TransformPoint(new Vector3(zn * .17f, ch.postep < .5f ? 1.42f + .12f * Mathf.Sin(ch.postep * 26 + (zn > 0 ? 0 : Mathf.PI)) : Mathf.Lerp(1.30f, .70f, (ch.postep - .5f) / .25f), .30f)); lokiec = new Vector3(zn * .8f, -.6f, -.2f); }
             else if (ch.trzyma)
             {
@@ -365,9 +404,9 @@ public class Jezdziec : MonoBehaviour
                 cel = bark + baza.TransformDirection(k) * (dlugoscReki * (ch.akcja == Akcja.Rzut ? .95f : dl)); lokiec = new Vector3(.8f, -.3f, -.5f);
             }
             else if (rzut) cel = bark + baza.TransformDirection(Vector3.Slerp(kier.normalized, new Vector3(-.35f, -.15f, 1).normalized, zam * .8f)) * (dlugoscReki * .9f);
-            Konczyna("Ramie." + s, "Przedramie." + s, cel, baza.TransformDirection(lokiec), new Vector3(zn * .9f, -.55f, -.45f));
+            Konczyna("Ramie." + s, "Przedramie." + s, cel, baza.TransformDirection(lokiec), lokiecSpocz[s]);
             Kosc pr = kosci["Przedramie." + s], dl2 = kosci["Dlon." + s]; Vector3 os2 = (dl2.t.position - pr.t.position).normalized;
-            dl2.t.rotation = Quaternion.LookRotation(os2, baza.TransformDirection(new Vector3(zn, .2f, .25f))) * Quaternion.Inverse(Quaternion.LookRotation(palce[s], grzbiet[s])) * dl2.obr;
+            Dlon(s, Quaternion.LookRotation(os2, baza.TransformDirection(new Vector3(zn, .2f, .25f))) * Quaternion.Inverse(Quaternion.LookRotation(palce[s], grzbiet[s])) * dl2.obr, plot ? .8f : .15f + .5f * bieg);
         }
     }
 
@@ -377,11 +416,11 @@ public class Jezdziec : MonoBehaviour
     void Konczyna(string a, string b, Vector3 cel, Vector3 zgiecie, Vector3 zgiecieSpocz)
     {
         Kosc ka = kosci[a], kb = kosci[b], kc = kosci[b.StartsWith("Prz") ? "Dlon" + b.Substring(b.Length - 2) : "Stopa" + b.Substring(b.Length - 2)];
-        float l1 = Vector3.Distance(ka.poz, kb.poz), l2 = Vector3.Distance(kb.poz, kc.poz);
+        float l1 = Vector3.Distance(ka.poz, kb.poz) * Skala, l2 = Vector3.Distance(kb.poz, kc.poz) * Skala;
         Vector3 p = ka.t.position, d = cel - p;
         float dl = Mathf.Clamp(d.magnitude, 0.05f, (l1 + l2) * 0.999f);
         // Tuż przed wyprostem kończyna zwalnia, inaczej kolano strzela w jednej klatce
-        bool noga = a[0] == 'U'; float miekko = (l1 + l2) * (noga ? .92f : .955f), zapas = (l1 + l2) * (noga ? .078f : .044f); if (d.magnitude > miekko) dl = miekko + zapas * (1 - Mathf.Exp(-(d.magnitude - miekko) / zapas));
+        bool noga = a[0] == 'U'; float prosta = noga ? Mathf.Lerp(.972f, .92f, wyprost) : .955f, miekko = (l1 + l2) * prosta, zapas = (l1 + l2) * (.999f - prosta); if (d.magnitude > miekko) dl = miekko + zapas * (1 - Mathf.Exp(-(d.magnitude - miekko) / zapas));
         d.Normalize();
         float x = (l1 * l1 - l2 * l2 + dl * dl) / (2 * dl);
         Vector3 bok = Vector3.ProjectOnPlane(zgiecie, d).normalized;
@@ -389,6 +428,9 @@ public class Jezdziec : MonoBehaviour
         Obroc(ka, kb.poz - ka.poz, staw - p, zgiecieSpocz, bok);
         Obroc(kb, kc.poz - kb.poz, p + d * dl - staw, zgiecieSpocz, bok);
     }
+
+    float wyprost = 1;                                  // 0: spokojny chód, noga prostuje się prawie do końca, 1: bieg i jazda, kolano zostaje ugięte
+    float Skala => baza.lossyScale.x;
 
     static void Obroc(Kosc k, Vector3 spocz, Vector3 nowy, Vector3 bokSpocz, Vector3 bok) =>
         k.t.rotation = Quaternion.LookRotation(nowy, bok) * Quaternion.Inverse(Quaternion.LookRotation(spocz, bokSpocz)) * k.obr;

@@ -1,6 +1,6 @@
 # RowerPlock
 
-Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po Osiedlu Tysiąclecia w Płocku, samemu lub ze znajomymi. Są triki, a po zejściu z pojazdu piłka nożna, koszykówka i rzucanie kamieniami.
+Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po Osiedlu Tysiąclecia w Płocku, samemu lub ze znajomymi. Są triki, a po zejściu z pojazdu piłka nożna, koszykówka i rzucanie kamieniami. Do tego wyzwania na czas, 30 złotych kapsli do znalezienia, przechodnie i gołębie. Można grać chłopakiem albo dziewczyną.
 
 **[Zagraj w przeglądarce](https://sebek53.github.io/RowerPlock/)** albo [pobierz wersję na Windows](https://github.com/sebek53/RowerPlock/releases/latest).
 
@@ -19,6 +19,10 @@ Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po
 | U I O P | triki na hulajnogach i deskorolce | |
 | R | powrót po upadku | powrót na pojazd |
 | V, 1–8, C, J, H, M | pojazd, miejsce, kamera, jakość, pomoc, menu | to samo |
+
+## Wyzwania i kapsle
+
+Niebieska bramka to start wyzwania: wjedź w nią albo wybierz trasę w menu, potem jedź przez pomarańczowe bramki. Rekord i medal są osobne dla każdego pojazdu. Zebrane kapsle zostają zapisane, a za komplet jest złoty kask. Zapisy trzyma tylko twoja przeglądarka albo komputer.
 
 ## Skąd jest mapa
 
@@ -41,11 +45,15 @@ Potrzebne: Unity 6000.6.10f1 (moduł WebGL), Blender 5.2, Python 3 z `numpy`, `o
 5. Zbuduj wersję do przeglądarki (`WebGL/`): `bash Narzedzia/unity.sh Budowa.Przegladarka webgl -buildTarget WebGL`
 6. Opublikuj stronę (gałąź `gh-pages`): `bash Narzedzia/publikuj.sh`
 
+Trasy wyzwań, kapsle i chodniki przechodniów liczy `python Narzedzia/zycie.py` (wynik jest w repozytorium). Po zmianach na mapie uruchom go, zbuduj grę, sprawdź przeszkody przez `bash Narzedzia/test.sh chodniki` i uruchom go ponownie.
+
+Postacie robią `Narzedzia/postac.py` (Blender) i `Narzedzia/postac_tekstury.py` z plików Microsoft Rocketbox `Male_Child_01` i `Female_Child_01` w `Narzedzia/dane/postacie/`. Gotowe modele są w repozytorium, więc do budowania gry nie są potrzebne.
+
 Unity w trybie bez okna wymaga zalogowanego i uruchomionego Unity Huba.
 
 ## Testy
 
-`bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`, `prosto`, `trik:3`, `plot:1` (siatka i kosze), `noga:3` (bramka, kamień), `auta` (modele). Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
+`bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`, `prosto`, `trik:3`, `plot:1` (siatka i kosze), `noga:3` (bramka, kamień), `auta` (modele), `wyzwanie` (trasa z `OPCJE="-trasa 0"`), `kapsle`, `ludzie`, `golebie`. Dziewczyna: `OPCJE="-postac 1"`. Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
 
 Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj proba" SUFIKS=A bash Narzedzia/test.sh siec:1`. Piłki i chodzenie: jedna kopia z `noga:3`, druga z `patrz:0`, obie z `OPCJE="-siec proba"`.
 
@@ -59,6 +67,8 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Pieszy.cs` | chodzenie, przechodzenie przez siatkę, strzały i rzuty |
 | `Assets/Skrypty/Boiska.cs`, `Pilka.cs`, `Kamienie.cs` | bramki, kosze, piłki, kamienie |
 | `Assets/Skrypty/Parking.cs`, `Ruch.cs` | auta zaparkowane i jadące, modele z `Narzedzia/auta.py` |
+| `Assets/Skrypty/Wyzwania.cs`, `Kapsle.cs` | przejazdy na czas i znajdźki |
+| `Assets/Skrypty/Przechodnie.cs`, `Golebie.cs` | ludzie na chodnikach i stada gołębi |
 | `Assets/Skrypty/Gra.cs` | sterowanie, menu, punkty, ekran |
 | `Assets/Skrypty/Siec.cs`, `Mqtt.cs`, `Gniazdo.cs`, `Zdalny.cs` | gra wspólna |
 | `Assets/Skrypty/Las.cs`, `Trawnik.cs`, `Napisy.cs` | drzewa, trawa, tabliczki |
@@ -72,3 +82,5 @@ Nie ma własnego serwera. Gracze w tym samym pokoju wymieniają dane przez publi
 ## Licencje danych
 
 Dane mapy © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Ortofotomapa i NMT: Główny Urząd Geodezji i Kartografii.
+
+Postacie: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © Microsoft Corporation, licencja MIT ([tekst](Narzedzia/zrodla/LICENCJA-Rocketbox.txt)), zmienione.

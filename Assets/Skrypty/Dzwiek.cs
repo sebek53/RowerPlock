@@ -44,6 +44,11 @@ public class Dzwiek : MonoBehaviour
         probki["blacha"] = Probka("blacha", .4f, i => (Ton(i, 410) * .5f + Ton(i, 957) * .4f + Ton(i, 1730) * .2f + szum() * .2f * Mathf.Exp(-T(i) * 60)) * Mathf.Exp(-T(i) * 13));
         probki["klakson"] = Probka("klakson", .7f, i => Mathf.Clamp((Ton(i, 420) + Ton(i, 520)) * .9f, -.6f, .6f) * Mathf.Min(1, T(i) * 50) * Mathf.Min(1, (.7f - T(i)) * 25));
         probki["swist"] = Probka("swist", .22f, i => { c += (szum() - c) * .3f; d += (c - d) * .1f; return (c - d) * Mathf.Sin(Mathf.PI * T(i) / .22f); });
+        // Rozrywka: bramka, kapsel, meta i zrywające się ptaki
+        probki["bramka"] = Probka("bramka", .3f, i => (Ton(i, 880) * .4f + Ton(i, 1320) * .25f) * Mathf.Min(1, T(i) * 90) * Mathf.Exp(-T(i) * 11));
+        probki["kapsel"] = Probka("kapsel", .5f, i => (T(i) < .09f ? Ton(i, 1318) : Ton(i, 1976)) * .4f * Mathf.Exp(-(T(i) < .09f ? T(i) : T(i) - .09f) * 8));
+        probki["fanfara"] = Probka("fanfara", 1.2f, i => { float hz = T(i) < .15f ? 523 : T(i) < .3f ? 659 : T(i) < .45f ? 784 : 1047; return (Ton(i, hz) + Ton(i, hz * 2) * .4f + Ton(i, hz * 3) * .15f) * .33f * Mathf.Min(1, (1.2f - T(i)) * 2.2f); });
+        float e = 0; probki["trzepot"] = Probka("trzepot", 1.1f, i => { e += (szum() - e) * .22f; float m = Mathf.Max(0, Mathf.Sin(2 * Mathf.PI * 13 * T(i))); return e * 1.6f * m * m * Mathf.Exp(-T(i) * 2.2f); });
         probki["plot"] = Probka("plot", .3f, i => (Ton(i, 1240) * .3f + Ton(i, 2110) * .25f + Ton(i, 3170) * .15f + szum() * .25f * Mathf.Exp(-T(i) * 30)) * (.6f + .4f * Ton(i, 23)) * Mathf.Exp(-T(i) * 12));
     }
 

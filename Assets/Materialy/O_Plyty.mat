@@ -37,9 +37,9 @@ Material:
     - _Glossiness: 0.15
     - _Metallic: 0
     - _Plamy: 0
-    - _Sila: 1
+    - _Sila: 1.3
     - _Skala: 0.5
     m_Colors:
-    - _Color: {r: 1.131902, g: 1.131902, b: 1.131902, a: 1}
+    - _Color: {r: 0.9960737, g: 0.9960737, b: 0.9960737, a: 0.88}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

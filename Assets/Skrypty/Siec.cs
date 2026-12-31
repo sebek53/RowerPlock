@@ -72,7 +72,7 @@ public class Siec : MonoBehaviour
         var b = new List<byte>(96) { Wersja, 1 }; numer++; b.Add((byte)(numer >> 8)); b.Add((byte)numer);
         var w = rower.we; var tr = rower.Pieszo ? pieszy.transform : rower.transform; var v = rower.Pieszo ? pieszy.Predkosc : rower.Cialo.linearVelocity; var ch = rower.chod;
         b.Add((byte)rower.typ);
-        b.Add((byte)((rower.NaZiemi ? 1 : 0) | (rower.Rozbity ? 2 : 0) | (rower.Pedaluje ? 4 : 0) | (w.manual ? 8 : 0) | (w.sprint ? 16 : 0)));
+        b.Add((byte)((rower.NaZiemi ? 1 : 0) | (rower.Rozbity ? 2 : 0) | (rower.Pedaluje ? 4 : 0) | (w.manual ? 8 : 0) | (w.sprint ? 16 : 0) | (rower.postac == 1 ? 32 : 0)));
         // Położenie bez ugięcia zawieszenia, bo zdalny gracz go nie liczy
         Wektor(b, tr.position + (rower.Pieszo ? Vector3.zero : Ugiecie)); var q = tr.rotation;
         for (int i = 0; i < 4; i++) b.AddRange(BitConverter.GetBytes((short)(q[i] * 32000)));
