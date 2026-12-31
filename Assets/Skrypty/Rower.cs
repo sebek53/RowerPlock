@@ -85,8 +85,12 @@ public class Rower : Jazda
     }
     Collider tulow;
 
+    float korbaPoprz;
+    public override float KorbaObrazu => Mathf.Lerp(korbaPoprz, KatKorby, (Time.time - Time.fixedTime) / Time.fixedDeltaTime);
+
     void FixedUpdate()
     {
+        korbaPoprz = KatKorby;
         float dt = Time.fixedDeltaTime;
         if (Rozbity || Pieszo) return;
 

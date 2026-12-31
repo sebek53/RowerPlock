@@ -23,6 +23,7 @@ public class Test
             "auta" => (AutaZblizenia.Length * 1.2f + 1, Enumerable.Range(0, AutaZblizenia.Length).Select(i => i * 1.2f + 1).ToArray()),
             "park" => (WidokiParku.Length * 1.2f + 1, Enumerable.Range(0, WidokiParku.Length).Select(i => i * 1.2f + 1).ToArray()),
             "bowl" => (16f, new[] { 2f, 2.8f, 3.4f, 4f, 5f, 6f }), "polrura" => (12f, new[] { 1.5f, 2.5f, 3.5f, 5f }), "pump" => (30f, new[] { 3f, 7f, 10f, 18f }), "hopy" => (14f, new[] { 3.5f, 6f, 8.5f, 9.5f }), "schody" => (8f, new[] { 1.5f, 2.6f, 3.2f }),
+            "ruchy" => (26f, Enumerable.Range(0, 48).Select(i => i < 24 ? 1.2f + i * .5f : 14.6f + (i - 24) * .45f).ToArray()),
             "drganie" => (8f, new float[0]), "trawnik" => (20f, new[] { 3f }),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
             "ulica" => (9f, new[] { 0.6f, 3f, 5.5f, 7f }),
@@ -50,6 +51,7 @@ public class Test
             case "pump": g.Postaw(P(-82.5f, 150), 180); break;
             case "hopy": g.Postaw(P(-48, 137), 0); break;
             case "schody": g.Postaw(P(12.5f, 83.5f), 0); break;
+            case "ruchy": g.Postaw(g.starty[0], g.katy[0]); break;
             case "drganie": g.Teleport(3); Camera.onPreCull += k => { if (k == Camera.main) MierzKadr(k); }; break;
             case "plot": g.Postaw(new Vector3(165, Otoczenie.Dane.Teren(165, 116) + .5f, 116), 0); break;
             case "noga": case "patrz": g.Teleport(7); break;
@@ -92,6 +94,27 @@ public class Test
         przejechane += r.Predkosc * Time.deltaTime; if (Mathf.Abs(Mathf.Sqrt(x * x + Mathf.Pow(Mathf.Max(0, Mathf.Abs(y) - L), 2)) - R) > 2.2f) pozaTorem += Time.deltaTime;
     }
     float przejechane, pozaTorem;
+
+    /// <summary>Pokaz ruchów postaci: postój, jazda, sprint, zakręty, a potem stanie, chód, bieg i skok.</summary>
+    void Ruchy(ref Polecenia w)
+    {
+        w.gaz = t > 2.7f && t < 8.8f ? 1 : 0; w.sprint = t > 5 && t < 7; w.skret = t > 7.2f && t < 8 ? .3f : t > 8 && t < 8.8f ? -.3f : 0; w.hamulec = t > 10.5f && t < 13 ? 1 : 0;
+        if (t > 13.4f && etap == 0) { etap = 1; g.Zejdz(); }
+        if (etap > 0) g.pieszy.we = new PoleceniaPieszego { ruch = t > 16.5f && t < 24.3f ? 1 : 0, bieg = t > 19.5f, obrot = t > 21.5f && t < 22.5f ? .6f : 0, skok = t > 23.2f && t < 23.4f };
+    }
+
+    readonly System.Collections.Generic.Dictionary<string, Quaternion> poprzKosci = new System.Collections.Generic.Dictionary<string, Quaternion>(); float szarpMax; string szarpGdzie = ""; Transform[] sledzone;
+    /// <summary>Szuka skoków animacji: największa zmiana zgięcia kości w jednej klatce, w stopniach na sekundę.</summary>
+    void Szarpniecia()
+    {
+        sledzone ??= r.GetComponent<Jezdziec>().postac.GetComponentsInChildren<Transform>().Where(x => x.name.StartsWith("Pod") || x.name.StartsWith("Przed") || x.name is "Klatka" or "Glowa" or "Miednica").ToArray();
+        if (r.Rozbity) poprzKosci.Clear();
+        foreach (var k in sledzone)
+        {
+            if (poprzKosci.TryGetValue(k.name, out var q) && t > 1.5f && !r.Rozbity && Mathf.Abs(t - 13.6f) > .4f) { float s = Quaternion.Angle(q, k.localRotation) / Mathf.Max(.004f, Time.deltaTime); if (s > 1800) Debug.Log($"[TEST ruchy] SZARPNIECIE {k.name} {s:0} st./s dt={Time.deltaTime * 1000:0} ms t={t:0.00} v={r.Predkosc:0.0} ziemia={r.NaZiemi}"); if (s > szarpMax) { szarpMax = s; szarpGdzie = $"{k.name} w t={t:0.00}"; } }
+            poprzKosci[k.name] = k.localRotation;
+        }
+    }
 
     static string Arg(string n, string inaczej) { string[] a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, n); return i < 0 || i + 1 >= a.Length ? inaczej : a[i + 1]; }
 
@@ -146,6 +169,11 @@ public class Test
             g.kamera.enabled = false; var kam = Camera.main.transform; Vector3 c = r.transform.position + Vector3.up * .8f, od = Quaternion.Euler(0, r.transform.eulerAngles.y, 0) * new Vector3(2.4f, .25f, 1.1f);
             kam.SetPositionAndRotation(c + od, Quaternion.LookRotation(-od)); kam.GetComponent<Camera>().fieldOfView = 48;
         }
+        if (nazwa == "ruchy")
+        {
+            g.kamera.enabled = false; var kam = Camera.main.transform; var ja = r.Pieszo ? g.pieszy.transform : r.transform; Vector3 c = ja.position + Vector3.up * .8f, od = Quaternion.Euler(0, ja.eulerAngles.y, 0) * new Vector3(2.2f, .35f, 1.5f);
+            kam.SetPositionAndRotation(c + od, Quaternion.LookRotation(-od)); kam.GetComponent<Camera>().fieldOfView = 46; Szarpniecia();
+        }
         if (t > koniec) Koniec();
 
         var w = new Polecenia();
@@ -166,6 +194,7 @@ public class Test
                 break;
             case "drganie": w.gaz = 1; System.Threading.Thread.Sleep(nrKlatki++ % 3 == 0 ? 32 : 13); break;      // nierówne klatki jak w przeglądarce
             case "trawnik": Trawnik(ref w); break;
+            case "ruchy": Ruchy(ref w); break;
             case "bowl": case "polrura": w.gaz = t > .5f && t < (nazwa == "bowl" ? 9 : 7) ? 1 : 0; break;
             case "pump": Tor(ref w); break;
             case "hopy": w.gaz = t > .5f && r.NaZiemi ? 1 : 0; w.sprint = true; break;
@@ -329,6 +358,7 @@ public class Test
     {
         if (skonczony) return; skonczony = true;
         if (nazwa is "bowl" or "polrura" or "pump" or "hopy" or "schody") Debug.Log($"[TEST {nazwa}] META najniżej {dno:0.0} m, najwyżej {szczyt:0.0} m względem płyty; tor {przejechane:0} m, poza torem {pozaTorem:0.0} s");
+        if (nazwa == "ruchy") Debug.Log($"[TEST ruchy] META najszybsza zmiana kości {szarpMax:0} st./s: {szarpGdzie}");
         if (ruch != null) Debug.Log($"[TEST auto] META nadwozia {ruch.Length} aut: nurkowanie {nurk:0.0}, przysiad {przysiad:0.0}, na bok {bokiem:0.0} stopnia");
         Debug.Log($"[TEST {nazwa}] KONIEC t={t:0.0} vmax={vMax:0.0} upadki={upadki} loty={loty} fps={Time.frameCount / Time.timeSinceLevelLoad:0} graczy={g.siec.Ilu} poz={r.transform.position}");
         if (ileKadrow > 0) Debug.Log($"[TEST {nazwa}] META klatki {dtMin * 1000:0}-{dtMax * 1000:0} ms, v={r.Predkosc:0.0}, skok gracza w kadrze: średnio {sumaSkokow / ileKadrow:0.00} px, najwyżej {skok:0.0} px, w głąb {skokZ * 100:0.0} cm");

@@ -46,6 +46,8 @@ public abstract class Jazda : MonoBehaviour
     public bool NaZiemi => kola[0].styk || kola[1].styk;
     public float KatSkretu { get; protected set; }
     public float KatKorby { get; protected set; }
+    /// <summary>Kąt korby do rysowania, wygładzony między krokami fizyki.</summary>
+    public virtual float KorbaObrazu => KatKorby;
     public bool Pedaluje { get; protected set; }
     public float Przysiad { get; protected set; }
     public abstract float Predkosc { get; }
