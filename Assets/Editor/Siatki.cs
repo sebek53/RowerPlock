@@ -59,18 +59,50 @@ public class Siatki : ScriptableObject
         }
     }
 
-    /// <summary>Kępka trawy: szesnaście wygiętych źdźbeł; czerwień wierzchołka to wysokość na źdźble.</summary>
+    /// <summary>Kępka trawy: osiemnaście wygiętych źdźbeł; czerwień wierzchołka to wysokość na źdźble.</summary>
     public static Mesh Kepka()
     {
-        var los = new System.Random(3); float L(float a, float b) => a + (b - a) * (float)los.NextDouble();
-        var v = new List<Vector3>(); var k = new List<Color32>(); var t = new List<int>();
-        for (int i = 0; i < 16; i++)
+        var los = new System.Random(3); var b = new Budowniczy();
+        for (int i = 0; i < 18; i++) b.Zdzblo(los, new Vector3(L(los, -.21f, .21f), 0, L(los, -.21f, .21f)), L(los, .08f, .20f), L(los, .007f, .014f), L(los, .02f, .08f));
+        return b.Siatka("Kepka");
+    }
+
+    /// <summary>Trzy kwiaty na łodygach: stokrotki i mlecz. Zieleń wierzchołka: 128 płatek biały, 255 żółty.</summary>
+    public static Mesh Kwiaty()
+    {
+        var los = new System.Random(5); var b = new Budowniczy();
+        for (int i = 0; i < 3; i++)
         {
-            float kat = L(0, 6.28f), wys = L(.08f, .19f), sz = L(.006f, .012f); var o = new Vector3(L(-.2f, .2f), 0, L(-.2f, .2f)); var bok = new Vector3(Mathf.Cos(kat), 0, Mathf.Sin(kat)); var zgiecie = new Vector3(-bok.z, 0, bok.x) * L(.02f, .07f); int s = v.Count;
-            v.Add(o - bok * sz); v.Add(o + bok * sz); v.Add(o - bok * sz * .7f + zgiecie * .35f + Vector3.up * wys * .6f); v.Add(o + bok * sz * .7f + zgiecie * .35f + Vector3.up * wys * .6f); v.Add(o + zgiecie + Vector3.up * wys);
+            var o = new Vector3(L(los, -.18f, .18f), 0, L(los, -.18f, .18f)); float wys = L(los, .13f, .20f); bool mlecz = i == 2;
+            b.Zdzblo(los, o, wys, .004f, 0); var gora = o + Vector3.up * wys;
+            if (!mlecz) b.Platki(gora, .024f, 128, los);
+            b.Platki(gora + Vector3.up * .004f, mlecz ? .022f : .009f, 255, los);
+        }
+        return b.Siatka("Kwiaty");
+    }
+
+    static float L(System.Random los, float a, float b) => a + (b - a) * (float)los.NextDouble();
+
+    class Budowniczy
+    {
+        readonly List<Vector3> v = new List<Vector3>(); readonly List<Color32> k = new List<Color32>(); readonly List<int> t = new List<int>();
+
+        public void Zdzblo(System.Random los, Vector3 o, float wys, float sz, float zgiecie)
+        {
+            float kat = L(los, 0, 6.28f); var bok = new Vector3(Mathf.Cos(kat), 0, Mathf.Sin(kat)); var z = new Vector3(-bok.z, 0, bok.x) * zgiecie; int s = v.Count;
+            v.Add(o - bok * sz); v.Add(o + bok * sz); v.Add(o - bok * sz * .7f + z * .35f + Vector3.up * wys * .6f); v.Add(o + bok * sz * .7f + z * .35f + Vector3.up * wys * .6f); v.Add(o + z + Vector3.up * wys);
             foreach (byte c in new byte[] { 0, 0, 150, 150, 255 }) k.Add(new Color32(c, 0, 0, 255));
             foreach (int x in new[] { 0, 2, 1, 1, 2, 3, 2, 4, 3 }) t.Add(s + x);
         }
-        var m = new Mesh { name = "Kepka" }; m.SetVertices(v); m.SetColors(k); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+
+        /// <summary>Lekko przechylony sześciokąt.</summary>
+        public void Platki(Vector3 p, float r, byte barwa, System.Random los)
+        {
+            var q = Quaternion.Euler(L(los, -30, 30), 0, L(los, -30, 30)); int s = v.Count;
+            for (int i = 0; i < 6; i++) { float a = i * Mathf.PI / 3; v.Add(p + q * new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * r); k.Add(new Color32(255, barwa, 0, 255)); }
+            for (int i = 1; i < 5; i++) { t.Add(s); t.Add(s + i + 1); t.Add(s + i); }
+        }
+
+        public Mesh Siatka(string n) { var m = new Mesh { name = n }; m.SetVertices(v); m.SetColors(k); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m; }
     }
 }

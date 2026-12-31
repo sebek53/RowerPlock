@@ -283,9 +283,9 @@ public class Gra : MonoBehaviour
         var kam = Camera.main;
         foreach (var z in siec.Gracze)
         {
-            Vector3 e = kam.WorldToScreenPoint((z.Rozbity ? z.GetComponent<Jezdziec>().PozycjaCiala : z.transform.position + Vector3.up * 1.6f) + Vector3.up * .35f);
+            Vector3 e = kam.WorldToViewportPoint((z.Rozbity ? z.GetComponent<Jezdziec>().PozycjaCiala : z.transform.position + Vector3.up * 1.6f) + Vector3.up * .35f);
             if (e.z < 1 || e.z > 160) continue;
-            Cien(new Rect(e.x / s - 200, (Screen.height - e.y) / s - 40, 400, 40), z.Nick, tabliczka, Color.white);
+            Cien(new Rect(e.x * Screen.width / s - 200, (1 - e.y) * Screen.height / s - 40, 400, 40), z.Nick, tabliczka, Color.white);
         }
     }
 

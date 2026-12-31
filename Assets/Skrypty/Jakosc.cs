@@ -8,14 +8,14 @@ using System.Runtime.InteropServices;
 /// <summary>Poziomy jakości obrazu. Gdy gra nie nadąża, poziom sam spada; klawisz J ustawia go ręcznie.</summary>
 public class Jakosc : MonoBehaviour
 {
-    public class Poziom { public string nazwa; public float cienie, drzewa, trawa, dal, piksele; public int kaskady, wygladzanie; public bool miekkie; }
+    public class Poziom { public string nazwa; public float cienie, drzewa, trawa, dal, piksele, skala; public int kaskady, wygladzanie; public bool miekkie; }
     static readonly Poziom[] Poziomy =
     {
-        new Poziom { nazwa = "najniższa", cienie = 0, drzewa = .28f, trawa = 0, dal = 240, piksele = .6f },
-        new Poziom { nazwa = "niska", cienie = 0, drzewa = .4f, trawa = 8, dal = 340, piksele = .8f },
-        new Poziom { nazwa = "średnia", cienie = 30, drzewa = .5f, trawa = 12, dal = 450, piksele = 1 },
-        new Poziom { nazwa = "wysoka", cienie = 55, drzewa = .8f, trawa = 20, dal = 700, piksele = 1.25f, kaskady = 2, wygladzanie = 2, miekkie = true },
-        new Poziom { nazwa = "najwyższa", cienie = 95, drzewa = 1, trawa = 26, dal = 900, piksele = 2, kaskady = 4, wygladzanie = 4, miekkie = true }
+        new Poziom { nazwa = "najniższa", cienie = 18, drzewa = .32f, trawa = 9, dal = 280, piksele = 1, skala = .7f },
+        new Poziom { nazwa = "niska", cienie = 28, drzewa = .42f, trawa = 13, dal = 380, piksele = 1, skala = .85f },
+        new Poziom { nazwa = "średnia", cienie = 42, drzewa = .6f, trawa = 18, dal = 520, piksele = 1, skala = 1 },
+        new Poziom { nazwa = "wysoka", cienie = 60, drzewa = .8f, trawa = 23, dal = 700, piksele = 1.25f, skala = 1, kaskady = 2, wygladzanie = 2, miekkie = true },
+        new Poziom { nazwa = "najwyższa", cienie = 95, drzewa = 1, trawa = 30, dal = 900, piksele = 2, skala = 1, kaskady = 4, wygladzanie = 4, miekkie = true }
     };
     public static Poziom Teraz { get; private set; } = Poziomy[4];
     public static bool Przegladarka => Application.platform == RuntimePlatform.WebGLPlayer;
@@ -34,9 +34,10 @@ public class Jakosc : MonoBehaviour
 
     void Awake()
     {
-        int start = !Przegladarka ? 4 : SlabaKarta() == 1 ? 1 : 3;
+        int start = !Przegladarka ? 4 : SlabaKarta() == 1 ? 2 : 3;
         string u = Application.absoluteURL ?? ""; int i = u.IndexOf("jakosc=");
         if (i >= 0 && i + 7 < u.Length && int.TryParse(u.Substring(i + 7, 1), out int z)) { start = z; auto = false; }
+        var arg = System.Environment.GetCommandLineArgs(); int k = System.Array.IndexOf(arg, "-jakosc"); if (k >= 0 && k + 1 < arg.Length && int.TryParse(arg[k + 1], out z)) { start = z; auto = false; }
         Ustaw(start);
         // Po przycięciu nie nadrabiaj całej fizyki naraz, bo następna klatka też się przytnie
         if (Przegladarka) { Time.maximumDeltaTime = .05f; Rozgrzewka = true; }
@@ -44,25 +45,60 @@ public class Jakosc : MonoBehaviour
 
     /// <summary>
     /// Przeglądarka kompiluje shadery dopiero przy pierwszym użyciu, co zatrzymywało jazdę nawet na sekundę.
-    /// Dlatego przed menu pokazujemy kamerze wszystkie miejsca na każdym poziomie, na który gra może zejść.
+    /// Dlatego przed menu pokazujemy kamerze wszystkie miejsca, a potem mierzymy, jaki poziom udźwignie komputer.
     /// </summary>
     IEnumerator Start()
     {
         if (!Rozgrzewka) yield break;
         var gra = FindAnyObjectByType<Gra>(); var kam = Camera.main; var napisy = GetComponent<Napisy>(); int cel = nr;
         yield return null; kam.GetComponent<Kamera>().enabled = false;
-        for (int p = auto ? 0 : cel; p <= cel; p++)
+        var probki = Probki(kam.transform);
+        // Poziomy 0, 1 i 2 używają tych samych shaderów, więc wystarczy obejrzeć jeden z nich
+        float koniec = Time.realtimeSinceStartup + 9;
+        for (int p = auto ? Mathf.Min(cel, 2) : cel; p <= cel; p++)
         {
             Ustaw(p);
-            for (int i = 0; i < gra.starty.Length; i++)
-                for (int obrot = 0; obrot < 360; obrot += 120)
-                {
-                    kam.transform.SetPositionAndRotation(gra.starty[i] + Vector3.up * 2.5f, Quaternion.Euler(8, gra.katy[i] + obrot, 0)); napisy.Odswiez();
-                    yield return null;
-                }
+            for (int i = 0; i < gra.starty.Length * 3 && Time.realtimeSinceStartup < koniec; i++)
+            {
+                Patrz(kam, gra, i / 3, i % 3 * 120); napisy.Odswiez();
+                yield return null;
+            }
+        }
+        Destroy(probki);
+        // Próba na alei z drzewami, najcięższym miejscu: poziom spada od razu, a nie dopiero podczas jazdy
+        Patrz(kam, gra, 0, 0);
+        while (auto && nr > 0)
+        {
+            for (int i = 0; i < 5; i++) yield return null;
+            float start = Time.realtimeSinceStartup; int n = 0;
+            while (n < 30 && Time.realtimeSinceStartup - start < 1) { n++; yield return null; }
+            float fps = n / (Time.realtimeSinceStartup - start); if (fps >= 36) break;
+            Debug.Log($"[JAKOSC] próba: {fps:0} kl./s na poziomie {nr}"); Ustaw(fps < 15 ? 0 : nr - 1);
         }
         kam.GetComponent<Kamera>().enabled = true; Rozgrzewka = false; klatki.Clear(); okno = 0;
     }
+
+    /// <summary>Płytki ze wszystkimi materiałami sceny przed kamerą: blisko, w zasięgu cieni, i daleko, bo to osobne wersje shadera.</summary>
+    static GameObject Probki(Transform kam)
+    {
+        var grupa = new GameObject("Probki"); grupa.transform.SetParent(kam, false);
+        var wzor = GameObject.CreatePrimitive(PrimitiveType.Quad); DestroyImmediate(wzor.GetComponent<Collider>()); wzor.SetActive(false); wzor.transform.SetParent(grupa.transform, false);
+        var materialy = new HashSet<Material>(); foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Include)) foreach (var m in r.sharedMaterials) if (m) materialy.Add(m);
+        int n = 0;
+        foreach (var m in materialy)
+        {
+            foreach (float d in new[] { 4f, 120f })
+            {
+                var q = Instantiate(wzor, grupa.transform); q.GetComponent<Renderer>().sharedMaterial = m;
+                q.transform.localPosition = new Vector3((n % 12 - 5.5f) * .04f, (n / 12 - 3) * .04f, 1) * d; q.transform.localScale = Vector3.one * (.03f * d); q.SetActive(true);
+            }
+            n++;
+        }
+        return grupa;
+    }
+
+    static void Patrz(Camera kam, Gra gra, int miejsce, float obrot) =>
+        kam.transform.SetPositionAndRotation(gra.starty[miejsce] + Vector3.up * 2.5f, Quaternion.Euler(8, gra.katy[miejsce] + obrot, 0));
 
     void Ustaw(int n)
     {
@@ -72,7 +108,7 @@ public class Jakosc : MonoBehaviour
         QualitySettings.shadowDistance = p.cienie; QualitySettings.shadowCascades = Mathf.Max(1, p.kaskady); QualitySettings.antiAliasing = p.wygladzanie;
         QualitySettings.shadowResolution = nr == 4 ? ShadowResolution.VeryHigh : ShadowResolution.High;
         // Słabszy sprzęt dostaje prostsze oświetlenie i zwykłe filtrowanie tekstur
-        Shader.globalMaximumLOD = nr >= 3 ? 1000 : 150; QualitySettings.anisotropicFiltering = nr >= 3 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
+        Shader.globalMaximumLOD = nr >= 3 ? 1000 : 150; QualitySettings.anisotropicFiltering = nr >= 3 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Enable;
         Camera.main.farClipPlane = p.dal; RenderSettings.fogDensity = Mathf.Max(.0022f, 1.35f / p.dal);     // mgła zakrywa krawędź zasięgu
         UstawPiksele(p.piksele);
     }
@@ -87,6 +123,6 @@ public class Jakosc : MonoBehaviour
         klatki.Add(dt); if ((okno += dt) < 2) return;
         // Mediana: pojedyncze przycięcie nie obniża jakości, stałe spowolnienie tak
         klatki.Sort(); float typowa = klatki[klatki.Count / 2]; klatki.Clear(); okno = 0;
-        if (typowa > 1 / 40f) { Ustaw(nr - (typowa > 1 / 20f && nr > 1 ? 2 : 1)); Debug.Log($"[JAKOSC] {1 / typowa:0} kl./s, poziom {nr}"); }
+        if (typowa > 1 / 32f) { Ustaw(nr - (typowa > 1 / 20f && nr > 1 ? 2 : 1)); Debug.Log($"[JAKOSC] {1 / typowa:0} kl./s, poziom {nr}"); }
     }
 }

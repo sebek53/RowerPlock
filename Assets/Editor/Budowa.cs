@@ -41,6 +41,12 @@ public static class Budowa
         PlayerSettings.WebGL.template = "PROJECT:Osiedle";
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; PlayerSettings.WebGL.decompressionFallback = true;   // GitHub Pages nie wysyła nagłówka Content-Encoding
         PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly; PlayerSettings.WebGL.dataCaching = true; PlayerSettings.WebGL.nameFilesAsHashes = false;
+        // Bez kaskad cienie liczą się od razu przy rysowaniu; z kaskadami cały świat rysuje się dodatkowy raz do bufora głębi
+        foreach (var poziom in new[] { UnityEngine.Rendering.GraphicsTier.Tier1, UnityEngine.Rendering.GraphicsTier.Tier2, UnityEngine.Rendering.GraphicsTier.Tier3 })
+        {
+            var u = UnityEditor.Rendering.EditorGraphicsSettings.GetTierSettings(UnityEditor.Build.NamedBuildTarget.WebGL, poziom); u.cascadedShadowMaps = false;
+            UnityEditor.Rendering.EditorGraphicsSettings.SetTierSettings(UnityEditor.Build.NamedBuildTarget.WebGL, poziom, u);
+        }
         PlayerSettings.WebGL.initialMemorySize = 512; PlayerSettings.WebGL.maximumMemorySize = 2048;
         Zbuduj("WebGL", BuildTarget.WebGL);
     }
@@ -82,7 +88,7 @@ public static class Budowa
         {
             var i = (TextureImporter)AssetImporter.GetAtPath(s.Replace('\\', '/'));
             i.textureType = s.Contains("_n.") ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            i.wrapMode = TextureWrapMode.Repeat; i.mipmapEnabled = true; i.anisoLevel = 8; i.SaveAndReimport();
+            i.wrapMode = TextureWrapMode.Repeat; i.mipmapEnabled = true; i.anisoLevel = 4; i.SaveAndReimport();
         }
     }
 
@@ -113,10 +119,10 @@ public static class Budowa
     {
         var lista = new (string nazwa, string tex, float skala, float gladkosc, float metal, float plamy)[]
         {
-            ("Asfalt", "asfalt", .5f, .15f, 0, 0), ("Kostka", "kostka", .5f, .15f, 0, 0), ("Plyty", "plyty", .5f, .15f, 0, 0), ("Trawa", "trawa", .45f, .05f, 0, 1), ("Ziemia", "ziemia", .4f, .05f, 0, 0),
+            ("Asfalt", "asfalt", .5f, .15f, 0, 0), ("Kostka", "kostka", .5f, .15f, 0, 0), ("Plyty", "plyty", .5f, .15f, 0, 0), ("Trawa", "trawnik", .45f, .05f, 0, 1), ("Ziemia", "ziemia", .4f, .05f, 0, 0),
             ("Tartan", "asfalt", .6f, .1f, 0, 0), ("Beton", "beton", .4f, .15f, 0, 0), ("Farba", "asfalt", .6f, .2f, 0, 0), ("Elewacja", "asfalt", 1.6f, .1f, 0, 0), ("Szyba", null, 1, .85f, .1f, 0), ("Dach", "asfalt", .3f, .1f, 0, 0),
             ("Dachowka", "dachowka", .5f, .2f, 0, 0), ("Drzwi", null, 1, .5f, 0, 0), ("Metal", null, 1, .5f, .5f, 0), ("Lampa", null, 1, .5f, 0, 0), ("Lakier", null, 1, .75f, .15f, 0), ("Drewno", "sklejka", .6f, .2f, 0, 0),
-            ("Zywoplot", "trawa", .9f, .05f, 0, 0), ("Kora", "ziemia", 1.2f, .05f, 0, 0), ("Pojazd", null, 1, .6f, .1f, 0), ("Tab_niebieska", null, 1, .5f, 0, 0), ("Tab_biala", null, 1, .5f, 0, 0), ("Tab_zielona", null, 1, .5f, 0, 0)
+            ("Zywoplot", "zywoplot", .8f, .05f, 0, 0), ("Kora", "ziemia", 1.2f, .05f, 0, 0), ("Pojazd", null, 1, .6f, .1f, 0), ("Tab_niebieska", null, 1, .5f, 0, 0), ("Tab_biala", null, 1, .5f, 0, 0), ("Tab_zielona", null, 1, .5f, 0, 0)
         };
         foreach (var d in lista)
         {
@@ -131,7 +137,7 @@ public static class Budowa
             var i = (TextureImporter)AssetImporter.GetAtPath($"Assets/Tekstury/{tex}.png"); i.alphaIsTransparency = true; i.mipMapsPreserveCoverage = true; i.alphaTestReferenceValue = .4f; i.wrapMode = TextureWrapMode.Clamp; i.SaveAndReimport();
             NowyMaterial(n, "Rower/Liscie").mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{tex}.png");
         }
-        NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); AssetDatabase.SaveAssets();
+        NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); NowyMaterial("Ekran", "Rower/Ekran"); AssetDatabase.SaveAssets();
     }
 
     static Material NowyMaterial(string n, string shader)
@@ -248,12 +254,14 @@ public static class Budowa
         Mesh Sd(string g, string c, int l) => siatki.TryGetValue($"Drzewo_{g}_{c}_{l}", out var x) ? x : null; string[] gatunki = { "lipa", "klon", "brzoza", "swierk", "krzew" };
         var las = ot.AddComponent<Las>(); las.lisc = gatunki.SelectMany(g => Enumerable.Range(0, 3).Select(l => Sd(g, "lisc", l))).ToArray(); las.pien = gatunki.SelectMany(g => Enumerable.Range(0, 3).Select(l => Sd(g, "pien", l))).ToArray();
         las.liscie = mat["O_Liscie"]; las.igly = mat["O_Igly"]; las.kora = mat["O_Kora"]; las.dodatkowe = gora.ToArray();
-        var kepka = Siatki.Kepka(); Siatki.Dodaj(kepka); var tr0 = ot.AddComponent<Trawnik>(); tr0.kepka = kepka; tr0.material = mat["O_Zdzbla"];
+        var kepka = Siatki.Kepka(); Siatki.Dodaj(kepka); var tr0 = ot.AddComponent<Trawnik>(); tr0.kepka = kepka; tr0.material = mat["O_Zdzbla"]; var kw = Siatki.Kwiaty(); Siatki.Dodaj(kw); tr0.kwiaty = kw;
         var nap = ot.AddComponent<Napisy>(); nap.niebieski = mat["O_Tab_niebieska"]; nap.bialy = mat["O_Tab_biala"]; nap.zielony = mat["O_Tab_zielona"]; nap.shader = Shader.Find("Rower/Napis"); nap.plyta = BialySzescian();
 
         // Kamera, dźwięk, zasady gry
         var kg = new GameObject("Kamera") { tag = "MainCamera" };
-        var kam = kg.AddComponent<Camera>(); kam.farClipPlane = 900; kam.nearClipPlane = .08f; kam.allowHDR = true;
+        var kam = kg.AddComponent<Camera>(); kam.farClipPlane = 900; kam.nearClipPlane = .08f; kam.allowHDR = false;
+        var eg = new GameObject("Ekran"); var ek = eg.AddComponent<Camera>(); ek.clearFlags = CameraClearFlags.SolidColor; ek.backgroundColor = Color.black; ek.cullingMask = 0; ek.depth = 10; ek.allowMSAA = ek.allowHDR = false;
+        var ekran = eg.AddComponent<Ekran>(); ekran.swiat = kam; ekran.material = mat["Ekran"];
         kg.AddComponent<AudioListener>(); var k = kg.AddComponent<Kamera>(); k.rower = rower; k.jezdziec = jez;
         new GameObject("Dzwiek").AddComponent<Dzwiek>().rower = rower;
         var gra = new GameObject("Gra").AddComponent<Gra>();

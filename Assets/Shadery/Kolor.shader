@@ -72,7 +72,11 @@ Shader "Rower/Kolor"
                 fixed e = saturate(tex2D(_MainTex, uv * _Skala * 0.021 + 0.37).r * 2.4 - 0.8);
                 t *= lerp(fixed3(1.20, 1.00, 0.85), fixed3(0.85, 1.00, 0.95), e);
             }
-            o.Albedo = t * i.kol.rgb * _Color.rgb; o.Emission = i.kol.rgb * _Emisja; o.Alpha = 1;
+            o.Albedo = t * i.kol.rgb * _Color.rgb; o.Alpha = 1;
+            // Szyby i lakier odbijają niebo i słońce, bez kosztu pełnego oświetlenia
+            float3 v = normalize(_WorldSpaceCameraPos - i.worldPos), n = normalize(i.nor); half g = _Glossiness * _Glossiness, p = 1 - saturate(dot(n, v));
+            half od = g * (.12 + .75 * p * p * p); half3 w = reflect(-v, n); half3 nie = lerp(half3(.30, .32, .30), half3(.42, .58, .80), saturate(w.y * 3 + .5));
+            o.Albedo *= 1 - od; o.Emission = i.kol.rgb * _Emisja + nie * od + _LightColor0.rgb * g * pow(saturate(dot(w, _WorldSpaceLightPos0.xyz)), 60) * .8;
         }
         ENDCG
     }

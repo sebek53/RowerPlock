@@ -31,7 +31,7 @@ Shader "Rower/Liscie"
         // Światło przechodzi przez liście, więc strona zacieniona nie jest czarna
         half4 LightingLisc(SurfaceOutput s, half3 l, half at)
         {
-            half d = saturate(dot(s.Normal, l) * 0.6 + 0.4);
+            half d = saturate(dot(s.Normal, l) * 0.5 + 0.5);
             return half4(s.Albedo * _LightColor0.rgb * d * at, 1);
         }
         void surf(Input i, inout SurfaceOutput o)
@@ -44,6 +44,8 @@ Shader "Rower/Liscie"
             #endif
             clip(t.a - _Odciecie);
             o.Albedo = t.rgb * i.kol.rgb * UNITY_ACCESS_INSTANCED_PROP(Props, _Kolor).rgb; o.Alpha = 1;
+            // Światło nieba przebija przez koronę, więc od spodu liście nie są czarne
+            o.Emission = o.Albedo * half3(.30, .36, .20);
         }
         ENDCG
     }

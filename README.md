@@ -45,6 +45,7 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Gra.cs` | sterowanie, menu, punkty, ekran |
 | `Assets/Skrypty/Siec.cs`, `Mqtt.cs`, `Gniazdo.cs`, `Zdalny.cs` | gra wspólna |
 | `Assets/Skrypty/Las.cs`, `Trawnik.cs`, `Napisy.cs` | drzewa, trawa, tabliczki |
+| `Assets/Skrypty/Jakosc.cs`, `Ekran.cs` | poziomy jakości z automatem, wygładzanie obrazu |
 | `Assets/Editor/Budowa.cs`, `Siatki.cs` | składanie sceny i budowanie |
 
 ## Gra wspólna

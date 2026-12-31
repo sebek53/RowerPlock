@@ -1,38 +1,47 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
-/// <summary>Kępki trawy wokół gracza: rosną tylko tam, gdzie maska z ortofotomapy ma trawnik.</summary>
+/// <summary>Kępki trawy i kwiaty wokół gracza: rosną tylko tam, gdzie maska z ortofotomapy ma trawnik.</summary>
 [DefaultExecutionOrder(111)]
 public class Trawnik : MonoBehaviour
 {
-    public Mesh kepka; public Material material; public float zasieg = 26, odstep = .36f;
+    public Mesh kepka, kwiaty; public Material material; public float najdalej = 30, odstep = .32f;
     const int NaRaz = 1023;
-    Matrix4x4[][] m; int[] ile; int paczek; Vector3 srodek = Vector3.one * 1e6f; Transform kam;
+    float zasieg = -1; Vector3 srodek = Vector3.one * 1e6f; Transform kam; Zestaw trawa, kwiat;
     static readonly int Srodek = Shader.PropertyToID("_SrodekTrawy");
+
+    /// <summary>Kopie jednej siatki podzielone na paczki, bo karta rysuje najwyżej 1023 naraz.</summary>
+    class Zestaw
+    {
+        readonly Mesh siatka; readonly Matrix4x4[][] m; int n;
+        public Zestaw(Mesh s, int ile) { siatka = s; m = new Matrix4x4[ile / NaRaz + 1][]; for (int i = 0; i < m.Length; i++) m[i] = new Matrix4x4[NaRaz]; }
+        public void Czysc() => n = 0;
+        public void Dodaj(in Matrix4x4 q) { if (n < m.Length * NaRaz) { m[n / NaRaz][n % NaRaz] = q; n++; } }
+        public void Rysuj(in RenderParams p) { for (int i = 0; i * NaRaz < n; i++) Graphics.RenderMeshInstanced(p, siatka, 0, m[i], Mathf.Min(NaRaz, n - i * NaRaz)); }
+    }
 
     void Start()
     {
-        kam = Camera.main.transform; if (Jakosc.Przegladarka) odstep *= 1.3f;
-        int n = Mathf.CeilToInt(Mathf.PI * (zasieg + 3) * (zasieg + 3) / (odstep * odstep) / NaRaz) + 1;
-        m = new Matrix4x4[n][]; ile = new int[n]; for (int i = 0; i < n; i++) m[i] = new Matrix4x4[NaRaz];
-        zasieg = 0;
+        kam = Camera.main.transform; if (Jakosc.Przegladarka) odstep = .37f;
+        int n = Mathf.CeilToInt(Mathf.PI * (najdalej + 3) * (najdalej + 3) / (odstep * odstep));
+        trawa = new Zestaw(kepka, n); kwiat = new Zestaw(kwiaty, n / 8);
     }
 
     void LateUpdate()
     {
-        if (zasieg != Jakosc.Teraz.trawa) { zasieg = Jakosc.Teraz.trawa; material.SetFloat("_Zasieg", zasieg); srodek = Vector3.one * 1e6f; }
+        if (zasieg != Jakosc.Teraz.trawa) { zasieg = Mathf.Min(najdalej, Jakosc.Teraz.trawa); material.SetFloat("_Zasieg", zasieg); srodek = Vector3.one * 1e6f; }
         if (zasieg <= 0) return;
-        // Środek lekko przed kamerą, bo tam trawa jest widoczna
-        Vector3 p = kam.position + Vector3.ProjectOnPlane(kam.forward, Vector3.up).normalized * (zasieg * .55f);
+        // Środek przed kamerą, bo tam trawa jest widoczna
+        Vector3 p = kam.position + Vector3.ProjectOnPlane(kam.forward, Vector3.up).normalized * (zasieg * .75f);
         Shader.SetGlobalVector(Srodek, p);
         if ((p - srodek).sqrMagnitude > 4) { srodek = p; Rozsiej(); }
-        var gr = new Bounds(srodek, new Vector3(zasieg * 2 + 6, 40, zasieg * 2 + 6));
-        for (int i = 0; i < paczek; i++)
-            Graphics.RenderMeshInstanced(new RenderParams(material) { worldBounds = gr, receiveShadows = true, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off }, kepka, 0, m[i], ile[i]);
+        var rp = new RenderParams(material) { worldBounds = new Bounds(srodek, new Vector3(zasieg * 2 + 6, 40, zasieg * 2 + 6)), receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off };
+        trawa.Rysuj(rp); kwiat.Rysuj(rp);
     }
 
     void Rozsiej()
     {
-        var d = Otoczenie.Dane; float r = zasieg + 2.5f; int n = 0; paczek = 0;
+        var d = Otoczenie.Dane; float r = zasieg + 2.5f; trawa.Czysc(); kwiat.Czysc();
         int x0 = Mathf.FloorToInt((srodek.x - r) / odstep), x1 = Mathf.CeilToInt((srodek.x + r) / odstep), z0 = Mathf.FloorToInt((srodek.z - r) / odstep), z1 = Mathf.CeilToInt((srodek.z + r) / odstep);
         for (int i = x0; i <= x1; i++)
             for (int j = z0; j <= z1; j++)
@@ -42,11 +51,11 @@ public class Trawnik : MonoBehaviour
                 float a = (h & 1023) / 1023f, b = (h >> 10 & 1023) / 1023f, c = (h >> 20 & 1023) / 1023f;
                 float x = (i + a) * odstep, z = (j + b) * odstep, dx = x - srodek.x, dz = z - srodek.z;
                 if (dx * dx + dz * dz > r * r || !d.Trawa(x, z)) continue;
-                float s = .75f + .6f * c, kat = a * 6.283f, co = Mathf.Cos(kat) * s, si = Mathf.Sin(kat) * s;
-                var q = Matrix4x4.identity; q.m00 = co; q.m02 = si; q.m20 = -si; q.m22 = co; q.m11 = .7f + .7f * b; q.m03 = x; q.m13 = d.Teren(x, z) + .07f; q.m23 = z;
-                m[paczek][n++] = q;
-                if (n == NaRaz) { ile[paczek++] = n; n = 0; if (paczek == m.Length) return; }
+                // Raz wyższa, raz niższa trawa, a kwiaty w skupiskach
+                float bujna = Mathf.PerlinNoise(x * .09f + 500, z * .09f + 500), s = .85f + .5f * c, kat = a * 6.283f, co = Mathf.Cos(kat) * s, si = Mathf.Sin(kat) * s;
+                var q = Matrix4x4.identity; q.m00 = co; q.m02 = si; q.m20 = -si; q.m22 = co; q.m11 = .45f + .45f * b + .75f * bujna; q.m03 = x; q.m13 = d.Teren(x, z) + .06f; q.m23 = z;
+                trawa.Dodaj(q);
+                if (c < .22f && Mathf.PerlinNoise(x * .07f + 900, z * .07f + 100) > .55f) { q.m11 = .8f + .4f * b; kwiat.Dodaj(q); }
             }
-        if (n > 0) ile[paczek++] = n;
     }
 }

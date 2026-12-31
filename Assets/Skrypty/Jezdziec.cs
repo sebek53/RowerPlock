@@ -42,6 +42,8 @@ public class Jezdziec : MonoBehaviour
             var d = kosci["Dlon." + s];
             dlonPoz[s] = uklad.inverse.MultiplyPoint3x4(d.poz);
             dlonObr[s] = Quaternion.Inverse(uklad.rotation) * d.obr;
+            Vector3 lokiec = kosci["Przedramie." + s].poz; palce[s] = (d.poz - lokiec).normalized; grzbiet[s] = Vector3.ProjectOnPlane(new Vector3(0, 1, 0.35f), palce[s]).normalized;
+            dlugoscReki = Vector3.Distance(kosci["Ramie." + s].poz, lokiec) + Vector3.Distance(lokiec, d.poz);
         }
         rower.Upadek += Rozpadnij;
         Zmien(rower.typ);
@@ -49,7 +51,9 @@ public class Jezdziec : MonoBehaviour
 
     [System.Serializable] public class OpisPojazdu { public string nazwa; public float[] ster, koloP, koloT, dlon; public float poklad, r; }
     Transform sterRower, koloPRower, koloTRower; Vector3[] pozRower; Typ typ; OpisPojazdu opis;
-    float pchanie, postoj, zwrot = 78;
+    float pchanie, postoj, lot, zwrot = 78, dlugoscReki;
+    // Kierunek palców i grzbietu dłoni w pozie spoczynkowej (chwyt kierownicy)
+    readonly Dictionary<string, Vector3> palce = new Dictionary<string, Vector3>(), grzbiet = new Dictionary<string, Vector3>();
 
     /// <summary>Pokazuje wybrany pojazd i podpina jego koła oraz kierownicę.</summary>
     public void Zmien(Typ t)
@@ -109,8 +113,8 @@ public class Jezdziec : MonoBehaviour
             Konczyna("Ramie." + s, "Przedramie." + s, cel, modelRoweru.TransformDirection(new Vector3(zn, 0.15f, -0.45f)), new Vector3(zn * .9f, -.55f, -.45f));
             kosci["Dlon." + s].t.rotation = modelRoweru.rotation * skret * dlonObr[s];
             Vector3 ped = (s == "L" ? pedalL : pedalR).position;
-            float palce = Mathf.Sin(rower.KatKorby + (s == "L" ? 0 : Mathf.PI)) * 9f;
-            Quaternion st = Quaternion.Euler(4 + (rower.Pedaluje ? palce : 0), 0, 0);
+            float wspiecie = Mathf.Sin(rower.KatKorby + (s == "L" ? 0 : Mathf.PI)) * 9f;
+            Quaternion st = Quaternion.Euler(4 + (rower.Pedaluje ? wspiecie : 0), 0, 0);
             Vector3 kostka = ped + modelRoweru.rotation * (st * new Vector3(0, 0.092f, -0.075f));
             Konczyna("Udo." + s, "Podudzie." + s, kostka, modelRoweru.TransformDirection(new Vector3(zn * 0.28f, 0.1f, 1)), Vector3.forward);
             Ustaw("Stopa." + s, st);
@@ -122,11 +126,12 @@ public class Jezdziec : MonoBehaviour
     void Stojac(float dt, Quaternion skret)
     {
         bool deska = typ == Typ.Deskorolka;
-        float h = opis.poklad, c = rower.Przysiad, gl = 1 - Mathf.Exp(-9f * dt);
+        float h = opis.poklad, c = Mathf.Max(rower.Przysiad, deska ? 0.10f : 0), gl = 1 - Mathf.Exp(-9f * dt);
         pchanie = Mathf.Lerp(pchanie, rower.Pedaluje ? 1 : 0, gl);
         postoj = Mathf.Lerp(postoj, rower.NaZiemi && Mathf.Abs(rower.Predkosc) < 0.5f && !rower.Pedaluje ? 1 : 0, gl);
         zwrot = Mathf.Lerp(zwrot, deska ? Mathf.Lerp(78, 32, Mathf.Max(pchanie, postoj)) : 0, gl);
         manual = Mathf.Lerp(manual, rower.we.manual && rower.NaZiemi ? 1 : 0, gl);
+        lot = Mathf.Lerp(lot, rower.NaZiemi ? 0 : 1, 1 - Mathf.Exp(-6f * dt));
         patrz = Mathf.Lerp(patrz, rower.we.skret * 28f, 1 - Mathf.Exp(-5 * dt));
 
         // W zakręcie deska zostaje bliżej podłoża niż pochylone ciało
@@ -157,11 +162,17 @@ public class Jezdziec : MonoBehaviour
             Vector3 spocz = new Vector3(zn * .9f, -.55f, -.45f);
             if (deska)
             {
-                // Ręce rozłożone dla równowagi, wyżej w locie
-                float mach = Mathf.Sin(rower.KatKorby * 2) * 0.12f * pchanie, wys = rower.NaZiemi ? 0.24f : 0.42f;
-                Vector3 cel = modelRoweru.TransformPoint(biodra + obrot * new Vector3(zn * 0.42f, wys, 0.12f + zn * mach + rower.we.skret * zn * 0.08f));
-                Konczyna("Ramie." + s, "Przedramie." + s, cel, modelRoweru.TransformDirection(obrot * new Vector3(zn * 0.2f, -0.8f, -0.4f)), spocz);
-                Ustaw("Dlon." + s, obrot * Quaternion.Euler(0, 0, zn * 50));
+                // Ręce luźno w dół, lekko od ciała; w przysiadzie do przodu, w locie na boki, przy odpychaniu machają na zmianę
+                Vector3 kier = Vector3.Lerp(new Vector3(zn * 0.36f, -1, 0.10f), new Vector3(zn * 0.55f, -0.75f, 0.45f), c);
+                kier = Vector3.Lerp(kier, new Vector3(zn * 0.95f, -0.45f, 0.18f), lot);
+                kier += new Vector3(-zn * 0.10f * pchanie, rower.we.skret * zn * 0.14f + 0.12f * Mathf.Abs(rower.we.skret), -zn * 0.38f * pchanie * Mathf.Cos(f * 2 * Mathf.PI));
+                float zgiecie = Mathf.Lerp(Mathf.Lerp(0.955f, 0.86f, c), 0.93f, lot) - 0.05f * pchanie;
+                Vector3 bark = kosci["Ramie." + s].t.position;
+                Konczyna("Ramie." + s, "Przedramie." + s, bark + modelRoweru.TransformDirection(obrot * kier.normalized) * (dlugoscReki * zgiecie), modelRoweru.TransformDirection(obrot * new Vector3(zn * 0.45f, 0.1f, -1)), spocz);
+                // Dłoń przedłuża przedramię, wnętrzem do uda
+                Kosc pr = kosci["Przedramie." + s], dl = kosci["Dlon." + s];
+                Vector3 os = (dl.t.position - pr.t.position).normalized;
+                dl.t.rotation = Quaternion.LookRotation(os, modelRoweru.TransformDirection(obrot * new Vector3(zn, 0.2f, 0.25f))) * Quaternion.Inverse(Quaternion.LookRotation(palce[s], grzbiet[s])) * dl.obr;
             }
             else
             {

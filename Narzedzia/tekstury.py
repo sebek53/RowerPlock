@@ -1,4 +1,4 @@
-"""Rysuje tekstury: kostka, płyty, dachówka, liście, igły. Uruchomienie: python tekstury.py"""
+"""Rysuje tekstury: kostka, płyty, dachówka, liście, igły, trawnik, żywopłot. Uruchomienie: python tekstury.py"""
 import cv2, numpy as np, math
 r = np.random.default_rng(2); CEL = "../Assets/Tekstury/"; N = 512
 def szum(n, s, sila):
@@ -27,3 +27,19 @@ def galazka(n, igly):
             cv2.fillPoly(a, [(p @ R + (cx, cy)).astype(np.int32)], (112 * j, 208 * j, 190 * j, 255), cv2.LINE_AA); q = np.array([[-l, 0], [l, 0]]) @ R + (cx, cy); cv2.line(a, tuple(int(v) for v in q[0]), tuple(int(v) for v in q[1]), (130 * j, 225 * j, 205 * j, 255), 2, cv2.LINE_AA)
     zapis(n, cv2.resize(a, (512, 512), interpolation=cv2.INTER_AREA))
 galazka("lisc.png", False); galazka("igly.png", True)
+def kafel(n, ile, rysuj, tlo):
+    """Tysiące drobnych kształtów z zawijaniem na brzegach, więc tekstura się powtarza bez szwów. Średnia jasność 187 jak w pozostałych."""
+    M = 1024; a = np.full((M, M, 3), tlo, np.float32)
+    for i in range(ile):
+        x, y = r.uniform(0, M, 2); ks = rysuj(i / ile)
+        for dx in (0, M, -M):
+            for dy in (0, M, -M):
+                if -80 < x + dx < M + 80 and -80 < y + dy < M + 80: cv2.fillPoly(a, [(ks[0] + (x + dx, y + dy)).astype(np.int32)], ks[1], cv2.LINE_AA)
+    zapis(n, (a - a.mean((0, 1))) * .95 + 187)
+def zdzblo(g):
+    k, l, s = r.uniform(0, math.tau), r.uniform(24, 58), r.uniform(1.6, 3.2); u = np.array([math.cos(k), math.sin(k)]); b = np.array([-u[1], u[0]]); w = b * r.normal(0, l * .15); j = 60 + 150 * g + r.normal(0, 22); z = r.normal(0, 9)
+    return np.array([-b * s, u * l * .5 + w - b * s * .8, u * l, u * l * .5 + w + b * s * .8, b * s]), (j - 12 - z, j, j + z)
+def listek(g):
+    k, l = r.uniform(0, math.tau), r.uniform(12, 22); u = np.linspace(0, 1, 6); p = np.sin(u * math.pi) * l * .5; q = np.r_[np.c_[u * 2 * l - l, p], np.c_[(u * 2 * l - l)[::-1], -p[::-1]]]
+    j = 50 + 165 * g + r.normal(0, 20); return q @ np.array([[math.cos(k), math.sin(k)], [-math.sin(k), math.cos(k)]]), (j, j, j)
+kafel("trawnik.png", 26000, zdzblo, 60); kafel("zywoplot.png", 9000, listek, 45)
