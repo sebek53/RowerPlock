@@ -19,7 +19,7 @@ Shader "Rower/Kolor"
         #pragma surface surf Standard fullforwardshadows vertex:vert
         #pragma multi_compile_instancing
         // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
-        #pragma instancing_options forcemaxcount:250
+        #pragma instancing_options forcemaxcount:40 nolightprobe nolodfade nolightmap
         #pragma target 3.0
         sampler2D _MainTex; half _Glossiness, _Metallic, _Emisja, _Plamy; float _Skala; fixed4 _Color;
         struct Input { float3 worldPos; float3 nor; fixed4 kol; };
@@ -54,7 +54,7 @@ Shader "Rower/Kolor"
         #pragma surface surf Lambert vertex:vert noforwardadd nolightmap nodynlightmap nolppv noshadowmask novertexlights nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma multi_compile_instancing
         // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
-        #pragma instancing_options forcemaxcount:250
+        #pragma instancing_options forcemaxcount:40 nolightprobe nolodfade nolightmap
         #pragma target 3.0
         sampler2D _MainTex; half _Glossiness, _Metallic, _Emisja, _Plamy; float _Skala; fixed4 _Color;
         struct Input { float3 worldPos; float3 nor; fixed4 kol; };

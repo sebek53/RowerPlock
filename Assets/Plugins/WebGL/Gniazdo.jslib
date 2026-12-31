@@ -10,6 +10,9 @@ mergeInto(LibraryManager.library, {
   },
   // Rozdzielczość obrazu względem ekranu; mniejsza odciąża słabe karty graficzne
   UstawPiksele: function (ile) { Module.devicePixelRatio = Math.min(window.devicePixelRatio || 1, ile); },
+  // Odświeżanie ekranu zmierzone przez stronę przed startem gry
+  Odswiezanie: function () { return window.odswiezanie || 60; },
+  UstawRytmKlatek: function (ile) { window.rytm = ile; },
   $Gniazda: { lista: [] },
   GniazdoOtworz__deps: ['$Gniazda'],
   GniazdoOtworz: function (adres) {

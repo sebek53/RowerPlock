@@ -48,6 +48,7 @@ public static class Budowa
             var u = UnityEditor.Rendering.EditorGraphicsSettings.GetTierSettings(UnityEditor.Build.NamedBuildTarget.WebGL, poziom); u.cascadedShadowMaps = false;
             UnityEditor.Rendering.EditorGraphicsSettings.SetTierSettings(UnityEditor.Build.NamedBuildTarget.WebGL, poziom, u);
         }
+        PlayerSettings.gpuSkinning = true;                 // siatkę postaci zgina karta graficzna, zamiast dostawać ją co klatkę od procesora
         PlayerSettings.WebGL.initialMemorySize = 512; PlayerSettings.WebGL.maximumMemorySize = 2048;
         Zbuduj("WebGL", BuildTarget.WebGL);
     }

@@ -21,6 +21,7 @@ public class Test
             "trik" => (14f, new[] { 2.75f, 2.88f, 3.0f, 5.75f, 5.88f, 6.0f, 8.75f, 8.88f, 9.0f, 11.75f, 11.88f, 12.0f }),
             "patrz" => (44f, new[] { 6f, 9f, 11f, 12.5f, 14f, 16f }), "kamien" => (9f, new[] { 3.2f, 5.5f }), "plot" => (48f, new[] { 1.2f }), "noga" => (42f, new[] { 1.2f }),
             "auta" => (AutaZblizenia.Length * 1.2f + 1, Enumerable.Range(0, AutaZblizenia.Length).Select(i => i * 1.2f + 1).ToArray()),
+            "drganie" => (8f, new float[0]),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
             "ulica" => (9f, new[] { 0.6f, 3f, 5.5f, 7f }),
             "wieza" => (9f, new[] { 0.5f, 2.2f, 2.8f, 3.1f, 3.4f, 3.8f, 4.4f }),
@@ -41,6 +42,7 @@ public class Test
         {
             case "ulica": case "osiedle": g.Teleport(0); break;
             case "trik": g.Teleport(0); break;
+            case "drganie": g.Teleport(3); Camera.onPreCull += k => { if (k == Camera.main) MierzKadr(k); }; break;
             case "plot": g.Postaw(new Vector3(165, Otoczenie.Dane.Teren(165, 116) + .5f, 116), 0); break;
             case "noga": case "patrz": g.Teleport(7); break;
             case "wieza": case "salto": case "trzymaj": g.Teleport(5); break;
@@ -130,6 +132,7 @@ public class Test
                 if (t > 3 && etap == 0) { etap = 1; g.pieszy.kamienie.Rzuc(ca.position + ca.right * 6 + ca.forward * (vAuta * .4f) + Vector3.up * 1.6f, -ca.right * 15 + Vector3.up * 1.2f, true); }
                 if (t - logSieci > .5f) { vAuta = (celAuta.S - sAuta) / (t - logSieci); sAuta = celAuta.S; logSieci = t; Debug.Log($"[TEST kamien] t={t:0.0} AUTO v={vAuta:0.0}"); }
                 break;
+            case "drganie": w.gaz = 1; System.Threading.Thread.Sleep(nrKlatki++ % 3 == 0 ? 32 : 13); break;      // nierówne klatki jak w przeglądarce
             case "prosto": Prosto(ref w); break;
             case "skret": w.gaz = t < 8 ? 0.6f : 0; w.skret = t < 2 ? 0 : t < 5 ? 1 : -1; break;
             case "osiedle": w.gaz = 1; w.sprint = t > 8; w.skret = Mathf.Sin(t * .9f) * .12f; w.skok = t > 11 && t < 11.4f; break;
@@ -230,6 +233,14 @@ public class Test
         Vector3 d = Quaternion.Euler(0, -katStartu, 0) * (r.transform.position - startProsto);
         Debug.Log($"[TEST prosto] PROSTO miejsce={nr} t={tu:0} v={r.Predkosc:0.0} kat={Mathf.DeltaAngle(katStartu, r.transform.eulerAngles.y):0.0} bok={d.x:0.00} dal={d.z:0.0} pochylosc={Vector3.SignedAngle(Vector3.up, Vector3.ProjectOnPlane(r.NormalnaPodloza, r.transform.forward), r.transform.forward):0.0} ster={r.KatSkretu:0.0} ziemia={r.NaZiemi}");
     }
+    /// <summary>Gracz ma stać w kadrze nieruchomo także wtedy, gdy klatki trwają nierówno.</summary>
+    void MierzKadr(Camera k)
+    {
+        Vector3 p = k.WorldToScreenPoint(r.transform.position + Vector3.up * .5f); float dl = Time.deltaTime;
+        if (t > 4 && !skonczony) { skok = Mathf.Max(skok, Mathf.Abs(p.y - kadr.y)); skokZ = Mathf.Max(skokZ, Mathf.Abs(p.z - kadr.z)); sumaSkokow += Mathf.Abs(p.y - kadr.y); ileKadrow++; if (dl > 0) { dtMin = Mathf.Min(dtMin, dl); dtMax = Mathf.Max(dtMax, dl); } }
+        kadr = p;
+    }
+    Vector3 kadr; float skok, skokZ, sumaSkokow, dtMin = 1, dtMax; int ileKadrow, nrKlatki;
     const float OdcinekProsto = 7; int odcinek = -1; float katStartu, logProsto; Vector3 startProsto;
     float obrot;
     public bool BezNapisow => nazwa == "widoki" || nazwa == "bok" || nazwa == "trik" || nazwa == "auta" || Arg("-czysto", "") != "";
@@ -259,6 +270,7 @@ public class Test
     {
         if (skonczony) return; skonczony = true;
         Debug.Log($"[TEST {nazwa}] KONIEC t={t:0.0} vmax={vMax:0.0} upadki={upadki} loty={loty} fps={Time.frameCount / Time.timeSinceLevelLoad:0} graczy={g.siec.Ilu} poz={r.transform.position}");
+        if (ileKadrow > 0) Debug.Log($"[TEST {nazwa}] META klatki {dtMin * 1000:0}-{dtMax * 1000:0} ms, v={r.Predkosc:0.0}, skok gracza w kadrze: średnio {sumaSkokow / ileKadrow:0.00} px, najwyżej {skok:0.0} px, w głąb {skokZ * 100:0.0} cm");
         Application.Quit();
     }
 }

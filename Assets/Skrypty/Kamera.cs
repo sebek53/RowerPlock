@@ -5,7 +5,7 @@ using UnityEngine;
 public class Kamera : MonoBehaviour
 {
     public Rower rower; public Jezdziec jezdziec; public Pieszy pieszy; [System.NonSerialized] public bool podglad;   // menu: kamera krąży wokół gracza
-    float kat; int tryb; Vector3 cel; Camera kam;
+    const float Sztywnosc = 16; float kat; int tryb; Vector3 cel, poprz; Camera kam;
     static readonly Vector3[] Tryby = { new Vector3(0, 1.75f, 3.9f), new Vector3(0, 2.7f, 6.5f), new Vector3(0, 0.75f, 2.6f) };
 
     /// <summary>Pojazd albo idący gracz.</summary>
@@ -16,7 +16,7 @@ public class Kamera : MonoBehaviour
 
     public void Przeskocz()
     {
-        var t = Gracz; kat = t.eulerAngles.y; cel = t.position + Vector3.up;
+        var t = Gracz; kat = t.eulerAngles.y; cel = poprz = t.position + Vector3.up;
         Ustaw(1);
     }
 
@@ -38,7 +38,9 @@ public class Kamera : MonoBehaviour
         Vector3 kier = rower.Rozbity ? Vector3.zero : pieszo || rower.NaZiemi ? (przod.magnitude > 0.35f ? przod : v) : (v.magnitude > 2.5f ? v : Vector3.zero);
         if (kier.sqrMagnitude > 0.05f) kat = Mathf.LerpAngle(kat, Mathf.Atan2(kier.x, kier.z) * Mathf.Rad2Deg, 1 - Mathf.Exp(-(pieszo ? 6 : rower.NaZiemi ? 4.2f : 1.6f) * dt));
         Vector3 p = rower.Rozbity ? jezdziec.PozycjaCiala + Vector3.up * 0.3f : Gracz.position + Vector3.up * (pieszo ? 1.05f : 0.95f);
-        cel = Vector3.Lerp(cel, p, 1 - Mathf.Exp(-16f * dt));
+        // Dokładne rozwiązanie dla celu w ruchu: odległość od gracza nie zależy od długości klatki, więc gracz nie skacze w kadrze
+        if (dt > 1e-5f) { Vector3 zostaje = (p - poprz) / dt / Sztywnosc; cel = p - zostaje + (cel - poprz + zostaje) * Mathf.Exp(-Sztywnosc * dt); }
+        poprz = p;
         Vector3 o = Tryby[tryb];
         Vector3 poz = cel + Quaternion.Euler(0, kat, 0) * new Vector3(0, o.y - 0.75f, -o.z);
         Vector3 d = poz - cel;

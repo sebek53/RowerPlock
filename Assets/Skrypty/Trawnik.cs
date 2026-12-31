@@ -1,61 +1,95 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>Kępki trawy i kwiaty wokół gracza: rosną tylko tam, gdzie maska z ortofotomapy ma trawnik.</summary>
+/// <summary>
+/// Kępki trawy i kwiaty wokół gracza: rosną tylko tam, gdzie maska z ortofotomapy ma trawnik.
+/// Trawa jest podzielona na kafle. Kafel liczy się raz, a potem karta dostaje tylko listę położeń kępek (3 kB),
+/// bo wysyłanie pełnych macierzy co klatkę zajmowało w przeglądarce kilkanaście milisekund.
+/// </summary>
 [DefaultExecutionOrder(111)]
 public class Trawnik : MonoBehaviour
 {
     public Mesh kepka, kwiaty; public Material material; public float najdalej = 30, odstep = .32f;
-    const int NaRaz = 1023;
-    float zasieg = -1; Vector3 srodek = Vector3.one * 1e6f; Transform kam; Zestaw trawa, kwiat;
-    static readonly int Srodek = Shader.PropertyToID("_SrodekTrawy");
 
-    /// <summary>Kopie jednej siatki podzielone na paczki, bo karta rysuje najwyżej 1023 naraz.</summary>
-    class Zestaw
-    {
-        readonly Mesh siatka; readonly Matrix4x4[][] m; int n;
-        public Zestaw(Mesh s, int ile) { siatka = s; m = new Matrix4x4[ile / NaRaz + 1][]; for (int i = 0; i < m.Length; i++) m[i] = new Matrix4x4[NaRaz]; }
-        public void Czysc() => n = 0;
-        public void Dodaj(in Matrix4x4 q) { if (n < m.Length * NaRaz) { m[n / NaRaz][n % NaRaz] = q; n++; } }
-        public void Rysuj(in RenderParams p) { for (int i = 0; i * NaRaz < n; i++) Graphics.RenderMeshInstanced(p, siatka, 0, m[i], Mathf.Min(NaRaz, n - i * NaRaz)); }
-    }
+    const int Bok = 14, Pelny = Bok * Bok, IleKwiatow = 24, Czesci = 4;      // rozmiary muszą pasować do tablicy w shaderze Zdzbla
+    class Kafel { public readonly MaterialPropertyBlock trawa = new MaterialPropertyBlock(), kwiat = new MaterialPropertyBlock(); public int ileTrawy, ileKwiatow; public Bounds obszar; public Vector2Int nr; }
+
+    readonly Dictionary<Vector2Int, Kafel> kafle = new Dictionary<Vector2Int, Kafel>(); readonly Stack<Kafel> wolne = new Stack<Kafel>(); readonly List<Vector2Int> usun = new List<Vector2Int>();
+    readonly Vector4[] trawaKafla = new Vector4[Pelny], kwiatyKafla = new Vector4[Pelny];
+    readonly Mesh[] platy = new Mesh[Czesci]; Mesh platKwiatow; float zasieg = -1; Transform kam;
+    static readonly int Srodek = Shader.PropertyToID("_SrodekTrawy"), Kepki = Shader.PropertyToID("_Kepki");
 
     void Start()
     {
         kam = Camera.main.transform; if (Jakosc.Przegladarka) odstep = .37f;
-        int n = Mathf.CeilToInt(Mathf.PI * (najdalej + 3) * (najdalej + 3) / (odstep * odstep));
-        trawa = new Zestaw(kepka, n); kwiat = new Zestaw(kwiaty, n / 8);
+        for (int i = 0; i < Czesci; i++) platy[i] = Powiel(kepka, Pelny * (i + 1) / Czesci);
+        platKwiatow = Powiel(kwiaty, IleKwiatow);
+    }
+
+    /// <summary>Siatka z wieloma kopiami wzoru; numer kopii w UV wskazuje shaderowi położenie kępki.</summary>
+    static Mesh Powiel(Mesh wzor, int ile)
+    {
+        Vector3[] v = wzor.vertices; Color32[] k = wzor.colors32; int[] t = wzor.triangles; int n = v.Length;
+        var v2 = new Vector3[n * ile]; var k2 = new Color32[n * ile]; var u2 = new Vector2[n * ile]; var t2 = new int[t.Length * ile];
+        for (int i = 0; i < ile; i++)
+        {
+            System.Array.Copy(v, 0, v2, i * n, n); System.Array.Copy(k, 0, k2, i * n, n);
+            for (int j = 0; j < n; j++) u2[i * n + j] = new Vector2(i, 0);
+            for (int j = 0; j < t.Length; j++) t2[i * t.Length + j] = t[j] + i * n;
+        }
+        var m = new Mesh { name = wzor.name + "_x" + ile, indexFormat = IndexFormat.UInt32, vertices = v2, colors32 = k2, uv = u2, triangles = t2 }; m.UploadMeshData(true); return m;
     }
 
     void LateUpdate()
     {
-        if (zasieg != Jakosc.Teraz.trawa) { zasieg = Mathf.Min(najdalej, Jakosc.Teraz.trawa); material.SetFloat("_Zasieg", zasieg); srodek = Vector3.one * 1e6f; }
+        if (zasieg != Jakosc.Teraz.trawa) { zasieg = Mathf.Min(najdalej, Jakosc.Teraz.trawa); material.SetFloat("_Zasieg", zasieg); }
         if (zasieg <= 0) return;
         // Środek przed kamerą, bo tam trawa jest widoczna
-        Vector3 p = kam.position + Vector3.ProjectOnPlane(kam.forward, Vector3.up).normalized * (zasieg * .75f);
-        Shader.SetGlobalVector(Srodek, p);
-        if ((p - srodek).sqrMagnitude > 4) { srodek = p; Rozsiej(); }
-        var rp = new RenderParams(material) { worldBounds = new Bounds(srodek, new Vector3(zasieg * 2 + 6, 40, zasieg * 2 + 6)), receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off };
-        trawa.Rysuj(rp); kwiat.Rysuj(rp);
+        Vector3 s = kam.position + Vector3.ProjectOnPlane(kam.forward, Vector3.up).normalized * (zasieg * .75f);
+        Shader.SetGlobalVector(Srodek, s);
+
+        // Kafle z zapasem poza widoczną trawą: nowe powstają po dwa na klatkę, zanim gracz do nich dojedzie
+        float bok = Bok * odstep, blisko = zasieg + bok * .71f, zapas = blisko + 5; int doZrobienia = 2;
+        int x0 = Mathf.FloorToInt((s.x - zapas) / bok), x1 = Mathf.FloorToInt((s.x + zapas) / bok), z0 = Mathf.FloorToInt((s.z - zapas) / bok), z1 = Mathf.FloorToInt((s.z + zapas) / bok);
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+            {
+                float dx = (x + .5f) * bok - s.x, dz = (z + .5f) * bok - s.z, d2 = dx * dx + dz * dz; if (d2 > zapas * zapas) continue;
+                var nr = new Vector2Int(x, z); bool widac = d2 < blisko * blisko;
+                if (!kafle.TryGetValue(nr, out var k)) { if (!widac && doZrobienia-- <= 0) continue; kafle[nr] = k = Rozsiej(nr, bok); }
+                if (!widac) continue;
+                if (k.ileTrawy > 0) Rysuj(platy[(k.ileTrawy - 1) * Czesci / Pelny], k.trawa, k);
+                if (k.ileKwiatow > 0) Rysuj(platKwiatow, k.kwiat, k);
+            }
+        if (kafle.Count < 220) return;
+        foreach (var p in kafle) if (((p.Key + Vector2.one * .5f) * bok - new Vector2(s.x, s.z)).sqrMagnitude > zapas * zapas) usun.Add(p.Key);
+        foreach (var nr in usun) { wolne.Push(kafle[nr]); kafle.Remove(nr); }
+        usun.Clear();
     }
 
-    void Rozsiej()
+    void Rysuj(Mesh siatka, MaterialPropertyBlock blok, Kafel k) =>
+        Graphics.RenderMesh(new RenderParams(material) { worldBounds = k.obszar, matProps = blok, receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off, lightProbeUsage = LightProbeUsage.Off }, siatka, 0, Matrix4x4.identity);
+
+    Kafel Rozsiej(Vector2Int nr, float bok)
     {
-        var d = Otoczenie.Dane; float r = zasieg + 2.5f; trawa.Czysc(); kwiat.Czysc();
-        int x0 = Mathf.FloorToInt((srodek.x - r) / odstep), x1 = Mathf.CeilToInt((srodek.x + r) / odstep), z0 = Mathf.FloorToInt((srodek.z - r) / odstep), z1 = Mathf.CeilToInt((srodek.z + r) / odstep);
-        for (int i = x0; i <= x1; i++)
-            for (int j = z0; j <= z1; j++)
+        var d = Otoczenie.Dane; var kafel = wolne.Count > 0 ? wolne.Pop() : new Kafel(); int n = 0, nk = 0; float dol = 1e6f, gora = -1e6f;
+        for (int i = nr.x * Bok; i < (nr.x + 1) * Bok; i++)
+            for (int j = nr.y * Bok; j < (nr.y + 1) * Bok; j++)
             {
                 // Stałe losowanie z numeru pola: kępka nie zmienia miejsca, gdy gracz wraca
                 uint h = (uint)(i * 73856093) ^ (uint)(j * 19349663); h ^= h >> 13; h *= 1274126177; h ^= h >> 16;
-                float a = (h & 1023) / 1023f, b = (h >> 10 & 1023) / 1023f, c = (h >> 20 & 1023) / 1023f;
-                float x = (i + a) * odstep, z = (j + b) * odstep, dx = x - srodek.x, dz = z - srodek.z;
-                if (dx * dx + dz * dz > r * r || !d.Trawa(x, z)) continue;
+                float a = (h & 1023) / 1023f, b = (h >> 10 & 1023) / 1023f, c = (h >> 20 & 1023) / 1023f, x = (i + a) * odstep, z = (j + b) * odstep;
+                if (!d.Trawa(x, z)) continue;
                 // Raz wyższa, raz niższa trawa, a kwiaty w skupiskach
-                float bujna = Mathf.PerlinNoise(x * .09f + 500, z * .09f + 500), s = .85f + .5f * c, kat = a * 6.283f, co = Mathf.Cos(kat) * s, si = Mathf.Sin(kat) * s;
-                var q = Matrix4x4.identity; q.m00 = co; q.m02 = si; q.m20 = -si; q.m22 = co; q.m11 = .45f + .45f * b + .75f * bujna; q.m03 = x; q.m13 = d.Teren(x, z) + .06f; q.m23 = z;
-                trawa.Dodaj(q);
-                if (c < .22f && Mathf.PerlinNoise(x * .07f + 900, z * .07f + 100) > .55f) { q.m11 = .8f + .4f * b; kwiat.Dodaj(q); }
+                float y = d.Teren(x, z) + .06f, bujna = Mathf.PerlinNoise(x * .09f + 500, z * .09f + 500); dol = Mathf.Min(dol, y); gora = Mathf.Max(gora, y);
+                trawaKafla[n++] = new Vector4(x, y, z, .45f + .45f * b + .75f * bujna);
+                if (nk < IleKwiatow && c < .22f && Mathf.PerlinNoise(x * .07f + 900, z * .07f + 100) > .55f) kwiatyKafla[nk++] = new Vector4(x, y, z, .8f + .4f * b);
             }
+        kafel.nr = nr; kafel.ileTrawy = n; kafel.ileKwiatow = nk; if (n == 0) return kafel;
+        System.Array.Clear(trawaKafla, n, Pelny - n); System.Array.Clear(kwiatyKafla, nk, Pelny - nk);       // wysokość 0 chowa niepotrzebne kopie
+        kafel.trawa.SetVectorArray(Kepki, trawaKafla); kafel.kwiat.SetVectorArray(Kepki, kwiatyKafla);
+        kafel.obszar = new Bounds(new Vector3((nr.x + .5f) * bok, (dol + gora) / 2 + .2f, (nr.y + .5f) * bok), new Vector3(bok + 1, gora - dol + 1, bok + 1));
+        return kafel;
     }
 }

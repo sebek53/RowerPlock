@@ -14,8 +14,9 @@ Shader "Rower/Liscie"
         CGPROGRAM
         #pragma surface surf Lisc vertex:vert addshadow noforwardadd nolightmap nodynlightmap nolppv noshadowmask novertexlights nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma multi_compile_instancing
-        // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
-        #pragma instancing_options forcemaxcount:250
+        // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina.
+        // Mały, bo do karty idzie zawsze pełna grupa, nawet dla kilku kopii
+        #pragma instancing_options forcemaxcount:40 nolightprobe nolodfade nolightmap
         #pragma target 3.0
         sampler2D _MainTex; half _Odciecie; float _Wiatr;
         UNITY_INSTANCING_BUFFER_START(Props)
@@ -43,6 +44,10 @@ Shader "Rower/Liscie"
             // Karta oglądana z boku dawałaby rozciągnięte smugi, więc znika
             float3 n = normalize(cross(ddx(i.worldPos), ddy(i.worldPos)));
             t.a *= smoothstep(0.08, 0.35, abs(dot(n, normalize(_WorldSpaceCameraPos - i.worldPos))));
+            #endif
+            #ifndef UNITY_PASS_SHADOWCASTER
+            // Liście tuż przed kamerą znikają: inaczej przy wjeździe pod koronę migają na całym ekranie
+            t.a *= smoothstep(1.5, 5, distance(_WorldSpaceCameraPos, i.worldPos));
             #endif
             clip(t.a - _Odciecie);
             o.Albedo = t.rgb * i.kol.rgb * UNITY_ACCESS_INSTANCED_PROP(Props, _Kolor).rgb; o.Alpha = 1;

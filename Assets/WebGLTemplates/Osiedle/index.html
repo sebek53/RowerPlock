@@ -27,6 +27,15 @@
 <script>
   const plotno = document.getElementById('unity-canvas'), opis = document.getElementById('opis'), uwaga = document.getElementById('uwaga'), pelny = document.getElementById('pelny');
   if (matchMedia('(pointer: coarse) and (hover: none)').matches) uwaga.textContent = 'Uwaga: gra wymaga klawiatury, na telefonie nie da się sterować.';
+  // Odświeżanie ekranu w Hz: gra dobiera do niego równy rytm klatek
+  (function mierz(czasy) { requestAnimationFrame(t => { czasy.push(t); if (czasy.length < 40) return mierz(czasy); const d = czasy.slice(1).map((x, i) => x - czasy[i]).sort((a, b) => a - b); window.odswiezanie = 1000 / d[d.length * 0.1 | 0]; }); })([]);
+  // Równy rytm: gra rysuje co rytm-te odświeżenie ekranu. Ustawienie vSyncCount w Unity robi to w Firefoksie zegarem, obok odświeżania
+  window.rytm = 1;
+  const klatka = window.requestAnimationFrame.bind(window); let ostatnia = 0;
+  window.requestAnimationFrame = f => klatka(function kolej(t) {
+    if (t !== ostatnia && t - ostatnia < (rytm - 0.5) * 1000 / (window.odswiezanie || 60)) return klatka(kolej);
+    ostatnia = t; f(t);
+  });
   const skrypt = document.createElement('script');
   skrypt.src = 'Build/{{{ LOADER_FILENAME }}}';
   skrypt.onerror = () => blad('Nie udało się pobrać gry. Odśwież stronę.');

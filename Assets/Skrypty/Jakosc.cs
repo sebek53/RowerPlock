@@ -23,11 +23,14 @@ public class Jakosc : MonoBehaviour
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern void UstawPiksele(float ile);
     [DllImport("__Internal")] static extern int SlabaKarta();
+    [DllImport("__Internal")] static extern float Odswiezanie(); [DllImport("__Internal")] static extern void UstawRytmKlatek(int ile);
 #else
     static int SlabaKarta() => 0;
+    static float Odswiezanie() => 60; static void UstawRytmKlatek(int ile) { }
     static void UstawPiksele(float ile) { }
 #endif
 
+    float hz = 60; int rytm = 1, rytmStart = 1, spokojne, powroty;     // gra rysuje co rytm-te odświeżenie ekranu
     int nr; float okno; bool auto = true; readonly List<float> klatki = new List<float>();
     /// <summary>Trwa przygotowanie obrazu: ekran jest zasłonięty.</summary>
     public bool Rozgrzewka { get; private set; }
@@ -41,7 +44,7 @@ public class Jakosc : MonoBehaviour
         var arg = System.Environment.GetCommandLineArgs(); int k = System.Array.IndexOf(arg, "-jakosc"); if (k >= 0 && k + 1 < arg.Length && int.TryParse(arg[k + 1], out z)) { start = z; auto = false; }
         Ustaw(start);
         // Po przycięciu nie nadrabiaj całej fizyki naraz, bo następna klatka też się przytnie
-        if (Przegladarka) { Time.maximumDeltaTime = .05f; Rozgrzewka = true; }
+        if (Przegladarka) { Time.maximumDeltaTime = .1f; Rozgrzewka = true; hz = Mathf.Clamp(Odswiezanie(), 30, 360); rytmStart = Mathf.Clamp(Mathf.RoundToInt(hz / 60), 1, 4); }
     }
 
     /// <summary>
@@ -76,7 +79,7 @@ public class Jakosc : MonoBehaviour
             float fps = n / (Time.realtimeSinceStartup - start); if (fps >= 36) break;
             Debug.Log($"[JAKOSC] próba: {fps:0} kl./s na poziomie {nr}"); Ustaw(fps < 15 ? 0 : nr - 1);
         }
-        kam.GetComponent<Kamera>().enabled = true; Rozgrzewka = false; klatki.Clear(); okno = 0;
+        UstawRytm(rytmStart); kam.GetComponent<Kamera>().enabled = true; Rozgrzewka = false; klatki.Clear(); okno = 0;
     }
 
     /// <summary>Płytki ze wszystkimi materiałami sceny przed kamerą: blisko, w zasięgu cieni, i daleko, bo to osobne wersje shadera.</summary>
@@ -114,16 +117,30 @@ public class Jakosc : MonoBehaviour
         UstawPiksele(p.piksele);
     }
 
+    /// <summary>
+    /// Na szybkim ekranie klatki trwające na zmianę 12, 18 i 24 ms szarpią obrazem bardziej niż równe 24 ms.
+    /// Dlatego przy częstych spóźnieniach gra przechodzi na wolniejszy, ale równy rytm.
+    /// </summary>
+    void PilnujRytmu(float spoznione)
+    {
+        if (spoznione > .2f) { spokojne = 0; if (rytm < 4 && hz / (rytm + 1) > 36) UstawRytm(rytm + 1); return; }
+        if (spoznione > .02f || rytm <= rytmStart || powroty >= 3) { spokojne = 0; return; }
+        if (++spokojne >= 5 << powroty) { powroty++; UstawRytm(rytm - 1); }       // zapas mocy: próba szybszego rytmu, coraz rzadsza
+    }
+    void UstawRytm(int r) { rytm = r; spokojne = 0; UstawRytmKlatek(r); Debug.Log($"[JAKOSC] ekran {hz:0} Hz, {hz / r:0} kl./s"); }
+
     /// <summary>Następny poziom; wyłącza automat. Zwraca nazwę do pokazania graczowi.</summary>
     public string Nastepny() { auto = false; Ustaw((nr + 1) % Poziomy.Length); return Teraz.nazwa; }
 
     void Update()
     {
-        if (!auto || Rozgrzewka || nr == 0) return;
+        if (!Przegladarka && (!auto || nr == 0) || Rozgrzewka) return;
         float dt = Time.unscaledDeltaTime; if (dt > 2) { klatki.Clear(); okno = 0; return; }        // karta przeglądarki była w tle
         klatki.Add(dt); if ((okno += dt) < 2) return;
         // Mediana: pojedyncze przycięcie nie obniża jakości, stałe spowolnienie tak
-        klatki.Sort(); float typowa = klatki[klatki.Count / 2]; klatki.Clear(); okno = 0;
-        if (typowa > 1 / 32f) { Ustaw(nr - (typowa > 1 / 20f && nr > 1 ? 2 : 1)); Debug.Log($"[JAKOSC] {1 / typowa:0} kl./s, poziom {nr}"); }
+        klatki.Sort(); float typowa = klatki[klatki.Count / 2]; int spoznione = 0; foreach (float k in klatki) if (k > 1.5f * rytm / hz) spoznione++;
+        float czescSpoznionych = (float)spoznione / klatki.Count; klatki.Clear(); okno = 0;
+        if (Przegladarka) PilnujRytmu(czescSpoznionych);
+        if (auto && nr > 0 && typowa > 1 / 32f) { Ustaw(nr - (typowa > 1 / 20f && nr > 1 ? 2 : 1)); Debug.Log($"[JAKOSC] {1 / typowa:0} kl./s, poziom {nr}"); }
     }
 }
