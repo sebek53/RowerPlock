@@ -19,8 +19,32 @@ public class Dzwiek : MonoBehaviour
         silnik = Petla("silnik", 1, i => { float t = i / (float)F * 2 * Mathf.PI; return Mathf.Sin(t * 180) * .30f + Mathf.Sin(t * 360) * .16f + Mathf.Sin(t * 1080) * .07f; });
         huk = gameObject.AddComponent<AudioSource>(); huk.playOnAwake = false; float e = 0;
         huk.clip = Probka("huk", .7f, i => { float t = i / (float)F; e += (Szum() - e) * .2f; return (Mathf.Sin(t * 2 * Mathf.PI * 62) * .6f + e * .6f) * Mathf.Exp(-t * 9); });
+        Zdarzenia(Szum);
         rower.Wyladowal += t => huk.PlayOneShot(huk.clip, Mathf.Clamp01(.2f + t * .5f));
         rower.Upadek += _ => huk.PlayOneShot(huk.clip, 1);
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, AudioClip> probki = new System.Collections.Generic.Dictionary<string, AudioClip>();
+
+    /// <summary>Krótkie dźwięki w miejscu zdarzenia: piłka, kosz, gwizdek, kamień, klakson.</summary>
+    public static void Graj(string n, Vector3 p, float glosno, float wysokosc = 1)
+    {
+        if (!probki.TryGetValue(n, out var k) || glosno < .02f) return;
+        var g = new GameObject("Dzwiek_" + n); g.transform.position = p; var s = g.AddComponent<AudioSource>(); s.clip = k; s.volume = Mathf.Clamp01(glosno); s.pitch = wysokosc; s.spatialBlend = 1; s.minDistance = 4; s.maxDistance = 90; s.dopplerLevel = 0; s.Play(); Destroy(g, k.length / wysokosc + .1f);
+    }
+
+    /// <summary>Wylicza próbki krótkich dźwięków.</summary>
+    static void Zdarzenia(Func<float> szum)
+    {
+        float a = 0, b = 0, c = 0, d = 0; float T(int i) => i / (float)F; float Ton(int i, float hz) => Mathf.Sin(T(i) * 2 * Mathf.PI * hz);
+        probki["odbicie"] = Probka("odbicie", .25f, i => { a += (szum() - a) * .25f; return (Mathf.Sin(2 * Mathf.PI * (150 * T(i) - 120 * T(i) * T(i))) * .8f + a * .5f) * Mathf.Exp(-T(i) * 24); });
+        probki["siatka"] = Probka("siatka", .35f, i => { b += (szum() - b) * .6f; return b * .7f * Mathf.Sin(Mathf.PI * Mathf.Min(1, T(i) / .35f)) * Mathf.Exp(-T(i) * 7); });
+        probki["gwizdek"] = Probka("gwizdek", .7f, i => (Ton(i, 2850) + Ton(i, 2960) * .6f) * .3f * (.7f + .3f * Ton(i, 32)) * Mathf.Min(1, T(i) * 60) * Mathf.Min(1, (.7f - T(i)) * 18));
+        probki["stuk"] = Probka("stuk", .09f, i => (szum() * .5f + Ton(i, 1500) * .5f + Ton(i, 2330) * .3f) * Mathf.Exp(-T(i) * 85));
+        probki["blacha"] = Probka("blacha", .4f, i => (Ton(i, 410) * .5f + Ton(i, 957) * .4f + Ton(i, 1730) * .2f + szum() * .2f * Mathf.Exp(-T(i) * 60)) * Mathf.Exp(-T(i) * 13));
+        probki["klakson"] = Probka("klakson", .7f, i => Mathf.Clamp((Ton(i, 420) + Ton(i, 520)) * .9f, -.6f, .6f) * Mathf.Min(1, T(i) * 50) * Mathf.Min(1, (.7f - T(i)) * 25));
+        probki["swist"] = Probka("swist", .22f, i => { c += (szum() - c) * .3f; d += (c - d) * .1f; return (c - d) * Mathf.Sin(Mathf.PI * T(i) / .22f); });
+        probki["plot"] = Probka("plot", .3f, i => (Ton(i, 1240) * .3f + Ton(i, 2110) * .25f + Ton(i, 3170) * .15f + szum() * .25f * Mathf.Exp(-T(i) * 30)) * (.6f + .4f * Ton(i, 23)) * Mathf.Exp(-T(i) * 12));
     }
 
     static AudioClip Probka(string n, float dl, Func<int, float> f)
@@ -36,7 +60,7 @@ public class Dzwiek : MonoBehaviour
 
     void Update()
     {
-        float v = rower.Cialo.linearVelocity.magnitude, g = 1 - Mathf.Exp(-12 * Time.deltaTime); bool jedzie = !rower.Rozbity;
+        float v = rower.Cialo.linearVelocity.magnitude, g = 1 - Mathf.Exp(-12 * Time.deltaTime); bool jedzie = !rower.Rozbity && !rower.Pieszo;
         float w = Mathf.Clamp01(v / 18), male = rower.typ == Typ.Rower ? 1 : rower.typ == Typ.Elektryczna ? 1.3f : 2.2f;
         wiatr.volume = Mathf.Lerp(wiatr.volume, w * w * .6f, g);
         opony.volume = Mathf.Lerp(opony.volume, rower.NaZiemi && jedzie ? Mathf.Clamp01(v / 12) * .22f * male : 0, g); opony.pitch = (rower.typ == Typ.Rower ? .8f : 1.1f) + w * .6f;

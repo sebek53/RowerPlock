@@ -9,14 +9,22 @@ public class Pojazd
     public float moc, mocSprint, silaMax, vMax, vSprint, skok, katMax, tarcie, toczenie, promienKola;
     public bool naped;                                  // silnik zamiast nóg
 
+    public string[] triki = new string[0];              // pod klawiszami U, I, O, P
+
     public static readonly Pojazd[] Wszystkie =
     {
         new Pojazd { nazwa = "Rower", opis = "Najszybszy na zjazdach\ni najlepszy do trików", moc = 420, mocSprint = 800, silaMax = 190, vMax = 15.5f, vSprint = 15.5f, skok = 1, katMax = 42, tarcie = 1.05f, toczenie = .007f, promienKola = .335f },
-        new Pojazd { nazwa = "Hulajnoga", opis = "Odpychasz się nogą,\nzwrotna i skoczna", moc = 230, mocSprint = 420, silaMax = 120, vMax = 6.2f, vSprint = 8.6f, skok = 1.08f, katMax = 40, tarcie = .95f, toczenie = .010f, promienKola = .10f },
-        new Pojazd { nazwa = "Hulajnoga elektryczna", opis = "Sam gaz: 20 km/h,\nShift: tryb sport 32 km/h", moc = 520, mocSprint = 850, silaMax = 165, vMax = 5.6f, vSprint = 8.9f, skok = .72f, katMax = 38, tarcie = 1.0f, toczenie = .010f, promienKola = .125f, naped = true },
-        new Pojazd { nazwa = "Deskorolka", opis = "Stoisz bokiem,\nnajwyższe ollie", moc = 200, mocSprint = 360, silaMax = 105, vMax = 5.8f, vSprint = 7.8f, skok = 1.22f, katMax = 26, tarcie = .92f, toczenie = .012f, promienKola = .034f }
+        new Pojazd { nazwa = "Hulajnoga", opis = "Odpychasz się nogą,\nzwrotna i skoczna", moc = 230, mocSprint = 420, silaMax = 120, vMax = 6.2f, vSprint = 8.6f, skok = 1.08f, katMax = 40, tarcie = .95f, toczenie = .010f, promienKola = .10f, triki = new[] { "Tailwhip", "Barspin", "Heelwhip", "Indy Grab" } },
+        new Pojazd { nazwa = "Hulajnoga elektryczna", opis = "Sam gaz: 20 km/h,\nShift: tryb sport 32 km/h", moc = 520, mocSprint = 850, silaMax = 165, vMax = 5.6f, vSprint = 8.9f, skok = .72f, katMax = 38, tarcie = 1.0f, toczenie = .010f, promienKola = .125f, naped = true, triki = new[] { "Tailwhip", "Barspin", "Heelwhip", "Indy Grab" } },
+        new Pojazd { nazwa = "Deskorolka", opis = "Stoisz bokiem,\nnajwyższe ollie", moc = 200, mocSprint = 360, silaMax = 105, vMax = 5.8f, vSprint = 7.8f, skok = 1.22f, katMax = 26, tarcie = .92f, toczenie = .012f, promienKola = .034f, triki = new[] { "Kickflip", "Heelflip", "360 Shove-it", "360 Flip" } }
     };
 }
+
+/// <summary>Co gracz na piechotę robi rękami lub nogą.</summary>
+public enum Akcja : byte { Brak, Zamach, Rzut, ZamachNoga, Kop, Wspinanie }
+
+/// <summary>Stan gracza na piechotę potrzebny do animacji.</summary>
+public struct Chod { public float predkosc, postep; public bool wLocie, trzyma; public Akcja akcja; public Vector3 pilka; }
 
 /// <summary>
 /// Stan jazdy potrzebny do animacji postaci. Wypełnia go fizyka (Rower)
@@ -30,6 +38,10 @@ public abstract class Jazda : MonoBehaviour
     public Polecenia we;
     public readonly Kolo[] kola = new Kolo[2];
     public Pojazd Dane => Pojazd.Wszystkie[(int)typ];
+    public bool Pieszo { get; protected set; }           // gracz zszedł, pojazd stoi
+    public Chod chod;
+    public int Trik { get; protected set; }              // 0: żaden, 1-4: numer triku pojazdu
+    public float PostepTriku { get; protected set; }
     public bool Rozbity { get; protected set; }
     public bool NaZiemi => kola[0].styk || kola[1].styk;
     public float KatSkretu { get; protected set; }

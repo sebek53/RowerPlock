@@ -5,6 +5,7 @@ public struct Polecenia
 {
     public float skret, gaz, hamulec, pochyl, beczka;
     public bool sprint, skok, manual;
+    public int trik;                                    // 1-4, gdy wciśnięty klawisz triku
 }
 
 /// <summary>
@@ -39,6 +40,7 @@ public class Rower : Jazda
 
     public event System.Action<float> Wyladowal;       // czas lotu
     public event System.Action Wybicie;
+    public event System.Action<int> WykonanoTrik;
 
     int maska;
     float czasStyku, czasRampy = -9;
@@ -58,7 +60,7 @@ public class Rower : Jazda
         Cialo.maxAngularVelocity = 14;
         Cialo.interpolation = RigidbodyInterpolation.Interpolate;
         Cialo.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        maska = ~((1 << 8) | (1 << 9) | (1 << 2));
+        maska = ~((1 << 8) | (1 << 9) | (1 << 11) | (1 << 12) | (1 << 2));
 
         // Kolizje w czasie jazdy: rama i tułów jeźdźca
         var sliski = new PhysicsMaterial("rama") { dynamicFriction = 0.25f, staticFriction = 0.25f, bounciness = 0,
@@ -85,7 +87,7 @@ public class Rower : Jazda
     void FixedUpdate()
     {
         float dt = Time.fixedDeltaTime;
-        if (Rozbity) return;
+        if (Rozbity || Pieszo) return;
 
         ZnajdzStyki();
         bool ziemia = NaZiemi;
@@ -100,8 +102,10 @@ public class Rower : Jazda
             if (lecial && CzasLotu > 0.12f)
             {
                 if (SprawdzLadowanie(v)) return;
+                if (Trik > 0) ZakonczTrik();
                 Wyladowal?.Invoke(CzasLotu);
             }
+            if (Trik > 0) Trik = 0;                      // ledwie podskok: trik się nie zaczął
             CzasLotu = 0; lecial = false; czasStyku += dt;
             // Najbardziej stroma normalna z ostatniej chwili (krawędź rampy ma już inną)
             if (NormalnaPodloza.y < 0.55f && (NormalnaPodloza.y <= normalnaRampy.y || Time.time - czasRampy > 0.25f)) { normalnaRampy = NormalnaPodloza; czasRampy = Time.time; }
@@ -120,7 +124,7 @@ public class Rower : Jazda
 
         SilyKol(dt, pr);
         if (ziemia) Rownowaga(pr, v); else SterowanieWPowietrzu();
-        Skok(dt);
+        Skok(dt); Triki(dt, ziemia);
 
         // Opór powietrza: 0.5 * ro * CdA * v^2
         Cialo.AddForce(-0.27f * v.magnitude * v);
@@ -326,6 +330,33 @@ public class Rower : Jazda
         poprzSkok = we.skok;
     }
 
+    int zamowiony, poprzTrik; float czekaNaLot;
+
+    /// <summary>Trik z ziemi zaczyna się od pełnego wyskoku; w locie rusza od razu, a na dużych rampach można łączyć kilka.</summary>
+    void Triki(float dt, bool ziemia)
+    {
+        const float czas = .42f; int k = we.trik; bool nowy = k > 0 && poprzTrik == 0 && k <= Dane.triki.Length; poprzTrik = k; czekaNaLot -= dt;
+        if (nowy && ziemia && czekaNaLot <= 0 && czasStyku > .03f)
+        {
+            Vector3 kier = (NormalnaPodloza * .6f + Vector3.up * .4f).normalized; zamowiony = k; czekaNaLot = .3f; Ladowanie = 0;
+            Cialo.AddForce(kier * (3.8f * Mathf.Max(.95f, Dane.skok)), ForceMode.VelocityChange); return;
+        }
+        if (ziemia) { if (czekaNaLot <= 0) zamowiony = 0; return; }
+        if (Trik == 0 && (nowy || zamowiony > 0) && CzasLotu > .02f) { Trik = nowy ? k : zamowiony; PostepTriku = 0; zamowiony = 0; }
+        if (Trik > 0 && (PostepTriku += dt / czas) >= 1) ZakonczTrik();
+    }
+
+    void ZakonczTrik() { int t = Trik; Trik = 0; PostepTriku = 0; WykonanoTrik?.Invoke(t); }
+
+    /// <summary>Zostawia pojazd na miejscu, gdy gracz idzie pieszo.</summary>
+    public void Zaparkuj(bool tak)
+    {
+        if (tak == Pieszo) return;
+        we = default; chod = default; Trik = zamowiony = 0; Ladowanie = Przysiad = 0; Pedaluje = false; maKierunek = false;
+        if (tak) { Cialo.linearVelocity = Cialo.angularVelocity = Vector3.zero; Pieszo = true; Cialo.isKinematic = true; tulow.enabled = false; KatSkretu = 0; return; }
+        Pieszo = false; Cialo.isKinematic = false; tulow.enabled = true;
+    }
+
     /// <summary>Zwraca true, gdy lądowanie kończy się upadkiem.</summary>
     bool SprawdzLadowanie(Vector3 v)
     {
@@ -334,14 +365,15 @@ public class Rower : Jazda
         float bokiem = Vector3.Angle(Vector3.ProjectOnPlane(transform.forward, NormalnaPodloza), po);
         float uderzenie = -Vector3.Dot(v, NormalnaPodloza);
         bool zle = przechyl > 48f || Vector3.Angle(transform.up, NormalnaPodloza) > 62f || uderzenie > 11.5f
-                   || (po.magnitude > 4.5f && bokiem > 52f && bokiem < 128f);
+                   || (po.magnitude > 4.5f && bokiem > 52f && bokiem < 128f)
+                   || Trik > 0 && PostepTriku < .7f;                       // deska albo podest jeszcze w obrocie
         if (zle) Rozbij(v);
         return zle;
     }
 
     void OnCollisionEnter(Collision c)
     {
-        if (Rozbity) return;
+        if (Rozbity || Pieszo || c.gameObject.layer >= 11) return;     // piłka i kamień nie przewracają
         float sila = c.impulse.magnitude / Masa;
         bool wTulow = c.GetContact(0).thisCollider == tulow;
         if (sila > (wTulow ? 2.0f : 4.2f)) Rozbij(predkoscPrzed);
@@ -349,8 +381,8 @@ public class Rower : Jazda
 
     public void Rozbij(Vector3 v)
     {
-        if (Rozbity) return;
-        Rozbity = true;
+        if (Rozbity || Pieszo) return;
+        Rozbity = true; Trik = zamowiony = 0;
         tulow.enabled = false;
         foreach (var c in kolizjeUpadku) c.enabled = true;
         Cialo.mass = 13f;
@@ -364,7 +396,7 @@ public class Rower : Jazda
 
     public void Ustaw(Vector3 p, Quaternion q)
     {
-        Rozbity = false;
+        Rozbity = false; Trik = zamowiony = 0;
         tulow.enabled = true;
         foreach (var c in kolizjeUpadku) c.enabled = false;
         Cialo.mass = Masa;

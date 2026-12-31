@@ -1,10 +1,24 @@
 # RowerPlock
 
-Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po Osiedlu Tysiąclecia w Płocku, samemu lub ze znajomymi.
+Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po Osiedlu Tysiąclecia w Płocku, samemu lub ze znajomymi. Są triki, a po zejściu z pojazdu piłka nożna, koszykówka i rzucanie kamieniami.
 
 **[Zagraj w przeglądarce](https://sebek53.github.io/RowerPlock/)** albo [pobierz wersję na Windows](https://github.com/sebek53/RowerPlock/releases/latest).
 
 ![Osiedle](strona/img/osiedle.jpg)
+
+## Sterowanie
+
+| Klawisz | Jazda | Pieszo |
+|---|---|---|
+| W S A D | jazda, hamowanie, skręt; w locie salta i obroty | chodzenie i obrót |
+| Shift | szybciej | bieg |
+| Spacja | przytrzymaj i puść: skok | skok, przy siatce przejście na drugą stronę |
+| E | zejście, w locie beczka (z Q) | wsiadanie, wzięcie i odłożenie piłki |
+| F | jazda na tylnym kole | przytrzymaj i puść: strzał albo rzut piłką |
+| G | | przytrzymaj i puść: rzut kamieniem |
+| U I O P | triki na hulajnogach i deskorolce | |
+| R | powrót po upadku | powrót na pojazd |
+| V, 1–8, C, J, H, M | pojazd, miejsce, kamera, jakość, pomoc, menu | to samo |
 
 ## Skąd jest mapa
 
@@ -31,9 +45,9 @@ Unity w trybie bez okna wymaga zalogowanego i uruchomionego Unity Huba.
 
 ## Testy
 
-`bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`. Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
+`bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`, `prosto`, `trik:3`, `plot:1` (siatka i kosze), `noga:3` (bramka, kamień), `auta` (modele). Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
 
-Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj proba" SUFIKS=A bash Narzedzia/test.sh siec:1`.
+Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj proba" SUFIKS=A bash Narzedzia/test.sh siec:1`. Piłki i chodzenie: jedna kopia z `noga:3`, druga z `patrz:0`, obie z `OPCJE="-siec proba"`.
 
 ## Co jest w kodzie
 
@@ -42,6 +56,9 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Rower.cs` | fizyka: koła na sprężynach, tarcie opon, skok, triki, upadki |
 | `Assets/Skrypty/Jazda.cs` | parametry czterech pojazdów i stan wspólny dla gracza lokalnego i zdalnego |
 | `Assets/Skrypty/Jezdziec.cs` | postawa jeźdźca (IK) i bezwładne ciało po upadku |
+| `Assets/Skrypty/Pieszy.cs` | chodzenie, przechodzenie przez siatkę, strzały i rzuty |
+| `Assets/Skrypty/Boiska.cs`, `Pilka.cs`, `Kamienie.cs` | bramki, kosze, piłki, kamienie |
+| `Assets/Skrypty/Parking.cs`, `Ruch.cs` | auta zaparkowane i jadące, modele z `Narzedzia/auta.py` |
 | `Assets/Skrypty/Gra.cs` | sterowanie, menu, punkty, ekran |
 | `Assets/Skrypty/Siec.cs`, `Mqtt.cs`, `Gniazdo.cs`, `Zdalny.cs` | gra wspólna |
 | `Assets/Skrypty/Las.cs`, `Trawnik.cs`, `Napisy.cs` | drzewa, trawa, tabliczki |
@@ -50,7 +67,7 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 
 ## Gra wspólna
 
-Nie ma własnego serwera. Gracze w tym samym pokoju wymieniają dane przez publiczne brokery MQTT (`broker.emqx.io`, `broker.hivemq.com`). Każdy, kto zna nazwę pokoju, widzi pseudonimy i ruch pojazdów. Nic więcej nie jest wysyłane.
+Nie ma własnego serwera. Gracze w tym samym pokoju wymieniają dane przez publiczne brokery MQTT (`broker.emqx.io`, `broker.hivemq.com`). Każdy, kto zna nazwę pokoju, widzi pseudonimy, ruch graczy i pojazdów, piłki i rzucone kamienie. Nic więcej nie jest wysyłane.
 
 ## Licencje danych
 

@@ -53,7 +53,7 @@
 <header>
   <div class="srodek">
     <h1><small>Płock</small>Osiedle Tysiąclecia</h1>
-    <p>Jeździsz po prawdziwym osiedlu odtworzonym z mapy i zdjęć lotniczych. Rowerem, hulajnogą albo deskorolką, samemu lub ze znajomymi.</p>
+    <p>Jeździsz po prawdziwym osiedlu odtworzonym z mapy i zdjęć lotniczych. Rowerem, hulajnogą albo deskorolką, samemu lub ze znajomymi. Możesz też zejść i pograć w piłkę na szkolnym boisku.</p>
     <div class="guziki"><a class="graj" href="gra/">Zagraj w przeglądarce</a><a class="pobierz" href="https://github.com/sebek53/RowerPlock/releases/latest">Pobierz na Windows</a></div>
   </div>
 </header>
@@ -69,11 +69,26 @@
   </section>
   <section class="dwa">
     <div>
+      <h2>Triki</h2>
+      <p>Na hulajnogach: tailwhip, barspin, heelwhip i indy grab. Na deskorolce: kickflip, heelflip, 360 shove-it i 360 flip. Jeden klawisz wybija pojazd i robi trik. W dłuższym locie zmieścisz kilka, a za serię jest więcej punktów. Za niski skok kończy się upadkiem.</p>
+    </div>
+    <img src="img/trik.jpg" alt="Kickflip na deskorolce" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/kosz.jpg" alt="Rzut do kosza na szkolnym boisku" loading="lazy">
+    <div>
+      <h2>Pieszo na boisko</h2>
+      <p>Zejdź z pojazdu, przejdź przez siatkę i graj. Na boisku piłkarskim prowadzisz piłkę przy nodze i strzelasz do bramki. Na boiskach do koszykówki kozłujesz i rzucasz: puść klawisz na zielonym znaczniku, a trafisz.</p>
+      <p>Można też rzucać kamieniami. Trafione jadące auto zatrąbi i stanie.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <div>
       <h2>Granie ze znajomymi</h2>
       <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. Działa też między przeglądarką a wersją na Windows.</p>
       <form id="pokoj"><label for="nazwa">Nazwa pokoju</label><input id="nazwa" maxlength="20" pattern="[A-Za-z0-9\-]+" title="Litery bez polskich znaków, cyfry i myślnik" placeholder="np. blok17" required autocomplete="off"><button>Zrób link</button></form>
       <p id="link" aria-live="polite"></p>
-      <p class="cichy">Gra wysyła do pokoju tylko pseudonim i ruch pojazdu, przez publiczne serwery, bez szyfrowania między graczami. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
+      <p class="cichy">Gra wysyła do pokoju tylko pseudonim, ruch gracza i pojazdu oraz położenie piłek i rzuconych kamieni, przez publiczne serwery, bez szyfrowania między graczami. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
     </div>
     <img src="img/razem.jpg" alt="Dwoje graczy na skateparku, nad drugim widać pseudonim" loading="lazy">
   </section>
@@ -86,13 +101,22 @@
         <dt><kbd>Shift</kbd></dt><dd>szybciej</dd>
         <dt><kbd>Spacja</kbd></dt><dd>przytrzymaj i puść: skok</dd>
         <dt><kbd>W</kbd> <kbd>S</kbd> w locie</dt><dd>salto w przód i w tył</dd>
-        <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>beczka</dd>
+        <dt><kbd>Q</kbd> <kbd>E</kbd> w locie</dt><dd>beczka</dd>
+        <dt><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>P</kbd></dt><dd>triki na hulajnodze i deskorolce</dd>
         <dt><kbd>F</kbd></dt><dd>jazda na tylnym kole</dd>
         <dt><kbd>V</kbd></dt><dd>zmiana pojazdu</dd>
-        <dt><kbd>1</kbd> do <kbd>7</kbd></dt><dd>przeniesienie w inne miejsce</dd>
+        <dt><kbd>1</kbd> do <kbd>8</kbd></dt><dd>przeniesienie w inne miejsce, 8 to boiska</dd>
         <dt><kbd>R</kbd></dt><dd>powrót po upadku</dd>
         <dt><kbd>J</kbd></dt><dd>jakość obrazu, gdy gra zwalnia</dd>
         <dt><kbd>M</kbd></dt><dd>menu</dd>
+      </dl>
+      <h3>Pieszo</h3>
+      <dl>
+        <dt><kbd>E</kbd></dt><dd>zejdź, wsiądź, weź albo odłóż piłkę</dd>
+        <dt><kbd>Shift</kbd></dt><dd>bieg</dd>
+        <dt><kbd>Spacja</kbd></dt><dd>skok, przy siatce przejście na drugą stronę</dd>
+        <dt><kbd>F</kbd></dt><dd>przytrzymaj i puść: strzał albo rzut piłką</dd>
+        <dt><kbd>G</kbd></dt><dd>przytrzymaj i puść: rzut kamieniem</dd>
       </dl>
       <p class="cichy">Potrzebny jest komputer z klawiaturą. Na telefonie gra się nie nada.</p>
     </div>

@@ -5,8 +5,11 @@ public class DaneOsiedla
 {
     [System.Serializable] public class Napis { public string t, t2; public float[] p, n; public int typ; public float s; }
 
+    [System.Serializable] public class Boisko { public bool noga; public float[] p, os; public float a, b; }
+
 #pragma warning disable 649
-    public float[] drzewa, terenZ;
+    public float[] drzewa, terenZ, parking;           // parking: x, y, z, kierunek, typ i kolor każdego auta
+    public Boisko[] boiska;
     public Napis[] napisy;
     public int maskaX, maskaY, maskaN, terenX, terenY, terenKrok, terenNx, terenNy;
 #pragma warning restore 649

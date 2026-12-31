@@ -45,7 +45,7 @@ public class Jezdziec : MonoBehaviour
             Vector3 lokiec = kosci["Przedramie." + s].poz; palce[s] = (d.poz - lokiec).normalized; grzbiet[s] = Vector3.ProjectOnPlane(new Vector3(0, 1, 0.35f), palce[s]).normalized;
             dlugoscReki = Vector3.Distance(kosci["Ramie." + s].poz, lokiec) + Vector3.Distance(lokiec, d.poz);
         }
-        rower.Upadek += Rozpadnij;
+        rower.Upadek += Rozpadnij; baza = modelRoweru;
         Zmien(rower.typ);
     }
 
@@ -54,6 +54,13 @@ public class Jezdziec : MonoBehaviour
     float pchanie, postoj, lot, zwrot = 78, dlugoscReki;
     // Kierunek palców i grzbietu dłoni w pozie spoczynkowej (chwyt kierownicy)
     readonly Dictionary<string, Vector3> palce = new Dictionary<string, Vector3>(), grzbiet = new Dictionary<string, Vector3>();
+
+    Transform baza;                                    // układ, w którym liczona jest poza: pojazd albo idący gracz
+
+    /// <summary>Postać schodzi z pojazdu i od teraz należy do węzła pieszego.</summary>
+    public void Zejdz(Transform wezel) { baza = wezel; Przenies(wezel); faza = 0; }
+    public void Wsiadz() { baza = modelRoweru; Przenies(rodzicPostaci); manual = pchanie = lot = 0; }
+    void Przenies(Transform rodzic) { postac.SetParent(rodzic, false); postac.localPosition = postacPoz; postac.localRotation = postacObr; }
 
     /// <summary>Pokazuje wybrany pojazd i podpina jego koła oraz kierownicę.</summary>
     public void Zmien(Typ t)
@@ -76,7 +83,7 @@ public class Jezdziec : MonoBehaviour
         float gl = 1 - Mathf.Exp(-35f * dt);
         if (rower.Pedaluje && typ == Typ.Rower) bujanie = Mathf.Sin(rower.KatKorby) * Mathf.Lerp(1.5f, 4.5f, rower.we.sprint ? 1 : 0); else bujanie = Mathf.Lerp(bujanie, 0, 8 * dt);
         modelRoweru.localPosition = Vector3.Lerp(modelRoweru.localPosition, new Vector3(0, sr, 0), gl);
-        modelRoweru.localRotation = Quaternion.Slerp(modelRoweru.localRotation, Quaternion.Euler(pochyl, 0, bujanie), gl);
+        modelRoweru.localRotation = Quaternion.Slerp(modelRoweru.localRotation, Quaternion.Euler(pochyl, 0, rower.Pieszo ? typ == Typ.Rower ? 9 : typ == Typ.Deskorolka ? 0 : 13 : bujanie), gl);   // porzucony pojazd stoi na nóżce
 
         Quaternion skret = Quaternion.AngleAxis(rower.KatSkretu, osSteru);
         // Fizyka liczy koło roweru; mniejsze koła kręcą się odpowiednio szybciej
@@ -85,12 +92,13 @@ public class Jezdziec : MonoBehaviour
         koloP.localPosition = ster ? sterPoz + skret * (kolP - sterPoz) : kolP;
         koloP.localRotation = (ster ? skret : Quaternion.Euler(0, rower.KatSkretu * 0.3f, 0)) * Quaternion.Euler(rower.kola[0].kat * szybciej * Mathf.Rad2Deg % 360, 0, 0);
         koloT.localRotation = Quaternion.Euler(rower.kola[1].kat * szybciej * Mathf.Rad2Deg % 360, 0, 0);
-        if (typ != Typ.Rower) { if (!rower.Rozbity) Stojac(dt, skret); return; }
+        if (typ != Typ.Rower) { if (rower.Pieszo) { UstawTrik(0, 0, skret); Idac(dt); } else if (!rower.Rozbity) Stojac(dt, skret); return; }
         var kr = Quaternion.Euler(rower.KatKorby * Mathf.Rad2Deg, 0, 0);
         korby.localRotation = kr;
         pedalL.localPosition = korbyPoz + kr * pedalPoz[0];
         pedalR.localPosition = korbyPoz + kr * pedalPoz[1];
         if (rower.Rozbity) return;
+        if (rower.Pieszo) { Idac(dt); return; }
 
         // Biodra i tułów
         float c = rower.Przysiad, tylem = rower.we.manual && rower.NaZiemi ? 1 : 0;
@@ -134,8 +142,9 @@ public class Jezdziec : MonoBehaviour
         lot = Mathf.Lerp(lot, rower.NaZiemi ? 0 : 1, 1 - Mathf.Exp(-6f * dt));
         patrz = Mathf.Lerp(patrz, rower.we.skret * 28f, 1 - Mathf.Exp(-5 * dt));
 
-        // W zakręcie deska zostaje bliżej podłoża niż pochylone ciało
-        if (deska) zestawy[(int)typ].localRotation = Quaternion.Euler(0, 0, rower.NaZiemi ? -0.7f * Mathf.Clamp(Mathf.DeltaAngle(0, transform.eulerAngles.z), -30, 30) : 0);
+        // Trik: pojazd obraca się pod postacią, nogi idą w górę i na koniec łapią podest
+        int trik = rower.Trik; float unies = trik > 0 ? Mathf.Sin(Mathf.PI * Mathf.Clamp01(rower.PostepTriku)) : 0; bool chwytDeski = !deska && trik == 4;
+        UstawTrik(trik, Mathf.SmoothStep(0, 1, rower.PostepTriku), skret); if (chwytDeski) c = Mathf.Max(c, unies);
 
         // Stopy: lewa na podeście, prawa krąży: przód, odepchnięcie po ziemi, powrót
         Vector3 lewa = new Vector3(-0.015f, h, deska ? 0.20f : 0.10f), prawa = new Vector3(0.015f, h, deska ? -0.23f : -0.13f), odbicie;
@@ -144,6 +153,7 @@ public class Jezdziec : MonoBehaviour
         if (f < 0.22f) odbicie = Vector3.Lerp(prawa, przod, f / 0.22f) + Vector3.up * (0.06f * Mathf.Sin(f / 0.22f * Mathf.PI));
         else if (f < 0.62f) odbicie = Vector3.Lerp(przod, tyl, (f - 0.22f) / 0.40f);
         else odbicie = Vector3.Lerp(tyl, prawa, (f - 0.62f) / 0.38f) + Vector3.up * (0.13f * Mathf.Sin((f - 0.62f) / 0.38f * Mathf.PI));
+        if (unies > 0 && !chwytDeski && (deska || trik != 2)) { Vector3 g = Vector3.up * ((deska ? .26f : .30f) * unies); lewa += g + Vector3.forward * (.05f * unies); prawa += g - Vector3.forward * (.05f * unies); }
         prawa = Vector3.Lerp(prawa, odbicie, pchanie); prawa = Vector3.Lerp(prawa, new Vector3(bok, 0, -0.02f), postoj);
 
         float pochyl = Mathf.Lerp(deska ? 6 : 9, deska ? 30 : 46, c) + 9 * pchanie - 8 * manual;
@@ -178,7 +188,7 @@ public class Jezdziec : MonoBehaviour
             {
                 // Chwyt jak na rowerze, przeniesiony na kierownicę hulajnogi
                 Vector3 chwyt = new Vector3(zn * opis.dlon[0], opis.dlon[1], opis.dlon[2]) + dlonPoz[s] - new Vector3(zn * 0.265f, 0.935f, 0.3825f);
-                Konczyna("Ramie." + s, "Przedramie." + s, modelRoweru.TransformPoint(sterPoz + skret * (chwyt - sterPoz)), modelRoweru.TransformDirection(new Vector3(zn * 0.7f, -0.6f, -0.45f)), spocz);
+                Konczyna("Ramie." + s, "Przedramie." + s, modelRoweru.TransformPoint(Vector3.Lerp(sterPoz + skret * (chwyt - sterPoz) + (trik == 2 ? new Vector3(zn * .10f, .10f, -.06f) * unies : Vector3.zero), new Vector3(.09f, h + .02f, -.03f), chwytDeski && s == "R" ? unies : 0)), modelRoweru.TransformDirection(new Vector3(zn * 0.7f, -0.6f, -0.45f)), spocz);
                 kosci["Dlon." + s].t.rotation = modelRoweru.rotation * skret * dlonObr[s];
             }
             bool l = s == "L"; float naZiemi = l ? 0 : Mathf.Max(pchanie, postoj);
@@ -188,7 +198,81 @@ public class Jezdziec : MonoBehaviour
         }
     }
 
-    void Ustaw(string n, Quaternion zmiana) => kosci[n].t.rotation = modelRoweru.rotation * zmiana * kosci[n].obr;
+    /// <summary>Obrót deski, podestu albo kierownicy w czasie triku; bez triku części wracają na miejsce.</summary>
+    void UstawTrik(int trik, float p, Quaternion skret)
+    {
+        var z = zestawy[(int)typ]; float kat = 360 * p;
+        if (typ == Typ.Deskorolka)
+        {
+            // W zakręcie deska zostaje bliżej podłoża niż pochylone ciało
+            Quaternion lezy = Quaternion.Euler(0, 0, rower.NaZiemi && !rower.Pieszo ? -0.7f * Mathf.Clamp(Mathf.DeltaAngle(0, transform.eulerAngles.z), -30, 30) : 0);
+            Quaternion o = trik == 1 ? Quaternion.Euler(0, 0, kat) : trik == 2 ? Quaternion.Euler(0, 0, -kat) : trik == 3 ? Quaternion.Euler(0, kat, 0) : trik == 4 ? Quaternion.Euler(0, kat, 0) * Quaternion.Euler(0, 0, kat) : Quaternion.identity;
+            Vector3 sr = new Vector3(0, opis.poklad, 0); z.localRotation = lezy * o; z.localPosition = lezy * (sr - o * sr) + Vector3.up * (trik > 0 ? .05f * Mathf.Sin(Mathf.PI * p) : 0); return;
+        }
+        // Tailwhip i heelwhip: podest z tylnym kołem krąży wokół kierownicy; barspin: kręci się sama kierownica
+        Quaternion q = trik == 1 || trik == 3 ? Quaternion.AngleAxis(trik == 1 ? -kat : kat, osSteru) : Quaternion.identity; var rama = z.Find("Rama");
+        rama.localRotation = q; rama.localPosition = sterPoz - q * sterPoz; koloT.localPosition = sterPoz + q * (kolT - sterPoz); koloT.localRotation = q * koloT.localRotation;
+        if (trik != 2) return;
+        Quaternion b = skret * Quaternion.AngleAxis(kat, osSteru); ster.localRotation = b; koloP.localPosition = sterPoz + b * (kolP - sterPoz); koloP.localRotation = b;
+    }
+
+    float faza, bieg, lotPieszo, wPrzysiad;
+
+    /// <summary>Chód, bieg, skok, przechodzenie przez płot, kopnięcia i rzuty.</summary>
+    void Idac(float dt)
+    {
+        ref var ch = ref rower.chod; float v = ch.predkosc, gl = 1 - Mathf.Exp(-10 * dt); bool plot = ch.akcja == Akcja.Wspinanie;
+        bieg = Mathf.Lerp(bieg, Mathf.Clamp01(Mathf.Abs(v) / 5.5f), gl); lotPieszo = Mathf.Lerp(lotPieszo, ch.wLocie ? 1 : 0, gl);
+        faza = Mathf.Repeat(faza + v * dt / Mathf.Lerp(1.05f, 2.5f, bieg) * 2 * Mathf.PI, 2 * Mathf.PI);
+        float idzie = Mathf.Clamp01(Mathf.Abs(v) / .8f), krok = Mathf.Lerp(.24f, .50f, bieg) * idzie, unies = Mathf.Lerp(.07f, .24f, bieg) * idzie;
+        float zam = ch.akcja == Akcja.Zamach || ch.akcja == Akcja.ZamachNoga ? Mathf.Clamp01(ch.postep * 3) : 0, wyk = ch.akcja == Akcja.Rzut || ch.akcja == Akcja.Kop ? Mathf.Clamp01(ch.postep) : 0;
+        bool rzut = ch.akcja == Akcja.Zamach || ch.akcja == Akcja.Rzut, kop = ch.akcja == Akcja.ZamachNoga || ch.akcja == Akcja.Kop;
+        wPrzysiad = Mathf.Lerp(wPrzysiad, plot ? .10f : ch.trzyma && ch.pilka.y - baza.position.y < .6f ? .03f : 0, gl);
+
+        float pochyl = 3 + 15 * bieg + (rzut ? -9 * zam + 14 * Mathf.Sin(wyk * Mathf.PI) : 0) + (plot ? 8 : 0), bok = 3 * Mathf.Cos(faza) * idzie;
+        Quaternion Cz(float ile) => Quaternion.Euler(pochyl * ile, bok * ile * 1.6f + (rzut ? 18 * zam * ile - 14 * Mathf.Sin(wyk * Mathf.PI) * ile : 0), 0);
+        Ustaw("Miednica", Cz(.4f)); kosci["Miednica"].t.position = baza.TransformPoint(new Vector3(0, kosci["Miednica"].poz.y - .03f - .05f * bieg - wPrzysiad + .035f * bieg * Mathf.Abs(Mathf.Sin(faza)), .02f * bieg));
+        Ustaw("Kregoslup", Cz(.7f)); Ustaw("Klatka", Cz(1)); Ustaw("Szyja", Quaternion.Euler(pochyl * .5f, 0, 0)); Ustaw("Glowa", Quaternion.Euler(3, 0, 0) * Quaternion.Euler(0, -42, 0));
+        foreach (var s in new[] { "L", "R" })
+        {
+            float zn = s == "L" ? -1 : 1, f = faza + (s == "L" ? 0 : Mathf.PI), cs = Mathf.Cos(f), sn = Mathf.Sin(f);
+            // Stopa: przy ziemi cofa się, w górze wraca do przodu
+            Vector3 st = new Vector3(zn * Mathf.Lerp(.095f, .06f, bieg), Mathf.Max(0, -sn) * unies, cs * krok - .06f * bieg); float pieta = Mathf.Max(0, -Mathf.Sin(f - .7f)) * 42 * bieg * idzie;
+            st = Vector3.Lerp(st, new Vector3(zn * .10f, .20f + zn * .05f, .06f + zn * .14f), lotPieszo);
+            if (plot) st = ch.postep < .68f ? new Vector3(zn * .10f, .12f + .13f * Mathf.Sin(ch.postep * 26 + (zn > 0 ? Mathf.PI : 0)), .16f) : new Vector3(zn * .12f, .16f * (1 - ch.postep) * 3, .05f + zn * .1f);
+            if (kop && s == "R")
+            {
+                Vector3 tyl = new Vector3(.10f, .26f, -.46f), przod = new Vector3(.05f, .34f, .56f);
+                st = ch.akcja == Akcja.ZamachNoga ? Vector3.Lerp(st, tyl, zam) : wyk < .4f ? Vector3.Lerp(tyl, przod, Mathf.SmoothStep(0, 1, wyk / .4f)) : Vector3.Lerp(przod, st, (wyk - .4f) / .6f); pieta = 20 * (1 - wyk);
+            }
+            var os = Quaternion.Euler(pieta, zn * 7, 0);
+            Konczyna("Udo." + s, "Podudzie." + s, baza.TransformPoint(st + os * new Vector3(0, .085f, -.06f)), baza.TransformDirection(new Vector3(zn * .12f, .1f, 1)), Vector3.forward); Ustaw("Stopa." + s, os);
+
+            Ustaw("Obojczyk." + s, Cz(1)); Vector3 bark = kosci["Ramie." + s].t.position;
+            // Ręka macha przeciwnie do nogi po tej samej stronie; w biegu łokcie są zgięte
+            Vector3 kier = new Vector3(zn * .20f, -1, .06f + .25f * bieg - cs * Mathf.Lerp(.30f, .75f, bieg) * idzie); float zgiecie = Mathf.Lerp(.965f, .74f, bieg);
+            kier = Vector3.Lerp(kier, new Vector3(zn * .9f, -.55f, .1f), lotPieszo * .8f); Vector3 cel = bark + baza.TransformDirection(kier.normalized) * (dlugoscReki * zgiecie), lokiec = new Vector3(zn * .35f, -.1f, -1);
+            if (plot) { cel = baza.TransformPoint(new Vector3(zn * .17f, ch.postep < .5f ? 1.42f + .12f * Mathf.Sin(ch.postep * 26 + (zn > 0 ? 0 : Mathf.PI)) : Mathf.Lerp(1.30f, .70f, (ch.postep - .5f) / .25f), .30f)); lokiec = new Vector3(zn * .8f, -.6f, -.2f); }
+            else if (ch.trzyma)
+            {
+                bool nisko = ch.pilka.y - baza.position.y < .9f && Mathf.Abs(v) > .6f;       // kozłowanie jedną ręką
+                if (!nisko) { cel = ch.pilka + baza.TransformDirection(new Vector3(zn * .135f, -.02f, -.03f)); lokiec = new Vector3(zn * .8f, -.8f, -.2f); }
+                else if (s == "R") { cel = baza.position + baza.right * .30f + baza.forward * .30f + Vector3.up * Mathf.Max(.74f, ch.pilka.y - baza.position.y + .13f); lokiec = new Vector3(.6f, -.3f, -1); }
+            }
+            else if (rzut && s == "R")
+            {
+                Vector3 tyl = new Vector3(.62f, .35f, -.72f), gora = new Vector3(.25f, 1, .25f), przod = new Vector3(-.05f, -.25f, 1); float dl = Mathf.Lerp(zgiecie, .80f, zam);
+                Vector3 k = ch.akcja == Akcja.Zamach ? Vector3.Slerp(kier.normalized, tyl.normalized, zam) : wyk < .3f ? Vector3.Slerp(tyl.normalized, gora.normalized, wyk / .3f) : wyk < .6f ? Vector3.Slerp(gora.normalized, przod.normalized, (wyk - .3f) / .3f) : Vector3.Slerp(przod.normalized, kier.normalized, (wyk - .6f) / .4f);
+                cel = bark + baza.TransformDirection(k) * (dlugoscReki * (ch.akcja == Akcja.Rzut ? .95f : dl)); lokiec = new Vector3(.8f, -.3f, -.5f);
+            }
+            else if (rzut) cel = bark + baza.TransformDirection(Vector3.Slerp(kier.normalized, new Vector3(-.35f, -.15f, 1).normalized, zam * .8f)) * (dlugoscReki * .9f);
+            Konczyna("Ramie." + s, "Przedramie." + s, cel, baza.TransformDirection(lokiec), new Vector3(zn * .9f, -.55f, -.45f));
+            Kosc pr = kosci["Przedramie." + s], dl2 = kosci["Dlon." + s]; Vector3 os2 = (dl2.t.position - pr.t.position).normalized;
+            dl2.t.rotation = Quaternion.LookRotation(os2, baza.TransformDirection(new Vector3(zn, .2f, .25f))) * Quaternion.Inverse(Quaternion.LookRotation(palce[s], grzbiet[s])) * dl2.obr;
+        }
+    }
+
+    void Ustaw(string n, Quaternion zmiana) => kosci[n].t.rotation = baza.rotation * zmiana * kosci[n].obr;
 
     /// <summary>IK dwóch kości z kierunkiem zgięcia.</summary>
     void Konczyna(string a, string b, Vector3 cel, Vector3 zgiecie, Vector3 zgiecieSpocz)

@@ -81,6 +81,39 @@ public class Siatki : ScriptableObject
         return b.Siatka("Kwiaty");
     }
 
+    /// <summary>Piłka z gęstej siatki: łaty nożnej albo szwy koszykowej w kolorach wierzchołków.</summary>
+    public static Mesh Pilka(bool doKosza)
+    {
+        float zl = (1 + Mathf.Sqrt(5)) / 2; var srodki = new List<Vector3>(); foreach (int a in new[] { -1, 1 }) foreach (int c in new[] { -1, 1 }) { srodki.Add(new Vector3(0, a, c * zl).normalized); srodki.Add(new Vector3(a, c * zl, 0).normalized); srodki.Add(new Vector3(c * zl, 0, a).normalized); }
+        Color32 Barwa(Vector3 n)
+        {
+            if (doKosza)
+            {
+                // Dwa południki, równik i dwa boczne łuki
+                float o = Mathf.Min(Mathf.Min(Mathf.Abs(n.x), Mathf.Abs(n.y)), Mathf.Min(Mathf.Abs(Vector3.Angle(n, Vector3.right) - 52), Mathf.Abs(Vector3.Angle(n, Vector3.left) - 52)) * Mathf.Deg2Rad);
+                return o < .035f ? new Color32(28, 22, 20, 0) : new Color32(214, 104, 38, 60);
+            }
+            // Czarne pięciokąty, szare szwy między białymi sześciokątami
+            float d1 = 9, d2 = 9; foreach (var s in srodki) { float d = Vector3.Angle(n, s) * Mathf.Deg2Rad; if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+            return d1 < .36f ? new Color32(24, 24, 26, 128) : d2 - d1 < .035f ? new Color32(120, 120, 122, 128) : new Color32(240, 240, 238, 128);
+        }
+        return Kula(doKosza ? "Pilka_kosz" : "Pilka_noga", doKosza ? .12f : .11f, 48, 32, Barwa, n => 1);
+    }
+
+    /// <summary>Kanciasty kamień polny.</summary>
+    public static Mesh Kamien() => Kula("Kamien", .05f, 9, 6, n => { byte s = (byte)(128 + 34 * Mathf.PerlinNoise(n.x * 3 + 9, n.y * 3 + n.z * 2 + 9)); return new Color32(s, (byte)(s - 5), (byte)(s - 12), 0); }, n => .72f + .5f * Mathf.PerlinNoise(n.x * 1.7f + 5, n.z * 1.7f + n.y + 5));
+
+    static Mesh Kula(string nazwa, float r, int nu, int nv, System.Func<Vector3, Color32> barwa, System.Func<Vector3, float> ksztalt)
+    {
+        var v = new List<Vector3>(); var k = new List<Color32>(); var t = new List<int>();
+        for (int j = 0; j <= nv; j++) for (int i = 0; i <= nu; i++)
+        {
+            float a = i % nu * 2 * Mathf.PI / nu, b = Mathf.PI * j / nv; var n = new Vector3(Mathf.Sin(b) * Mathf.Cos(a), Mathf.Cos(b), Mathf.Sin(b) * Mathf.Sin(a)); v.Add(n * (r * ksztalt(n))); k.Add(barwa(n));
+            if (i == nu || j == nv) continue; int p = j * (nu + 1) + i; foreach (int x in new[] { p, p + 1, p + nu + 1, p + 1, p + nu + 2, p + nu + 1 }) t.Add(x);
+        }
+        var m = new Mesh { name = nazwa }; m.SetVertices(v); m.SetColors(k); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+    }
+
     static float L(System.Random los, float a, float b) => a + (b - a) * (float)los.NextDouble();
 
     class Budowniczy

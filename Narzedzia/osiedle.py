@@ -19,6 +19,9 @@ from mathutils import Vector as V
 from mathutils.geometry import delaunay_2d_cdt, tessellate_polygon
 
 FOLDER = Path(__file__).resolve().parent
+sys.path.insert(0, str(FOLDER))
+import auta
+
 CEL = FOLDER.parent / "Assets" / "Modele"
 D = json.loads((FOLDER / "dane" / "opis.json").read_text(encoding="utf-8"))
 los = random.Random(12)
@@ -416,35 +419,17 @@ def lawka(x, y, kat):
     K.pudlo("Kolizja", (x, y, z), (1.8, .5, .46), (0, 0, 0), kat)
 
 
+PARKING = []                                            # zaparkowane auta: x, y, z, kierunek, typ, kolor; rysuje je Unity
+RODZAJE = ["hatchback"] * 6 + ["sedan"] * 5 + ["kombi"] * 4 + ["suv"] * 4 + ["dostawczy"]
+
+
 def auto(x, y, kat, kol):
-    """Zaparkowane auto z prostych płaszczyzn."""
-    z = z_terenu(x, y) + (PODN if not niska(x, y) else 0); c, s = math.cos(kat), math.sin(kat); k2 = (int(x // KAWALEK), int(y // KAWALEK))
-    g = lambda u, w, h: (x + u * c - w * s, y + u * s + w * c, z + h)
-    m = max(kol); f = min(1.6, 215 / max(m, 60)) if m > 105 else .8; kol = ciemniej(kol, f); kombi = los.random() < .35; su = los.random() < .3; d = .14 if su else 0
-    prof = [(-2.1, .32, .84), (-1.98, .28, .98), (-1.2, .24, .99), (1.0, .24, .97), (1.95, .28, .8), (2.12, .34, .62)]
-    szer = [.78, .86, .9, .9, .86, .74]
-    for i in range(5):
-        (u0, d0, g0), (u1, d1, g1), a, b = prof[i], prof[i + 1], szer[i], szer[i + 1]
-        for zn in (-1, 1):
-            f4 = [g(u0, zn * a, d0 + d), g(u1, zn * b, d1 + d), g(u1, zn * b, g1 + d), g(u0, zn * a, g0 + d)]; S.wielokat("Lakier", f4 if zn < 0 else f4[::-1], kol, klucz=("Lakier", *k2))
-        S.wielokat("Lakier", [g(u0, -a, g0 + d), g(u1, -b, g1 + d), g(u1, b, g1 + d), g(u0, a, g0 + d)], kol, klucz=("Lakier", *k2))
-    for u, a, dd, gg, zn in ((-2.1, .78, .32, .84, -1), (2.12, .74, .34, .62, 1)):
-        f4 = [g(u, a, dd + d), g(u, -a, dd + d), g(u, -a, gg + d), g(u, a, gg + d)]; S.wielokat("Lakier", f4 if zn < 0 else f4[::-1], kol, klucz=("Lakier", *k2))
-        for w in (-.55, .55):
-            f4 = [g(u + zn * .015, w + .16, gg - .2 + d), g(u + zn * .015, w - .16, gg - .2 + d), g(u + zn * .015, w - .16, gg - .06 + d), g(u + zn * .015, w + .16, gg - .06 + d)]
-            S.wielokat("Lakier", f4 if zn < 0 else f4[::-1], (200, 30, 24) if zn < 0 else (240, 240, 230), klucz=("Lakier", *k2))
-    ty = -2.0 if kombi else -1.65; tg = -1.75 if kombi else -.95; r = [(ty, .8), (1.0, .8)]; q = [(tg, .62), (.25, .62)]; hd, hg = .97 + d, 1.44 + d
-    for zn in (-1, 1):
-        f4 = [g(r[0][0], zn * .8, hd), g(r[1][0], zn * .8, hd), g(q[1][0], zn * .62, hg), g(q[0][0], zn * .62, hg)]; S.wielokat("Szyba", f4 if zn < 0 else f4[::-1], (52, 60, 68), klucz=("Szyba", *k2))
-    S.wielokat("Szyba", [g(1.0, -.8, hd), g(1.0, .8, hd), g(.25, .62, hg), g(.25, -.62, hg)], (60, 70, 80), klucz=("Szyba", *k2))
-    S.wielokat("Szyba", [g(ty, .8, hd), g(ty, -.8, hd), g(tg, -.62, hg), g(tg, .62, hg)], (52, 60, 68), klucz=("Szyba", *k2))
-    S.wielokat("Lakier", [g(tg, -.62, hg), g(.25, -.62, hg), g(.25, .62, hg), g(tg, .62, hg)], kol, klucz=("Lakier", *k2))
-    for u in (-1.3, 1.32):
-        for zn in (-1, 1):
-            o = [(u + .32 * math.cos(math.tau * i / 10), .32 + .32 * math.sin(math.tau * i / 10)) for i in range(10)]
-            f = [g(a, zn * .915, b) for a, b in o]; S.wielokat("Metal", f if zn < 0 else f[::-1], (32, 32, 34), klucz=("Metal", *k2))
-            f = [g(u + (a - u) * .6, zn * .925, .32 + (b - .32) * .6) for a, b in o]; S.wielokat("Metal", f if zn < 0 else f[::-1], (170, 172, 176), klucz=("Metal", *k2))
-    K.pudlo("Kolizja", (x, y, z + .1), (4.2, 1.76, .88), (0, 0, 0), kat); sr = g(-.4, 0, .9); K.pudlo("Kolizja", sr, (2.2, 1.4, .52), (0, 0, 0), kat)
+    """Zaparkowane auto: tutaj tylko kolizja i opis, model pochodzi z auta.py."""
+    z = z_terenu(x, y) + (PODN if not niska(x, y) else 0); c, s = math.cos(kat), math.sin(kat)
+    m = max(kol); f = min(1.6, 215 / max(m, 60)) if m > 105 else .8; kol = ciemniej(kol, f); typ = los.choice(RODZAJE); t = auta.TYPY[typ]
+    PARKING.append((x, y, z, c, s, list(auta.TYPY).index(typ), *kol))
+    maska_ = t["gora"][3][1]; K.pudlo("Kolizja", (x, y, z + .1), (t["l"] - .1, t["w"] - .04, maska_ - .14), (0, 0, 0), kat)
+    a, b = t["ws"][1], t["rw"][1]; u = (a + b) / 2; K.pudlo("Kolizja", (x + u * c, y + u * s, z + .9), (a - b + .5, 1.4, t["h"] - .9), (0, 0, 0), kat)
 
 
 niskie_kosz = defaultdict(list)
@@ -455,6 +440,54 @@ for k_, p_ in D["sciany"]:
 
 
 def niska(x, y): return any(wewn((x, y), p) for p in niskie_kosz[int(x // 20), int(y // 20)])
+
+
+BOISKA = []                                             # środek, osie i wymiary boisk dla gry w piłkę
+BIALA = (240, 240, 238)
+
+
+def luk(f, sr, r, od, do, szer=.06):
+    """Malowany łuk w układzie boiska."""
+    n = max(4, int(abs(do - od) * r / .45)); p = [f(sr[0] + r * math.cos(od + (do - od) * i / n), sr[1] + r * math.sin(od + (do - od) * i / n)) for i in range(n + 1)]
+    for a, b in zip(p, p[1:]): pasek("Farba", a, b, szer, BIALA, PODN + .015)
+
+
+def boisko(c, t, n, du, dw, z):
+    """Duże boisko dostaje bramki z siatką, mniejsze o wymiarach koszykarskich dwa kosze."""
+    kat = math.atan2(t.y, t.x); noga = du > 34; a, b = du / 2 - .8, dw / 2 - .8; f = lambda u, w: c + t * u + n * w
+    BOISKA.append(dict(noga=noga, p=[c.x, c.y, z], t=[t.x, t.y], a=a, b=b)); linia = lambda *q: pasek("Farba", f(*q[:2]), f(*q[2:]), .08, BIALA, PODN + .015)
+    for q in ((-a, -b, a, -b), (a, -b, a, b), (a, b, -a, b), (-a, b, -a, -b), (0, -b, 0, b)): linia(*q)
+    luk(f, (0, 0), 3 if noga else 1.8, 0, math.tau)
+    for zn in (-1, 1):
+        if noga:
+            for w in (-1, 1): luk(f, (zn * a, w * 1.5), 6, math.pi / 2 * w, math.pi / 2 * w + zn * w * math.pi / 2)
+            linia(zn * (a - 6), -1.5, zn * (a - 6), 1.5); g = f(zn * a, 0)
+            for w in (-1.54, 1.54): q = f(zn * a, w); bryla("Metal", (q.x, q.y, z), (.08, .08, 2.04), (244, 244, 244), kat); e = f(zn * (a + .95), w); S.rura("Metal", (q.x, q.y, z + 2), (e.x, e.y, z + .02), .02, .02, SZARY, 5); S.rura("Metal", (q.x, q.y, z + .02), (e.x, e.y, z + .02), .02, .02, SZARY, 5)
+            bryla("Metal", (g.x, g.y, z + 2), (.08, 3.16, .08), (244, 244, 244), kat); l, p = f(zn * (a + .95), -1.54), f(zn * (a + .95), 1.54); S.rura("Metal", (l.x, l.y, z + .02), (p.x, p.y, z + .02), .02, .02, SZARY, 5)
+            # Siatka: cienkie sznurki z tyłu i po bokach, kolizja jako pochyła płyta z klocków
+            P = lambda u, w, h: (*f(zn * (a + .95 * (1 - h / 2)) if u else zn * a, w), z + h)
+            sznur = lambda p, q: S.rura("Metal", p, q, .008, .008, (232, 232, 232), 3)
+            for i in range(13): w = -1.54 + 3.08 * i / 12; sznur(P(1, w, 2), P(1, w, .02))
+            for i in range(1, 8): h = i * .25; sznur(P(1, -1.54, h), P(1, 1.54, h)); [sznur(P(0, w, h), P(1, w, h)) for w in (-1.54, 1.54)]
+            for i in range(4):
+                h = i * .5; q = f(zn * (a + .95 * (1 - (h + .25) / 2) + .08), 0); K.pudlo("Kolizja", (q.x, q.y, z + h), (.1, 3.2, .5), (0, 0, 0), kat); d = .95 * (1 - (h + .25) / 2)
+                for w in (-1.58, 1.58): q = f(zn * (a + d / 2), w); K.pudlo("Kolizja", (q.x, q.y, z + h), (d, .05, .5), (0, 0, 0), kat)
+        else:
+            for w in (-2.45, 2.45): linia(zn * a, w, zn * (a - 5.8), w)
+            linia(zn * (a - 5.8), -2.45, zn * (a - 5.8), 2.45); o = zn * (a - 1.575); luk(f, (zn * (a - 5.8), 0), 1.8, 0, math.tau); r = min(6.75, b - .5)
+            luk(f, (o, 0), r, math.pi / 2, math.pi / 2 + zn * math.pi)
+            for w in (-r, r): linia(zn * a, w, o, w)
+            s = f(zn * (a + .6), 0); g = f(zn * (a - 1.2), 0); tab = f(zn * (a - 1.18), 0); obr = f(o, 0)
+            S.rura("Metal", (s.x, s.y, z), (s.x, s.y, z + 2.9), .09, .08, (52, 84, 140), 10); K.pudlo("Kolizja", (s.x, s.y, z), (.18, .18, 2.9), (0, 0, 0), kat)
+            S.rura("Metal", (s.x, s.y, z + 2.8), (g.x, g.y, z + 3.25), .06, .05, (52, 84, 140), 8); S.rura("Metal", (s.x, s.y, z + 2.2), (g.x, g.y, z + 3.05), .035, .035, (52, 84, 140), 6)
+            bryla("Lakier", (tab.x, tab.y, z + 2.9), (.05, 1.8, 1.05), (246, 246, 246), kat)
+            m = lambda w, h, sz, wy: S.pudlo("Lakier", (*f(zn * (a - 1.21), w), z + h), (.012, sz, wy), (206, 44, 34), kat, False)
+            m(0, 3.05, .59, .05); m(0, 3.45, .59, .05); m(-.27, 3.05, .05, .45); m(.27, 3.05, .05, .45); m(0, 2.9, 1.8, .05); m(0, 3.9, 1.8, .05); m(-.875, 2.9, .05, 1.05); m(.875, 2.9, .05, 1.05)
+            R = .225; w_ = lambda i, r, h: (obr.x + r * math.cos(math.tau * i / 12), obr.y + r * math.sin(math.tau * i / 12), z + h)
+            for i in range(12):
+                S.rura("Metal", w_(i, R, 3.05), w_(i + 1, R, 3.05), .011, .011, (226, 92, 30), 5)
+                for k in (-1, 1): S.rura("Metal", w_(i, R, 3.04), w_(i + k * .5, R * .78, 2.84), .005, .005, (240, 240, 240), 3); S.rura("Metal", w_(i + k * .5, R * .78, 2.84), w_(i + k * .5 - k * .5, R * .6, 2.64), .005, .005, (240, 240, 240), 3)
+            q = f(zn * (a - 1.28), 0); S.pudlo("Metal", (q.x, q.y, z + 3.0), (.16, .16, .06), (226, 92, 30), kat, False)
 
 
 def zbuduj_szczegoly():
@@ -536,13 +569,7 @@ def zbuduj_szczegoly():
         us = [(V(q) - c).dot(t) for q in p]; ws = [(V(q) - c).dot(n) for q in p]; du, dw = max(us) - min(us), max(ws) - min(ws); c = c + t * (max(us) + min(us)) / 2 + n * (max(ws) + min(ws)) / 2
         z = z_terenu(*c) + PODN
         if not wewn(c, KADR) or w_budynku(*c): continue
-        if rodz == "boisko" and du > 18 and dw > 9:
-            for a, b in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1)), ((0, -1), (0, 1))):
-                f = lambda q: c + t * q[0] * (du / 2 - .8) + n * q[1] * (dw / 2 - .8); pasek("Farba", f(a), f(b), .1, (240, 240, 238), PODN + .015)
-            for zn in (-1, 1):
-                g = c + t * zn * (du / 2 - 1)
-                for w in (-1.5, 1.5): q = g + n * w; bryla("Metal", (q.x, q.y, z), (.09, .09, 2), (240, 240, 240), kat)
-                S.pudlo("Metal", (g.x, g.y, z + 2), (.09, 3.1, .09), (240, 240, 240), kat, False)
+        if rodz == "boisko" and du > 18 and dw > 9: boisko(c, t, n, du, dw, z)
         elif rodz == "plac":
             f = lambda u, w: c + t * u + n * w; cz, zo, ni = (206, 60, 48), (240, 190, 50), (50, 110, 190)
             q = f(-du * .2, 0)                          # huśtawka
@@ -695,6 +722,7 @@ def zbuduj_pojazdy():
 
 
 POJAZDY = {}
+AUTA = []
 
 
 # ------------------------------------------------------------------ zapis
@@ -705,15 +733,15 @@ def zapisz(plik):
         zb = [(k, "", d) for k, d in S.d.items() if d[4]] + [(k, "K_", d) for k, d in K.d.items() if d[4]]
         f.write(struct.pack("<i", len(zb)))
         for k, pre, (w, no, uv, kol, ind) in zb:
-            wzor = k[0].startswith(("Drzewo_", "Hulajnoga_", "Elektryczna_", "Deskorolka_"))
+            wzor = k[0].startswith(("Drzewo_", "Hulajnoga_", "Elektryczna_", "Deskorolka_", "Auto_"))
             nazwa = (k[0] if wzor else f"{pre}{k[0]}_{k[1]}_{k[2]}").encode(); f.write(struct.pack("<i", len(nazwa))); f.write(nazwa)
-            w, no = np.array(w, np.float32), np.array(no, np.float32); ind = np.array(ind, np.int32); kol = np.array(kol, np.uint8); uv = np.array(uv, np.float32)
+            w, no = np.array(w, np.float32), np.array(no, np.float32); ind = np.array(ind, np.int32); kol = np.array([(*q, 255) if len(q) == 3 else q for q in kol], np.uint8); uv = np.array(uv, np.float32)
             if pre:                                     # kolizje: same położenia, bez powtórzeń
                 w, odw = np.unique(np.round(w, 3), axis=0, return_inverse=True); ind = odw.ravel()[ind].astype(np.int32); no = kol = uv = None
                 t = ind.reshape(-1, 3); ind = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])].ravel()
             f.write(struct.pack("<iii", len(w), len(ind), 0 if pre else 2 if wzor else 1)); f.write(np.c_[-w[:, 0], w[:, 2], -w[:, 1]].astype(np.float32).tobytes())
             if not pre:
-                f.write(np.c_[-no[:, 0], no[:, 2], -no[:, 1]].astype(np.float32).tobytes()); f.write(uv.tobytes() if wzor else b""); f.write(np.c_[kol, np.full(len(kol), 255, np.uint8)].astype(np.uint8).tobytes())
+                f.write(np.c_[-no[:, 0], no[:, 2], -no[:, 1]].astype(np.float32).tobytes()); f.write(uv.tobytes() if wzor else b""); f.write(kol.tobytes())
             f.write(ind.tobytes()); n += len(ind) // 3
     print("ZAPIS trójkąty", n, "siatki", len(zb), "MB", round(Path(plik).stat().st_size / 1e6, 1))
 
@@ -724,10 +752,10 @@ def podglad():
     mat = {}
     for k, (w, _, _, kol, ind) in S.d.items():
         me = bpy.data.meshes.new("_".join(map(str, k))); t = np.array(ind).reshape(-1, 3); me.from_pydata(w, [], t.tolist())
-        a = me.color_attributes.new("Kolor", "BYTE_COLOR", "POINT"); a.data.foreach_set("color_srgb", (np.c_[np.array(kol), np.full(len(kol), 255)] / 255).ravel())
+        a = me.color_attributes.new("Kolor", "BYTE_COLOR", "POINT"); a.data.foreach_set("color_srgb", (np.array([(*q[:3], 255) for q in kol]) / 255).ravel())
         if k[0] == "Trawa": a.data.foreach_set("color_srgb", np.tile([.36, .47, .22, 1], len(w)))
         o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o)
-        if k[0].startswith(("Drzewo_", "Hulajnoga_", "Elektryczna_", "Deskorolka_")): o.hide_render = True
+        if k[0].startswith(("Drzewo_", "Hulajnoga_", "Elektryczna_", "Deskorolka_", "Auto_")): o.hide_render = True
     sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sh = sc.display.shading; sh.color_type = "VERTEX"; sh.light = "FLAT"; sh.show_shadows = True
     bpy.ops.wm.save_as_mainfile(filepath=str(FOLDER / "dane" / "osiedle.blend"), compress=True)
     cam = bpy.data.objects.new("Kamera", bpy.data.cameras.new("Kamera")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.clip_end = 3000
@@ -740,7 +768,7 @@ def main():
     import time; t0 = time.time(); krok = lambda n: print("CZAS", n, round(time.time() - t0, 1))
     zbuduj_grunt(); krok("grunt"); zbuduj_oznakowanie()
     for b in D["budynki"]: zbuduj_budynek(b)
-    krok("budynki"); zbuduj_szczegoly(); zbuduj_drzewa(); zbuduj_pojazdy(); krok("szczegóły")
+    krok("budynki"); zbuduj_szczegoly(); zbuduj_drzewa(); zbuduj_pojazdy(); AUTA.extend(auta.zbuduj(S)); krok("szczegóły")
     zapisz(CEL / "osiedle.bytes")
     U = lambda x, y, z: [round(-x, 3), round(z, 3), round(-y, 3)]
     drz = []; r = random.Random(8)
@@ -763,6 +791,8 @@ def main():
     np.packbits(maska, axis=None, bitorder="little").tofile(CEL / "maska_trawy.bytes")
     (CEL / "osiedle.json").write_text(json.dumps(dict(
         przesuniecie=[-P[0], D["z_parku"] + PODN + .09, -P[1]], starty=starty, drzewa=drz, trasy=[dict(p=t) for t in trasy], napisy=[dict(t=n["t"], t2=n["t2"], p=U(*n["p"]), n=[-n["n"][0], 0, -n["n"][1]], typ=n["typ"], s=n["s"]) for n in napisy],
+        parking=[round(v, 3) for x, y, z, c, s, typ, *kol in PARKING for v in (*U(x, y, z), math.degrees(math.atan2(-c, -s)), typ, *kol)], auta=AUTA,
+        boiska=[dict(noga=b["noga"], p=U(*b["p"]), os=[-b["t"][0], -b["t"][1]], a=b["a"], b=b["b"]) for b in BOISKA],
         wejscia=[c for w in wej for c in w], maskaX=MASKA_X0, maskaY=MASKA_Y0, maskaN=MASKA_N, terenX=T["x0"], terenY=T["y0"], terenKrok=T["krok"], terenNx=T["nx"], terenNy=T["ny"], terenZ=T["z"],
         pojazdy=[dict(nazwa=k, ster=U(*v["ster"]), koloP=U(*v["koloP"]), koloT=U(*v["koloT"]), poklad=v["poklad"], dlon=[v["dlon"][0], v["dlon"][2], -v["dlon"][1]], r=v["r"]) for k, v in POJAZDY.items()]), ensure_ascii=False), encoding="utf-8")
     print("NAPISY", len(napisy), "DRZEWA", len(drz) // 8, "WEJSCIA", len(wejscia)); krok("zapis")

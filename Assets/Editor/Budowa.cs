@@ -12,7 +12,8 @@ public static class Budowa
     [Serializable] class Mat { public string nazwa; public float[] kolor; public float gladkosc, metal, emisja; }
     [Serializable] class Punkty { public float[] p; }
     [Serializable] class Start { public string nazwa; public float[] p; public float kat; }
-    [Serializable] class Osiedle { public float[] przesuniecie; public Start[] starty; public Punkty[] trasy; public Jezdziec.OpisPojazdu[] pojazdy; }
+    [Serializable] class Osiedle { public float[] przesuniecie; public Start[] starty; public Punkty[] trasy; public Jezdziec.OpisPojazdu[] pojazdy; public OpisAuta[] auta; public DaneOsiedla.Boisko[] boiska; }
+    [Serializable] class OpisAuta { public string nazwa; public float l, w, h, r, kx; public float[] osie; }
     [Serializable] class Mapa { public Punkty[] trasy; public Start[] starty; public float[] zjazd; public Mat[] materialy; }
 
     const string Scena = "Assets/Plock.unity";
@@ -66,9 +67,9 @@ public static class Budowa
         QualitySettings.skinWeights = SkinWeights.FourBones;
         var tm = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
         var w = tm.FindProperty("layers");
-        w.GetArrayElementAtIndex(8).stringValue = "Rower"; w.GetArrayElementAtIndex(9).stringValue = "Ragdoll"; w.GetArrayElementAtIndex(10).stringValue = "Auta";
+        w.GetArrayElementAtIndex(8).stringValue = "Rower"; w.GetArrayElementAtIndex(9).stringValue = "Ragdoll"; w.GetArrayElementAtIndex(10).stringValue = "Auta"; w.GetArrayElementAtIndex(11).stringValue = "Pilki"; w.GetArrayElementAtIndex(12).stringValue = "Kamienie";
         tm.ApplyModifiedPropertiesWithoutUndo();
-        Physics.IgnoreLayerCollision(8, 9, true);
+        Physics.IgnoreLayerCollision(8, 9, true); Physics.IgnoreLayerCollision(8, 12, true);
         Physics.defaultSolverIterations = 10; Physics.defaultSolverVelocityIterations = 4;
     }
 
@@ -137,7 +138,7 @@ public static class Budowa
             var i = (TextureImporter)AssetImporter.GetAtPath($"Assets/Tekstury/{tex}.png"); i.alphaIsTransparency = true; i.mipMapsPreserveCoverage = true; i.alphaTestReferenceValue = .4f; i.wrapMode = TextureWrapMode.Clamp; i.SaveAndReimport();
             NowyMaterial(n, "Rower/Liscie").mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{tex}.png");
         }
-        NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); NowyMaterial("Ekran", "Rower/Ekran"); AssetDatabase.SaveAssets();
+        NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); NowyMaterial("O_Auto", "Rower/Auto"); NowyMaterial("Ekran", "Rower/Ekran"); AssetDatabase.SaveAssets();
     }
 
     static Material NowyMaterial(string n, string shader)
@@ -194,7 +195,7 @@ public static class Budowa
         foreach (var kv in siatki)
         {
             string typ = kv.Key.Split('_')[0];
-            if (typ == "Drzewo" || os.pojazdy.Any(p => p.nazwa == typ)) continue;
+            if (typ == "Drzewo" || typ == "Auto" || os.pojazdy.Any(p => p.nazwa == typ)) continue;
             var g = new GameObject(kv.Key); g.transform.SetParent(osiedle.transform); g.isStatic = true; GameObjectUtility.SetStaticEditorFlags(g, 0);
             if (typ == "K") { g.AddComponent<MeshCollider>().sharedMesh = kv.Value; continue; }
             g.AddComponent<MeshFilter>().sharedMesh = kv.Value; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat["O_" + typ];
@@ -257,47 +258,62 @@ public static class Budowa
         var kepka = Siatki.Kepka(); Siatki.Dodaj(kepka); var tr0 = ot.AddComponent<Trawnik>(); tr0.kepka = kepka; tr0.material = mat["O_Zdzbla"]; var kw = Siatki.Kwiaty(); Siatki.Dodaj(kw); tr0.kwiaty = kw;
         var nap = ot.AddComponent<Napisy>(); nap.niebieski = mat["O_Tab_niebieska"]; nap.bialy = mat["O_Tab_biala"]; nap.zielony = mat["O_Tab_zielona"]; nap.shader = Shader.Find("Rower/Napis"); nap.plyta = BialySzescian();
 
+        // Zaparkowane auta, piłki i kamienie
+        var osobowe = os.auta.Where(a => a.nazwa != "autobus").ToArray(); var pk = ot.AddComponent<Parking>(); pk.material = mat["O_Auto"]; pk.modele = osobowe.SelectMany(a => Enumerable.Range(0, 3).Select(l => siatki[$"Auto_{a.nazwa}_{l}"])).ToArray();
+        Mesh Nowa(Mesh m) { Siatki.Dodaj(m); return m; }
+        var boiska = new GameObject("Boiska").AddComponent<Boiska>(); boiska.material = mat["O_Auto"]; boiska.siatkaNoga = Nowa(Siatki.Pilka(false)); boiska.siatkaKosz = Nowa(Siatki.Pilka(true));
+        var kamienie = new GameObject("Kamienie").AddComponent<Kamienie>(); kamienie.material = mat["O_Auto"]; kamienie.siatka = Nowa(Siatki.Kamien());
+
+        // Gracz na piechotę
+        var pg = new GameObject("Pieszy") { layer = 8 }; pg.AddComponent<CharacterController>(); var pieszy = pg.AddComponent<Pieszy>(); pieszy.rower = rower; pieszy.jezdziec = jez; pieszy.boiska = boiska; pieszy.kamienie = kamienie;
+
         // Kamera, dźwięk, zasady gry
         var kg = new GameObject("Kamera") { tag = "MainCamera" };
         var kam = kg.AddComponent<Camera>(); kam.farClipPlane = 900; kam.nearClipPlane = .08f; kam.allowHDR = false;
         var eg = new GameObject("Ekran"); var ek = eg.AddComponent<Camera>(); ek.clearFlags = CameraClearFlags.SolidColor; ek.backgroundColor = Color.black; ek.cullingMask = 0; ek.depth = 10; ek.allowMSAA = ek.allowHDR = false;
         var ekran = eg.AddComponent<Ekran>(); ekran.swiat = kam; ekran.material = mat["Ekran"];
-        kg.AddComponent<AudioListener>(); var k = kg.AddComponent<Kamera>(); k.rower = rower; k.jezdziec = jez;
+        kg.AddComponent<AudioListener>(); var k = kg.AddComponent<Kamera>(); k.rower = rower; k.jezdziec = jez; k.pieszy = pieszy;
         new GameObject("Dzwiek").AddComponent<Dzwiek>().rower = rower;
         var gra = new GameObject("Gra").AddComponent<Gra>();
-        gra.rower = rower; gra.jezdziec = jez; gra.kamera = k;
-        var siec = new GameObject("Siec").AddComponent<Siec>(); siec.rower = rower; siec.wzor = zdalny; gra.siec = siec; gra.jakosc = ot.AddComponent<Jakosc>(); gra.przesuniecie = przes;
+        gra.rower = rower; gra.jezdziec = jez; gra.kamera = k; gra.pieszy = pieszy; gra.boiska = boiska;
+        var siec = new GameObject("Siec").AddComponent<Siec>(); siec.rower = rower; siec.wzor = zdalny; siec.pieszy = pieszy; siec.boiska = boiska; siec.kamienie = kamienie; gra.siec = siec; gra.jakosc = ot.AddComponent<Jakosc>(); gra.przesuniecie = przes;
         // Najpierw miejsca na osiedlu, potem skatepark, wieża i góra
         var park = mapa.starty.Skip(1).ToArray();
         gra.nazwyStartow = os.starty.Concat(park).Select(x => x.nazwa).ToArray(); gra.katy = os.starty.Concat(park).Select(x => x.kat).ToArray();
         gra.starty = os.starty.Select(x => W(x.p)).Concat(park.Select(x => W(x.p) + przes)).ToArray();
         gra.zjazd = Enumerable.Range(0, mapa.zjazd.Length / 3).Select(i => W(mapa.zjazd, 3 * i) + przes).ToArray();
+        // Na końcu boiska przy szkole: między koszami a boiskiem piłkarskim, przodem do bramki
+        var noga = os.boiska.First(x => x.noga); Vector3 sr = W(noga.p), osN = new Vector3(noga.os[0], 0, noga.os[1]), doKoszy = os.boiska.Where(x => !x.noga).Select(x => W(x.p) - sr).OrderBy(x => x.magnitude).First(); if (Vector3.Dot(osN, doKoszy) < 0) osN = -osN;
+        gra.nazwyStartow = gra.nazwyStartow.Append("Boiska przy szkole").ToArray(); gra.starty = gra.starty.Append(sr + osN * (noga.a - 3) + Vector3.up * .3f).ToArray(); gra.katy = gra.katy.Append(Mathf.Atan2(-osN.x, -osN.z) * Mathf.Rad2Deg).ToArray();
         rg.transform.position = gra.starty[1];
 
         // Ruch uliczny na dwóch pętlach wokół osiedla
-        string[] typy = { "hatchback", "sedan", "kombi" }; var los = new System.Random(5); int lak = 0;
+        var los = new System.Random(5); int lak = 0; var bus1 = os.auta.First(a => a.nazwa == "autobus");
+        Color[] lakiery = { new Color(.72f, .73f, .75f), new Color(.10f, .10f, .11f), new Color(.55f, .06f, .05f), new Color(.88f, .88f, .86f), new Color(.07f, .16f, .38f), new Color(.30f, .32f, .34f), new Color(.12f, .28f, .20f) };
         foreach (var petla in os.trasy)
         {
             var tr = Enumerable.Range(0, petla.p.Length / 3).Select(i => W(petla.p, 3 * i)).ToArray(); float dl = 0; for (int i = 1; i < tr.Length; i++) dl += Vector3.Distance(tr[i - 1], tr[i]);
             int ile = Mathf.RoundToInt(dl / 270);
             for (int i = 0; i < ile; i++)
             {
-                bool bus = i % 5 == 1; var a = Auto(bus ? "autobus" : typy[los.Next(3)], lak++); var ruch = a.AddComponent<Ruch>();
-                ruch.trasa = tr; ruch.start = dl * i / ile + (float)los.NextDouble() * 40; ruch.predkosc = bus ? 10 : 11.5f; ruch.promien = bus ? .48f : .31f; ruch.dlugosc = bus ? 12 : 4.3f; ruch.gracz = rg.transform;
-                ruch.kola = a.GetComponentsInChildren<Transform>().Where(x => x.name.StartsWith("Kolo_") && x.name.Length <= 6).ToArray();
+                bool bus = i % 5 == 1; var o = bus ? bus1 : osobowe[los.Next(osobowe.Length)]; var a = Auto(o); var ruch = a.AddComponent<Ruch>();
+                ruch.trasa = tr; ruch.start = dl * i / ile + (float)los.NextDouble() * 40; ruch.predkosc = bus ? 10 : 11.5f; ruch.promien = o.r; ruch.dlugosc = o.l;
+                ruch.lakier = bus ? new Color(.68f, .07f, .06f) : lakiery[lak++ % lakiery.Length]; ruch.kola = a.GetComponentsInChildren<Transform>().Where(x => x.name == "Kolo").ToArray();
             }
         }
         EditorSceneManager.SaveScene(sc, Scena);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scena, true) };
     }
 
-    static GameObject Auto(string typ, int nr)
+    /// <summary>Jadące auto: nadwozie i cztery osobne koła, żeby mogły się kręcić.</summary>
+    static GameObject Auto(OpisAuta o)
     {
-        var a = new GameObject("Auto_" + typ); var m = Wstaw("Auto_" + typ, a.transform);
-        foreach (var r in m.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(x => x.name.StartsWith("Lakier") ? mat[$"Lakier_{nr % 6}"] : x).ToArray();
-        a.AddComponent<Rigidbody>().isKinematic = true; bool bus = typ == "autobus"; float dl = bus ? 12 : 4.3f;
-        var b = a.AddComponent<BoxCollider>(); b.center = new Vector3(0, bus ? 1.6f : .62f, 0); b.size = new Vector3(bus ? 2.5f : 1.78f, bus ? 2.6f : .75f, dl);
-        if (!bus) { var g = a.AddComponent<BoxCollider>(); g.center = new Vector3(0, 1.2f, -.45f); g.size = new Vector3(1.4f, .5f, 2.1f); }
+        GameObject Czesc(string n, string siatka, Transform rodzic) { var g = new GameObject(n); g.transform.SetParent(rodzic, false); g.AddComponent<MeshFilter>().sharedMesh = siatki[siatka]; g.AddComponent<MeshRenderer>().sharedMaterial = mat["O_Auto"]; return g; }
+        var a = new GameObject("Auto_" + o.nazwa); Czesc("Nadwozie", $"Auto_{o.nazwa}_jazda", a.transform); a.AddComponent<Rigidbody>().isKinematic = true;
+        // Siatka koła patrzy na zewnątrz w stronę -X
+        foreach (float z in o.osie) foreach (int zn in new[] { -1, 1 }) { var k = Czesc("Kolo", $"Auto_{o.nazwa}_kolo", a.transform); k.transform.localPosition = new Vector3(zn * o.kx, o.r, z); k.transform.localRotation = Quaternion.Euler(0, zn < 0 ? 0 : 180, 0); }
+        bool bus = o.nazwa == "autobus"; var b = a.AddComponent<BoxCollider>(); float dol = .25f, gora = bus ? o.h : .92f; b.center = new Vector3(0, (dol + gora) / 2, 0); b.size = new Vector3(o.w - .03f, gora - dol, o.l);
+        if (!bus) { var g = a.AddComponent<BoxCollider>(); g.center = new Vector3(0, (.9f + o.h) / 2, -.35f); g.size = new Vector3(1.4f, o.h - .9f, o.l * .5f); }
         foreach (var t in a.GetComponentsInChildren<Transform>()) t.gameObject.layer = 10;
         return a;
     }

@@ -18,12 +18,12 @@ public class Las : MonoBehaviour
     class Wiadro { public readonly Matrix4x4[] m = new Matrix4x4[NaRaz]; public readonly Vector4[] k = new Vector4[NaRaz]; public int n; }
     readonly Wiadro[] wiadra = new Wiadro[Gatunki * Poziomy];
     readonly Plane[] stozek = new Plane[6]; readonly List<CapsuleCollider> pnie = new List<CapsuleCollider>();
-    MaterialPropertyBlock blok; Camera kam; Transform gracz; float czasPni;
+    MaterialPropertyBlock blok; Camera kam; Transform gracz; Rower rower; float czasPni;
     static readonly int Kolor = Shader.PropertyToID("_Kolor");
 
     void Start()
     {
-        kam = Camera.main; gracz = GetComponent<Otoczenie>().gracz.transform; blok = new MaterialPropertyBlock();
+        kam = Camera.main; rower = GetComponent<Otoczenie>().gracz; gracz = rower.transform; blok = new MaterialPropertyBlock();
         for (int i = 0; i < wiadra.Length; i++) wiadra[i] = new Wiadro();
         var d = new List<float>(Otoczenie.Dane.drzewa); if (dodatkowe != null) d.AddRange(dodatkowe);
         drzewa = new Drzewo[d.Count / 8];
@@ -79,7 +79,7 @@ public class Las : MonoBehaviour
     /// <summary>Przenosi kapsuły na pnie stojące najbliżej gracza.</summary>
     void UstawPnie()
     {
-        int n = 0; Vector3 g = gracz.position;
+        int n = 0; Vector3 g = rower.Pieszo ? kam.transform.position : gracz.position;       // kamera idzie tuż za pieszym
         for (int i = 0; i < drzewa.Length && n < IlePni; i++)
         {
             ref var d = ref drzewa[i]; if (d.gat == Krzew) continue;
