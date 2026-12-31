@@ -2,13 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Ustawia kości postaci: stopy na pedałach, dłonie na chwytach (IK dwóch kości),
+/// Ustawia kości postaci na rowerze, hulajnodze i deskorolce (IK dwóch kości),
 /// ugina nogi przy lądowaniu. Po upadku zamienia postać w ragdoll.
 /// </summary>
 [DefaultExecutionOrder(50)]
 public class Jezdziec : MonoBehaviour
 {
-    public Rower rower;
+    public Jazda rower;
+    public Transform[] zestawy;                        // widoczne części pojazdów, w kolejności Typ
+    public OpisPojazdu[] opisy;                        // położenia części hulajnóg i deskorolki
     public Transform postac, modelRoweru, ster, koloP, koloT, korby, pedalL, pedalR;
 
     class Kosc { public Transform t; public Vector3 poz; public Quaternion obr; }
@@ -32,6 +34,7 @@ public class Jezdziec : MonoBehaviour
         sterPoz = ster.localPosition; korbyPoz = korby.localPosition; kolP = koloP.localPosition; kolT = koloT.localPosition;
         pedalPoz = new[] { pedalL.localPosition - korbyPoz, pedalR.localPosition - korbyPoz };
         osSteru = new Vector3(0, 0.12f, -0.045f).normalized;
+        sterRower = ster; koloPRower = koloP; koloTRower = koloT; pozRower = new[] { sterPoz, kolP, kolT };
         // Na zdjęciu rower stał obok, pochylony o 8 stopni: przeliczenie dłoni na układ roweru
         var uklad = Matrix4x4.TRS(new Vector3(0.40f, 0, -0.08f), Quaternion.Euler(0, 0, 8), Vector3.one);
         foreach (var s in new[] { "L", "R" })
@@ -41,7 +44,24 @@ public class Jezdziec : MonoBehaviour
             dlonObr[s] = Quaternion.Inverse(uklad.rotation) * d.obr;
         }
         rower.Upadek += Rozpadnij;
+        Zmien(rower.typ);
     }
+
+    [System.Serializable] public class OpisPojazdu { public string nazwa; public float[] ster, koloP, koloT, dlon; public float poklad, r; }
+    Transform sterRower, koloPRower, koloTRower; Vector3[] pozRower; Typ typ; OpisPojazdu opis;
+    float pchanie, postoj, zwrot = 78;
+
+    /// <summary>Pokazuje wybrany pojazd i podpina jego koła oraz kierownicę.</summary>
+    public void Zmien(Typ t)
+    {
+        typ = t;
+        for (int i = 0; i < zestawy.Length; i++) zestawy[i].gameObject.SetActive(i == (int)t);
+        if (t == Typ.Rower) { opis = null; ster = sterRower; koloP = koloPRower; koloT = koloTRower; sterPoz = pozRower[0]; kolP = pozRower[1]; kolT = pozRower[2]; return; }
+        opis = opisy[(int)t - 1]; var z = zestawy[(int)t];
+        ster = z.Find("Ster"); koloP = z.Find("KoloP"); koloT = z.Find("KoloT");
+        sterPoz = V(opis.ster); kolP = V(opis.koloP); kolT = V(opis.koloT);
+    }
+    static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
 
     void LateUpdate()
     {
@@ -50,15 +70,18 @@ public class Jezdziec : MonoBehaviour
         float up = rower.Rozbity ? 0 : rower.kola[0].ugiecie, ut = rower.Rozbity ? 0 : rower.kola[1].ugiecie;
         float sr = Mathf.Lerp(ut, up, 0.42f / 1.02f), pochyl = Mathf.Atan2(ut - up, 1.02f) * Mathf.Rad2Deg;
         float gl = 1 - Mathf.Exp(-35f * dt);
-        if (rower.Pedaluje) bujanie = Mathf.Sin(rower.KatKorby) * Mathf.Lerp(1.5f, 4.5f, rower.we.sprint ? 1 : 0); else bujanie = Mathf.Lerp(bujanie, 0, 8 * dt);
+        if (rower.Pedaluje && typ == Typ.Rower) bujanie = Mathf.Sin(rower.KatKorby) * Mathf.Lerp(1.5f, 4.5f, rower.we.sprint ? 1 : 0); else bujanie = Mathf.Lerp(bujanie, 0, 8 * dt);
         modelRoweru.localPosition = Vector3.Lerp(modelRoweru.localPosition, new Vector3(0, sr, 0), gl);
         modelRoweru.localRotation = Quaternion.Slerp(modelRoweru.localRotation, Quaternion.Euler(pochyl, 0, bujanie), gl);
 
         Quaternion skret = Quaternion.AngleAxis(rower.KatSkretu, osSteru);
-        ster.localRotation = skret;
-        koloP.localPosition = sterPoz + skret * (kolP - sterPoz);
-        koloP.localRotation = skret * Quaternion.Euler(rower.kola[0].kat * Mathf.Rad2Deg, 0, 0);
-        koloT.localRotation = Quaternion.Euler(rower.kola[1].kat * Mathf.Rad2Deg, 0, 0);
+        // Fizyka liczy koło roweru; mniejsze koła kręcą się odpowiednio szybciej
+        float szybciej = Mathf.Min(6, Rower.R / rower.Dane.promienKola);
+        if (ster) ster.localRotation = skret;
+        koloP.localPosition = ster ? sterPoz + skret * (kolP - sterPoz) : kolP;
+        koloP.localRotation = (ster ? skret : Quaternion.Euler(0, rower.KatSkretu * 0.3f, 0)) * Quaternion.Euler(rower.kola[0].kat * szybciej * Mathf.Rad2Deg % 360, 0, 0);
+        koloT.localRotation = Quaternion.Euler(rower.kola[1].kat * szybciej * Mathf.Rad2Deg % 360, 0, 0);
+        if (typ != Typ.Rower) { if (!rower.Rozbity) Stojac(dt, skret); return; }
         var kr = Quaternion.Euler(rower.KatKorby * Mathf.Rad2Deg, 0, 0);
         korby.localRotation = kr;
         pedalL.localPosition = korbyPoz + kr * pedalPoz[0];
@@ -94,6 +117,65 @@ public class Jezdziec : MonoBehaviour
         }
     }
     float manual;
+
+    /// <summary>Postawa stojąca: hulajnogi przodem, deskorolka bokiem; prawa noga odpycha się od ziemi.</summary>
+    void Stojac(float dt, Quaternion skret)
+    {
+        bool deska = typ == Typ.Deskorolka;
+        float h = opis.poklad, c = rower.Przysiad, gl = 1 - Mathf.Exp(-9f * dt);
+        pchanie = Mathf.Lerp(pchanie, rower.Pedaluje ? 1 : 0, gl);
+        postoj = Mathf.Lerp(postoj, rower.NaZiemi && Mathf.Abs(rower.Predkosc) < 0.5f && !rower.Pedaluje ? 1 : 0, gl);
+        zwrot = Mathf.Lerp(zwrot, deska ? Mathf.Lerp(78, 32, Mathf.Max(pchanie, postoj)) : 0, gl);
+        manual = Mathf.Lerp(manual, rower.we.manual && rower.NaZiemi ? 1 : 0, gl);
+        patrz = Mathf.Lerp(patrz, rower.we.skret * 28f, 1 - Mathf.Exp(-5 * dt));
+
+        // W zakręcie deska zostaje bliżej podłoża niż pochylone ciało
+        if (deska) zestawy[(int)typ].localRotation = Quaternion.Euler(0, 0, rower.NaZiemi ? -0.7f * Mathf.Clamp(Mathf.DeltaAngle(0, transform.eulerAngles.z), -30, 30) : 0);
+
+        // Stopy: lewa na podeście, prawa krąży: przód, odepchnięcie po ziemi, powrót
+        Vector3 lewa = new Vector3(-0.015f, h, deska ? 0.20f : 0.10f), prawa = new Vector3(0.015f, h, deska ? -0.23f : -0.13f), odbicie;
+        float f = Mathf.Repeat(rower.KatKorby / Mathf.PI, 1), bok = deska ? 0.22f : 0.17f;
+        Vector3 przod = new Vector3(bok, 0, 0.16f), tyl = new Vector3(bok, 0, -0.42f);
+        if (f < 0.22f) odbicie = Vector3.Lerp(prawa, przod, f / 0.22f) + Vector3.up * (0.06f * Mathf.Sin(f / 0.22f * Mathf.PI));
+        else if (f < 0.62f) odbicie = Vector3.Lerp(przod, tyl, (f - 0.22f) / 0.40f);
+        else odbicie = Vector3.Lerp(tyl, prawa, (f - 0.62f) / 0.38f) + Vector3.up * (0.13f * Mathf.Sin((f - 0.62f) / 0.38f * Mathf.PI));
+        prawa = Vector3.Lerp(prawa, odbicie, pchanie); prawa = Vector3.Lerp(prawa, new Vector3(bok, 0, -0.02f), postoj);
+
+        float pochyl = Mathf.Lerp(deska ? 6 : 9, deska ? 30 : 38, c) + 9 * pchanie - 8 * manual;
+        Quaternion obrot = Quaternion.Euler(0, zwrot, 0);
+        Quaternion Cz(float ile) => obrot * Quaternion.Euler(pochyl * ile, 0, 0);
+        Vector3 biodra = new Vector3(0.03f * pchanie + 0.05f * postoj, h + kosci["Miednica"].poz.y - 0.035f - 0.27f * c - 0.06f * pchanie, (deska ? 0 : -0.06f) - 0.10f * c - 0.16f * manual)
+                         - obrot * Vector3.forward * (deska ? 0.03f + 0.1f * c : 0);
+        Ustaw("Miednica", Cz(0.35f)); kosci["Miednica"].t.position = modelRoweru.TransformPoint(biodra);
+        Ustaw("Kregoslup", Cz(0.7f)); Ustaw("Klatka", Cz(1)); Ustaw("Szyja", Quaternion.Euler(0, zwrot * 0.45f, 0) * Quaternion.Euler(pochyl * 0.5f, 0, 0));
+        Ustaw("Glowa", Quaternion.Euler(5, patrz + (deska ? 12 : 0), 0) * Quaternion.Euler(0, -42, 0));
+
+        foreach (var s in new[] { "L", "R" })
+        {
+            float zn = s == "L" ? -1 : 1;
+            Ustaw("Obojczyk." + s, Cz(1));
+            Vector3 spocz = new Vector3(zn * .9f, -.55f, -.45f);
+            if (deska)
+            {
+                // Ręce rozłożone dla równowagi, wyżej w locie
+                float mach = Mathf.Sin(rower.KatKorby * 2) * 0.12f * pchanie, wys = rower.NaZiemi ? 0.24f : 0.42f;
+                Vector3 cel = modelRoweru.TransformPoint(biodra + obrot * new Vector3(zn * 0.42f, wys, 0.12f + zn * mach + rower.we.skret * zn * 0.08f));
+                Konczyna("Ramie." + s, "Przedramie." + s, cel, modelRoweru.TransformDirection(obrot * new Vector3(zn * 0.2f, -0.8f, -0.4f)), spocz);
+                Ustaw("Dlon." + s, obrot * Quaternion.Euler(0, 0, zn * 50));
+            }
+            else
+            {
+                // Chwyt jak na rowerze, przeniesiony na kierownicę hulajnogi
+                Vector3 chwyt = new Vector3(zn * opis.dlon[0], opis.dlon[1], opis.dlon[2]) + dlonPoz[s] - new Vector3(zn * 0.265f, 0.935f, 0.3825f);
+                Konczyna("Ramie." + s, "Przedramie." + s, modelRoweru.TransformPoint(sterPoz + skret * (chwyt - sterPoz)), modelRoweru.TransformDirection(new Vector3(zn * 0.7f, -0.6f, -0.45f)), spocz);
+                kosci["Dlon." + s].t.rotation = modelRoweru.rotation * skret * dlonObr[s];
+            }
+            bool l = s == "L"; float naZiemi = l ? 0 : Mathf.Max(pchanie, postoj);
+            Quaternion st = Quaternion.Euler(0, Mathf.Lerp(deska ? 74 : l ? 6 : 28, deska ? 20 : 4, naZiemi), 0) * Quaternion.Euler(l ? 0 : pchanie * Mathf.InverseLerp(0.45f, 0.62f, f) * Mathf.InverseLerp(0.95f, 0.62f, f) * 32, 0, 0);
+            Konczyna("Udo." + s, "Podudzie." + s, modelRoweru.TransformPoint((l ? lewa : prawa) + st * new Vector3(0, 0.085f, -0.06f)), modelRoweru.TransformDirection(obrot * new Vector3(zn * 0.22f, 0.1f, 1)), Vector3.forward);
+            Ustaw("Stopa." + s, st);
+        }
+    }
 
     void Ustaw(string n, Quaternion zmiana) => kosci[n].t.rotation = modelRoweru.rotation * zmiana * kosci[n].obr;
 
@@ -137,7 +219,7 @@ public class Jezdziec : MonoBehaviour
         t.gameObject.layer = 9;
         var rb = t.gameObject.AddComponent<Rigidbody>();
         rb.mass = masa; rb.linearVelocity = v + Random.insideUnitSphere * 0.4f;
-        rb.angularVelocity = rower.Cialo.angularVelocity * 0.5f;
+        rb.angularVelocity = rower.PredkoscKatowa * 0.5f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rb.angularDamping = 1.5f; rb.linearDamping = 0.05f; rb.solverIterations = 14; rb.maxAngularVelocity = 18;

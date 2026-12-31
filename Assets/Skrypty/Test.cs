@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>
@@ -8,7 +9,7 @@ using UnityEngine;
 public class Test
 {
     readonly Gra g; readonly string nazwa, folder; readonly float koniec; readonly float[] zrzuty;
-    float t, logCzas; int nrZrzutu, indeks, upadki, loty; float vMax, vMin = 99; Rower r => g.rower;
+    float t, logCzas; int nrZrzutu, indeks, upadki, loty; float vMax; Rower r => g.rower;
 
     Test(Gra g, string n, string f)
     {
@@ -25,21 +26,41 @@ public class Test
             "upadek" => (10f, new[] { 2.6f, 2.9f, 3.1f, 3.4f, 4.2f, 6f }),
             "auto" => (14f, new[] { 3f, 7f, 10f, 13f }),
             "klawisze" => (14f, new[] { 13f }),
+            "osiedle" => (20f, new[] { 1f, 5f, 9f, 13f, 17f }),
+            "widoki" => (Widoki.Length * 1.5f + 1, Enumerable.Range(0, Widoki.Length).Select(i => i * 1.5f + 1.2f).ToArray()),
+            "siec" => (24f, new[] { 8f, 11f, 14f, 17f, 20f }),
+            "menu" => (4f, new[] { 3f }),
             _ => (6f, new[] { 1f })
         };
         switch (n)
         {
-            case "ulica": g.Teleport(0); break;
-            case "wieza": case "salto": case "trzymaj": g.Teleport(2); break;
-            case "quarter": g.Postaw(new Vector3(-19.4f, 0.3f, 97), 0); break;
-            case "gora": g.Teleport(3); break;
-            case "auto": g.Postaw(new Vector3(1.35f, 0.3f, 15), 90); break;
-            case "skret": g.Postaw(new Vector3(-10, 0.3f, 90), 0); break;
-            case "upadek": g.Postaw(new Vector3(-12, 0.3f, 122), 270); break;
+            case "ulica": case "osiedle": g.Teleport(0); break;
+            case "wieza": case "salto": case "trzymaj": g.Teleport(5); break;
+            case "quarter": g.Postaw(P(-19.4f, 97), 0); break;
+            case "gora": g.Teleport(6); break;
+            case "auto": var au = Object.FindObjectsByType<Ruch>()[0]; g.Postaw(au.Punkt(au.S + 60), 90); break;
+            case "siec": g.Teleport(4); g.siec.Dolacz(Arg("-nick", "Test"), Arg("-pokoj", "test-lokalny")); break;
+            case "menu": g.OtworzMenu(true); break;
+            case "skret": g.Postaw(P(-10, 90), 0); break;
+            case "upadek": g.Postaw(P(-12, 122), 270); break;
         }
+        if (int.TryParse(Arg("-pojazd", ""), out int typ)) g.UstawPojazd((Typ)typ);
         r.Upadek += v => { upadki++; Debug.Log($"[TEST {nazwa}] t={t:0.00} UPADEK v={v.magnitude:0.0} rot={r.transform.eulerAngles} N={r.NormalnaPodloza} poz={r.transform.position}"); };
         r.Wyladowal += c => { if (c > .3f) loty++; Debug.Log($"[TEST {nazwa}] t={t:0.00} LADOWANIE lot={c:0.00} {g.OstatniLot}"); };
     }
+
+    /// <summary>Punkt w układzie skateparku przeniesiony na mapę osiedla.</summary>
+    Vector3 P(float x, float z) => g.przesuniecie + new Vector3(x, 0.3f, z);
+    float Z => r.transform.position.z - g.przesuniecie.z;
+
+    static string Arg(string n, string inaczej) { string[] a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, n); return i < 0 || i + 1 >= a.Length ? inaczej : a[i + 1]; }
+
+    // Miejsca do zdjęć: x, wysokość nad terenem, z, obrót, nachylenie
+    static readonly float[][] Widoki =
+    {
+        new[] { 300f, 330, 420, 180, 48 }, new[] { 204f, 45, 60, 0, 22 }, new[] { 342f, 14, 120, 180, 15 }, new[] { 42f, 25, 250, 180, 12 },
+        new[] { 60f, 2, 187, 90, -4 }, new[] { 250f, 60, 250, 90, 25 }, new[] { 100f, 70, -100, 225, 25 }, new[] { 430f, 12, -60, 200, 8 }, new[] { 326f, 55, 270, 0, 25 }
+    };
 
     public static Test ZArgumentow(Gra g)
     {
@@ -58,6 +79,11 @@ public class Test
             Debug.Log($"[TEST {nazwa}] t={t:0.0} v={r.Predkosc:0.0} poz={r.transform.position} rot={r.transform.eulerAngles} N={r.kola[0].nacisk:0}/{r.kola[1].nacisk:0} ug={r.kola[0].ugiecie:0.000}/{r.kola[1].ugiecie:0.000} ziemia={r.NaZiemi}");
         }
         if (nrZrzutu < zrzuty.Length && t > zrzuty[nrZrzutu]) ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"g_{nazwa}_{nrZrzutu++}.png"));
+        if (nazwa == "widoki")
+        {
+            g.kamera.enabled = false; var w0 = Widoki[Mathf.Min(Widoki.Length - 1, (int)(t / 1.5f))]; var kam = Camera.main.transform; kam.GetComponent<Camera>().fieldOfView = 60;
+            kam.SetPositionAndRotation(new Vector3(w0[0], Otoczenie.Dane.Teren(w0[0], w0[2]) + w0[1], w0[2]), Quaternion.Euler(w0[4], w0[3], 0));
+        }
         if (t > koniec) Koniec();
 
         var w = new Polecenia();
@@ -68,12 +94,14 @@ public class Test
                 break;
             case "trzymaj": w.gaz = w.pochyl = t < 5.5f ? 1 : 0; g.OdblokujTriki(ref w, w.pochyl, 0); break;
             case "skret": w.gaz = t < 8 ? 0.6f : 0; w.skret = t < 2 ? 0 : t < 5 ? 1 : -1; break;
+            case "osiedle": w.gaz = 1; w.sprint = t > 8; w.skret = Mathf.Sin(t * .9f) * .12f; w.skok = t > 11 && t < 11.4f; break;
+            case "siec": w.gaz = t > 3 ? .8f : 0; w.skret = t > 5 ? (Arg("-nick", "") == "A" ? 1 : .8f) : 0; w.skok = Mathf.Repeat(t, 4) < .4f; break;
             case "wieza": w.gaz = t < 2.0f ? 1 : 0; break;
             case "salto":
-                w.gaz = t < 2.2f ? 1 : 0; w.skok = r.NaZiemi && t > 1.8f && r.transform.position.z > 111.6f;
+                w.gaz = t < 2.2f ? 1 : 0; w.skok = r.NaZiemi && t > 1.8f && Z > 111.6f;
                 if (!r.NaZiemi && t > 2) { obrot += Mathf.Abs(r.transform.InverseTransformDirection(r.Cialo.angularVelocity).x) * Mathf.Rad2Deg * Time.deltaTime; if (obrot < 265) w.pochyl = -1; }
                 break;
-            case "quarter": w.gaz = r.transform.position.z < 124 && t < 6 ? 1 : 0; w.sprint = true; break;
+            case "quarter": w.gaz = Z < 124 && t < 6 ? 1 : 0; w.sprint = true; break;
             case "upadek": w.gaz = 1; w.sprint = true; break;
             case "gora": w = Pilot(); break;
         }
@@ -105,7 +133,7 @@ public class Test
     void Koniec()
     {
         if (skonczony) return; skonczony = true;
-        Debug.Log($"[TEST {nazwa}] KONIEC t={t:0.0} vmax={vMax:0.0} upadki={upadki} loty={loty} fps={Time.frameCount / Time.realtimeSinceStartup:0} poz={r.transform.position}");
+        Debug.Log($"[TEST {nazwa}] KONIEC t={t:0.0} vmax={vMax:0.0} upadki={upadki} loty={loty} fps={Time.frameCount / Time.timeSinceLevelLoad:0} graczy={g.siec.Ilu} poz={r.transform.position}");
         Application.Quit();
     }
 }

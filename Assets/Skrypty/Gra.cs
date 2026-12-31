@@ -5,8 +5,8 @@ using UnityEngine;
 [DefaultExecutionOrder(-50)]
 public class Gra : MonoBehaviour
 {
-    public Rower rower; public Jezdziec jezdziec; public Kamera kamera;
-    public string[] nazwyStartow; public Vector3[] starty; public float[] katy; public Vector3[] zjazd;
+    public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec;
+    public string[] nazwyStartow; public Vector3[] starty; public float[] katy; public Vector3[] zjazd; public Vector3 przesuniecie;
 
     // Punkty i triki
     int punkty, rekord; string trik = ""; float trikCzas;
@@ -18,7 +18,7 @@ public class Gra : MonoBehaviour
     struct Miejsce { public Vector3 p; public float kat; }
     readonly Queue<Miejsce> bezpieczne = new Queue<Miejsce>(); float zapisCzas, upadekCzas;
     bool pionWolny, bokWolny;
-    bool pomoc = true; GUIStyle duzy, sredni, maly, ramka; Texture2D tlo, pasek;
+    bool pomoc = true; GUIStyle duzy, sredni, maly, prawy, ramka, przycisk, wybrany, start, pole, tabliczka; Texture2D tlo, pasek;
     Test test;
 
     void Start()
@@ -28,13 +28,14 @@ public class Gra : MonoBehaviour
         rower.Wybicie += () => { obrotyLotu = Vector3.zero; poczatekLotu = rower.transform.position; szczytLotu = ziemiaLotu = poczatekLotu.y; };
         rower.Wyladowal += Ocen;
         Teleport(1);
+        WczytajUstawienia();
         test = Test.ZArgumentow(this);
-        if (test != null) pomoc = false;
+        if (test != null) pomoc = false; else OtworzMenu(true);
     }
 
     public void Teleport(int i)
     {
-        wZjezdzie = false;
+        wZjezdzie = false; miejsce = i;
         Postaw(starty[i], katy[i]);
         Komunikat(nazwyStartow[i]);
     }
@@ -59,7 +60,7 @@ public class Gra : MonoBehaviour
             if (upadekCzas > 3.2f) Wroc();
             return;
         }
-        if (rower.transform.position.y < -8) Teleport(1);
+        if (rower.transform.position.y < Otoczenie.Dane.Teren(rower.transform.position.x, rower.transform.position.z) - 25) Teleport(1);   // wypadł poza mapę
 
         if (!rower.NaZiemi)
         {
@@ -88,6 +89,7 @@ public class Gra : MonoBehaviour
 
     void Wejscie()
     {
+        if (Menu) { rower.we = default; return; }
         var w = new Polecenia
         {
             skret = Input.GetAxis("Horizontal"),
@@ -96,7 +98,7 @@ public class Gra : MonoBehaviour
             beczka = (Input.GetKey(KeyCode.E) ? 1 : 0) - (Input.GetKey(KeyCode.Q) ? 1 : 0),
             sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton1),
             skok = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0),
-            manual = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.JoystickButton2)
+            manual = Input.GetKey(KeyCode.F) || !Przegladarka && Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.JoystickButton2)
         };
         OdblokujTriki(ref w, Input.GetAxisRaw("Vertical"), Input.GetAxisRaw("Horizontal"));
         rower.we = w;
@@ -105,8 +107,9 @@ public class Gra : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.C)) kamera.Zmien();
         if (Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.Tab)) pomoc = !pomoc;
         if (Input.GetKeyDown(KeyCode.T)) { rower.asysta = !rower.asysta; Komunikat(rower.asysta ? "Pomoc w locie włączona" : "Pomoc w locie wyłączona"); }
-        if (Input.GetKeyDown(KeyCode.F11)) Screen.fullScreen = !Screen.fullScreen;
-        if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
+        if (Input.GetKeyDown(KeyCode.V)) UstawPojazd((Typ)(((int)rower.typ + 1) % Pojazd.Wszystkie.Length));
+        if (Input.GetKeyDown(KeyCode.F11) && !Przegladarka) Screen.fullScreen = !Screen.fullScreen;
+        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.M)) OtworzMenu(true);
         if (pomoc && rower.Cialo.linearVelocity.magnitude > 6) pomoc = false;
     }
 
@@ -167,12 +170,16 @@ public class Gra : MonoBehaviour
             tlo = Kolor(new Color(0.03f, 0.05f, 0.08f, 0.62f)); pasek = Kolor(new Color(1f, 0.55f, 0.1f));
             duzy = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             sredni = new GUIStyle(duzy); maly = new GUIStyle(GUI.skin.label) { wordWrap = false, richText = true };
-            ramka = new GUIStyle { normal = { background = tlo } };
+            ramka = new GUIStyle { normal = { background = tlo } }; prawy = new GUIStyle(maly) { alignment = TextAnchor.UpperRight, fontSize = 22 }; tabliczka = new GUIStyle(duzy) { fontSize = 24, richText = false };
+            GUIStyle Guzik(Color a, Color b) => new GUIStyle(duzy) { fontSize = 28, normal = { background = Kolor(a), textColor = Color.white }, hover = { background = Kolor(b), textColor = Color.white }, active = { background = Kolor(b), textColor = Color.white } };
+            przycisk = Guzik(new Color(1, 1, 1, .10f), new Color(1, 1, 1, .22f)); wybrany = Guzik(new Color(.10f, .45f, .75f, .85f), new Color(.13f, .52f, .85f, .95f)); start = Guzik(new Color(.90f, .45f, .05f), new Color(1, .55f, .12f)); start.fontSize = 40;
+            pole = new GUIStyle(GUI.skin.textField) { fontSize = 25, alignment = TextAnchor.MiddleLeft, richText = false };
         }
         float s = Screen.height / 1080f, sz = Screen.width / s;
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
         duzy.fontSize = 62; sredni.fontSize = 34; maly.fontSize = 25;
 
+        if (Menu) { Tabliczki(s); RysujMenu(); return; }
         GUI.Box(new Rect(sz - 330, 930, 300, 120), GUIContent.none, ramka);
         GUI.Label(new Rect(sz - 330, 925, 300, 85), $"{rower.Cialo.linearVelocity.magnitude * 3.6f:0}", duzy);
         GUI.Label(new Rect(sz - 330, 1000, 300, 45), "km/h", sredni);
@@ -187,14 +194,96 @@ public class Gra : MonoBehaviour
             GUI.DrawTexture(new Rect(sz / 2 - 130, 1000, 260, 16), tlo);
             GUI.DrawTexture(new Rect(sz / 2 - 128, 1002, 256 * rower.Ladowanie, 12), pasek);
         }
-        if (!pomoc) { GUI.Label(new Rect(35, 1030, 500, 40), "H: sterowanie", maly); return; }
-        GUI.Box(new Rect(30, 480, 690, 570), GUIContent.none, ramka);
-        GUI.Label(new Rect(55, 490, 660, 560),
-            "<b>JAZDA</b>\n<b>W</b> pedałuj     <b>Shift</b> sprint     <b>S</b> hamuj, potem cofaj\n<b>A / D</b> skręt     <b>Ctrl</b> jazda na tylnym kole\n" +
+        Tabliczki(s);
+        if (siec.Wlaczona) GUI.Label(new Rect(sz - 560, 60, 540, 40), siec.Polaczona ? $"Pokój <b>{siec.Pokoj}</b>, graczy: {siec.Ilu + 1}" : "Łączenie z pokojem...", prawy);
+        GUI.Label(new Rect(sz - 860, 20, 840, 40), "Mapa: © OpenStreetMap contributors (ODbL), ortofoto i teren: GUGiK", prawy);
+        if (!pomoc) { GUI.Label(new Rect(35, 1030, 700, 40), "H: sterowanie   V: zmień pojazd   M: menu", maly); return; }
+        GUI.Box(new Rect(30, 440, 700, 610), GUIContent.none, ramka);
+        GUI.Label(new Rect(55, 450, 670, 600),
+            $"<b>{rower.Dane.nazwa.ToUpper()}</b>\n<b>W</b> {(rower.Dane.naped ? "gaz" : rower.typ == Typ.Rower ? "pedałuj" : "odpychaj się")}     <b>Shift</b> szybciej     <b>S</b> hamuj, potem cofaj\n<b>A / D</b> skręt     <b>{KlawiszManual}</b> jazda na tylnym kole\n" +
             "<b>Spacja</b> przytrzymaj i puść: skok\n\n<b>W POWIETRZU</b>\n<b>S</b> salto w tył     <b>W</b> salto w przód (wciśnij w locie)\n<b>A / D</b> obrót     <b>Q / E</b> beczka\n" +
-            "Puść klawisze przed lądowaniem, rower się wyrówna.\n\n<b>MIEJSCA</b>\n<b>1</b> ul. Dąbrówki     <b>2</b> skatepark\n<b>3</b> wieża startowa     <b>4</b> góra, zjazd na czas\n\n" +
-            "<b>R</b> powrót     <b>C</b> kamera     <b>T</b> pomoc w locie\n<b>H</b> ukryj     <b>F11</b> pełny ekran     <b>Esc</b> wyjście", maly);
-        GUI.Label(new Rect(sz - 560, 20, 540, 40), "Mapa: © OpenStreetMap contributors (ODbL)", maly);
+            "Puść klawisze przed lądowaniem, pojazd się wyrówna.\n\n<b>MIEJSCA</b>\n<b>1</b> aleja spacerowa     <b>2</b> skwer z fontanną     <b>3</b> wieżowce\n<b>4</b> ul. Hermana     <b>5</b> skatepark     <b>6</b> wieża startowa\n<b>7</b> góra, zjazd na czas\n\n" +
+            "<b>V</b> pojazd     <b>R</b> powrót     <b>C</b> kamera     <b>T</b> pomoc w locie\n<b>H</b> ukryj     <b>M</b> menu" + (Przegladarka ? "" : "     <b>F11</b> pełny ekran"), maly);
+    }
+
+    // ------------------------------------------------------------ menu i gracze
+
+    const string KlawiszManual =
+#if UNITY_WEBGL && !UNITY_EDITOR
+        "F";
+#else
+        "Ctrl / F";
+#endif
+    static bool Przegladarka => Application.platform == RuntimePlatform.WebGLPlayer;
+    public bool Menu { get; private set; }
+    string nick, pokoj; bool wspolna; int miejsce = 1;
+
+    public void OtworzMenu(bool tak)
+    {
+        Menu = tak; kamera.podglad = tak;
+        if (tak) return;
+        nick = Siec.CzystyNick(nick); pokoj = Siec.CzystyPokoj(pokoj);
+        PlayerPrefs.SetString("nick", nick); PlayerPrefs.SetString("pokoj", pokoj); PlayerPrefs.SetInt("wspolna", wspolna ? 1 : 0); PlayerPrefs.Save();
+        if (wspolna) siec.Dolacz(nick, pokoj); else siec.Opusc();
+        kamera.Przeskocz();
+    }
+
+    public void UstawPojazd(Typ t)
+    {
+        if (rower.Rozbity) return;
+        rower.typ = t; jezdziec.Zmien(t); PlayerPrefs.SetInt("pojazd", (int)t);
+        if (!Menu) Komunikat(rower.Dane.nazwa);
+    }
+
+    void WczytajUstawienia()
+    {
+        nick = PlayerPrefs.GetString("nick", "Gracz" + Random.Range(100, 1000)); pokoj = PlayerPrefs.GetString("pokoj", "plock"); wspolna = PlayerPrefs.GetInt("wspolna", 1) == 1;
+        // Link z pokojem: ...?pokoj=nazwa
+        string u = Application.absoluteURL ?? ""; int i = u.IndexOf("pokoj="); if (i >= 0) { pokoj = Siec.CzystyPokoj(u.Substring(i + 6).Split('&', '#')[0]); wspolna = true; }
+        UstawPojazd((Typ)Mathf.Clamp(PlayerPrefs.GetInt("pojazd", 0), 0, Pojazd.Wszystkie.Length - 1));
+    }
+
+    void RysujMenu()
+    {
+        const float x = 40, w = 700;
+        GUI.Box(new Rect(x, 130, w, 900), GUIContent.none, ramka);
+        sredni.alignment = TextAnchor.MiddleLeft; GUI.Label(new Rect(x + 30, 140, w, 60), "Osiedle Tysiąclecia, Płock", sredni); sredni.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(x + 30, 200, 600, 35), "<b>Na czym jedziesz?</b>", maly);
+        for (int i = 0; i < Pojazd.Wszystkie.Length; i++)
+        {
+            var r = new Rect(x + 30 + i % 2 * 325, 240 + i / 2 * 135, 315, 125); bool w1 = (int)rower.typ == i;
+            if (GUI.Button(r, GUIContent.none, w1 ? wybrany : przycisk)) UstawPojazd((Typ)i);
+            GUI.Label(new Rect(r.x + 16, r.y + 8, 295, 115), $"<b>{Pojazd.Wszystkie[i].nazwa}</b>\n<size=21>{Pojazd.Wszystkie[i].opis}</size>", maly);
+        }
+        GUI.Label(new Rect(x + 30, 520, 600, 35), "<b>Skąd ruszasz?</b>", maly);
+        for (int i = 0; i < starty.Length; i++)
+        {
+            var r = new Rect(x + 30 + i % 2 * 325, 558 + i / 2 * 48, 315, 42);
+            if (GUI.Button(r, GUIContent.none, miejsce == i ? wybrany : przycisk)) Teleport(i);
+            GUI.Label(new Rect(r.x + 12, r.y + 5, 300, 36), $"<size=20>{nazwyStartow[i]}</size>", maly);
+        }
+        if (GUI.Button(new Rect(x + 30, 768, 640, 44), GUIContent.none, wspolna ? wybrany : przycisk)) wspolna = !wspolna;
+        GUI.Label(new Rect(x + 46, 773, 620, 40), wspolna ? "<b>Gra wspólna: tak</b>   <size=21>inni w pokoju widzą pseudonim i jazdę</size>" : "<b>Gra wspólna: nie</b>   <size=21>jeździsz sam</size>", maly);
+        if (wspolna)
+        {
+            GUI.Label(new Rect(x + 30, 824, 130, 40), "Pseudonim", maly); nick = GUI.TextField(new Rect(x + 165, 822, 180, 42), nick, 16, pole);
+            GUI.Label(new Rect(x + 375, 824, 90, 40), "Pokój", maly); pokoj = GUI.TextField(new Rect(x + 455, 822, 215, 42), pokoj, 20, pole);
+            GUI.Label(new Rect(x + 30, 870, 660, 40), "<size=20>Ten sam pokój = jeździcie razem. Nie podawaj nazwiska.</size>", maly);
+        }
+        if (GUI.Button(new Rect(x + 30, 925, Przegladarka ? 640 : 420, 80), "JEDŹ", start)) OtworzMenu(false);
+        if (!Przegladarka && GUI.Button(new Rect(x + 470, 925, 200, 80), "Wyjście", przycisk)) Application.Quit();
+    }
+
+    /// <summary>Pseudonimy nad innymi graczami.</summary>
+    void Tabliczki(float s)
+    {
+        var kam = Camera.main;
+        foreach (var z in siec.Gracze)
+        {
+            Vector3 e = kam.WorldToScreenPoint((z.Rozbity ? z.GetComponent<Jezdziec>().PozycjaCiala : z.transform.position + Vector3.up * 1.6f) + Vector3.up * .35f);
+            if (e.z < 1 || e.z > 160) continue;
+            Cien(new Rect(e.x / s - 200, (Screen.height - e.y) / s - 40, 400, 40), z.Nick, tabliczka, Color.white);
+        }
     }
 
     static void Cien(Rect r, string t, GUIStyle s, Color k)

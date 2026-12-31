@@ -1,0 +1,29 @@
+"""Rysuje tekstury: kostka, płyty, dachówka, liście, igły. Uruchomienie: python tekstury.py"""
+import cv2, numpy as np, math
+r = np.random.default_rng(2); CEL = "../Assets/Tekstury/"; N = 512
+def szum(n, s, sila):
+    a = r.normal(0, 1, (n, n)).astype(np.float32); a = cv2.GaussianBlur(np.tile(a, (3, 3)), (0, 0), s)[n:2 * n, n:2 * n]; return a / a.std() * sila
+def zapis(n, a): cv2.imwrite(CEL + n, np.clip(a, 0, 255).astype(np.uint8))
+def mur(w, h, spoina, jasn, rozrzut):
+    """Układ cegieł w na h pikseli z przesunięciem co drugi rząd."""
+    a = np.zeros((N, N), np.float32)
+    for j in range(N // h):
+        for i in range(-1, N // w + 1):
+            x = i * w + (w // 2 if j % 2 else 0); k = jasn + r.normal(0, rozrzut)
+            for dx in (0, N, -N): cv2.rectangle(a, (x + dx + spoina, j * h + spoina), (x + dx + w - spoina, (j + 1) * h - spoina), float(k), -1)
+    a[a == 0] = jasn * .72; return cv2.GaussianBlur(a, (0, 0), .8)
+zapis("kostka.png", np.repeat((mur(64, 32, 1, 218, 9) + szum(N, 1.2, 5) + szum(N, 30, 5))[..., None], 3, 2))
+zapis("plyty.png", np.repeat((mur(128, 128, 1, 226, 5) + szum(N, 1.5, 4) + szum(N, 40, 5))[..., None], 3, 2))
+y, x = np.mgrid[0:N, 0:N]; d = 205 + 34 * np.abs(np.sin(x * math.pi / 32)) - 60 * ((y % 64) < 5) - 18 * ((y % 64) / 64); zapis("dachowka.png", np.repeat((d + szum(N, 1.5, 5))[..., None], 3, 2))
+def galazka(n, igly):
+    M = 1024; a = np.zeros((M, M, 4), np.float32); a[..., :3] = (120, 170, 140)
+    for i in range(1500 if igly else 330):
+        o, t = r.uniform(0, math.tau), M * .43 * math.sqrt(r.random()); cx, cy = M / 2 + t * math.cos(o), M / 2 + t * math.sin(o); j = r.uniform(.6, 1.12)
+        if igly:
+            k = math.pi / 2 + r.normal(0, .8); l = r.uniform(40, 90); kol = (105 * j, 175 * j, 140 * j, 255); cv2.line(a, (int(cx), int(cy)), (int(cx + l * math.cos(k)), int(cy + l * math.sin(k))), kol, 6, cv2.LINE_AA)
+        else:
+            k = r.uniform(0, math.tau); l = r.uniform(26, 44); s = l * r.uniform(.45, .65); u = np.linspace(0, 1, 9); pr = np.sin(u * math.pi) ** .8 * s
+            p = np.r_[np.c_[u * 2 * l - l, pr], np.c_[(u * 2 * l - l)[::-1], -pr[::-1]]]; R = np.array([[math.cos(k), math.sin(k)], [-math.sin(k), math.cos(k)]])
+            cv2.fillPoly(a, [(p @ R + (cx, cy)).astype(np.int32)], (112 * j, 208 * j, 190 * j, 255), cv2.LINE_AA); q = np.array([[-l, 0], [l, 0]]) @ R + (cx, cy); cv2.line(a, tuple(int(v) for v in q[0]), tuple(int(v) for v in q[1]), (130 * j, 225 * j, 205 * j, 255), 2, cv2.LINE_AA)
+    zapis(n, cv2.resize(a, (512, 512), interpolation=cv2.INTER_AREA))
+galazka("lisc.png", False); galazka("igly.png", True)

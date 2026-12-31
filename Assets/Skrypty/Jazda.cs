@@ -1,0 +1,43 @@
+using UnityEngine;
+
+public enum Typ { Rower, Hulajnoga, Elektryczna, Deskorolka }
+
+/// <summary>Własności jezdne pojazdu.</summary>
+public class Pojazd
+{
+    public string nazwa, opis;
+    public float moc, mocSprint, silaMax, vMax, vSprint, skok, katMax, tarcie, toczenie, promienKola;
+    public bool naped;                                  // silnik zamiast nóg
+
+    public static readonly Pojazd[] Wszystkie =
+    {
+        new Pojazd { nazwa = "Rower", opis = "Najszybszy na zjazdach\ni najlepszy do trików", moc = 420, mocSprint = 800, silaMax = 190, vMax = 15.5f, vSprint = 15.5f, skok = 1, katMax = 42, tarcie = 1.05f, toczenie = .007f, promienKola = .335f },
+        new Pojazd { nazwa = "Hulajnoga", opis = "Odpychasz się nogą,\nzwrotna i skoczna", moc = 230, mocSprint = 420, silaMax = 120, vMax = 6.2f, vSprint = 8.6f, skok = 1.08f, katMax = 40, tarcie = .95f, toczenie = .010f, promienKola = .10f },
+        new Pojazd { nazwa = "Hulajnoga elektryczna", opis = "Sam gaz: 20 km/h,\nShift: tryb sport 32 km/h", moc = 520, mocSprint = 850, silaMax = 165, vMax = 5.6f, vSprint = 8.9f, skok = .72f, katMax = 38, tarcie = 1.0f, toczenie = .010f, promienKola = .125f, naped = true },
+        new Pojazd { nazwa = "Deskorolka", opis = "Stoisz bokiem,\nnajwyższe ollie", moc = 200, mocSprint = 360, silaMax = 105, vMax = 5.8f, vSprint = 7.8f, skok = 1.22f, katMax = 26, tarcie = .92f, toczenie = .012f, promienKola = .034f }
+    };
+}
+
+/// <summary>
+/// Stan jazdy potrzebny do animacji postaci. Wypełnia go fizyka (Rower)
+/// albo dane z sieci (Zdalny), więc jeździec wygląda tak samo u wszystkich graczy.
+/// </summary>
+public abstract class Jazda : MonoBehaviour
+{
+    public struct Kolo { public bool styk; public Vector3 punkt, normalna; public float ugiecie, nacisk, obroty, kat; }
+
+    public Typ typ;
+    public Polecenia we;
+    public readonly Kolo[] kola = new Kolo[2];
+    public Pojazd Dane => Pojazd.Wszystkie[(int)typ];
+    public bool Rozbity { get; protected set; }
+    public bool NaZiemi => kola[0].styk || kola[1].styk;
+    public float KatSkretu { get; protected set; }
+    public float KatKorby { get; protected set; }
+    public bool Pedaluje { get; protected set; }
+    public float Przysiad { get; protected set; }
+    public abstract float Predkosc { get; }
+    public abstract Vector3 PredkoscKatowa { get; }
+    public event System.Action<Vector3> Upadek;         // prędkość w chwili upadku
+    protected void ZglosUpadek(Vector3 v) => Upadek?.Invoke(v);
+}

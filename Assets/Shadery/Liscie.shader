@@ -1,0 +1,51 @@
+// Karty liści: wycięcie po alfie, kolor osobny dla każdego drzewa, lekki ruch od wiatru
+Shader "Rower/Liscie"
+{
+    Properties
+    {
+        _MainTex ("Tekstura", 2D) = "white" {}
+        _Odciecie ("Odcięcie", Range(0,1)) = 0.4
+        _Wiatr ("Wiatr", Float) = 0.05
+    }
+    SubShader
+    {
+        Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" }
+        Cull Off
+        CGPROGRAM
+        #pragma surface surf Lisc vertex:vert addshadow
+        #pragma multi_compile_instancing
+        #pragma target 3.0
+        sampler2D _MainTex; half _Odciecie; float _Wiatr;
+        UNITY_INSTANCING_BUFFER_START(Props)
+            UNITY_DEFINE_INSTANCED_PROP(fixed4, _Kolor)
+        UNITY_INSTANCING_BUFFER_END(Props)
+        struct Input { float2 uv_MainTex; float3 worldPos; fixed4 kol; };
+        void vert(inout appdata_full v, out Input o)
+        {
+            UNITY_INITIALIZE_OUTPUT(Input, o);
+            float3 w = mul(unity_ObjectToWorld, v.vertex).xyz;
+            float f = _Time.y * 1.6 + w.x * 0.35 + w.z * 0.27;
+            v.vertex.xyz += float3(sin(f), sin(f * 1.7 + w.y) * 0.4, cos(f * 0.8)) * _Wiatr * saturate(v.vertex.y * 0.25);
+            o.kol = v.color;
+        }
+        // Światło przechodzi przez liście, więc strona zacieniona nie jest czarna
+        half4 LightingLisc(SurfaceOutput s, half3 l, half at)
+        {
+            half d = saturate(dot(s.Normal, l) * 0.6 + 0.4);
+            return half4(s.Albedo * _LightColor0.rgb * d * at, 1);
+        }
+        void surf(Input i, inout SurfaceOutput o)
+        {
+            fixed4 t = tex2D(_MainTex, i.uv_MainTex);
+            #ifndef UNITY_PASS_SHADOWCASTER
+            // Karta oglądana z boku dawałaby rozciągnięte smugi, więc znika
+            float3 n = normalize(cross(ddx(i.worldPos), ddy(i.worldPos)));
+            t.a *= smoothstep(0.08, 0.35, abs(dot(n, normalize(_WorldSpaceCameraPos - i.worldPos))));
+            #endif
+            clip(t.a - _Odciecie);
+            o.Albedo = t.rgb * i.kol.rgb * UNITY_ACCESS_INSTANCED_PROP(Props, _Kolor).rgb; o.Alpha = 1;
+        }
+        ENDCG
+    }
+    FallBack "Transparent/Cutout/VertexLit"
+}

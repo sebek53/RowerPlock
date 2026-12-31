@@ -8,13 +8,13 @@ public struct Polecenia
 }
 
 /// <summary>
-/// Fizyka roweru: bryła sztywna, dwa koła ze sprężynami i tarciem opon.
+/// Fizyka roweru, hulajnóg i deskorolki (różnią się danymi w klasie Pojazd): bryła sztywna, dwa koła ze sprężynami i tarciem opon.
 /// Koła działają siłami w punktach styku, więc przyspieszanie, hamowanie, skręt,
 /// wybicia i lądowania wynikają z sił, a nie z animacji.
 /// Początek układu leży na ziemi między kołami, przód to +Z.
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
-public class Rower : MonoBehaviour
+public class Rower : Jazda
 {
     public const float R = 0.335f;                     // promień koła
     const float Masa = 55f;                            // rower 13 kg + jeździec 42 kg
@@ -23,35 +23,20 @@ public class Rower : MonoBehaviour
 
     [Header("Opony i zawieszenie")]
     public float sprezyna = 10500f, progresja = 42000f, tlumienie = 820f;
-    public float tarcie = 1.05f, sztywnoscBoczna = 420f;
-    [Header("Napęd")]
-    public float moc = 420f, mocSprint = 800f, silaMax = 190f, silaHamulca = 330f;
+    public float sztywnoscBoczna = 420f, silaHamulca = 330f;
     [Header("Powietrze")]
     public bool asysta = true;
 
-    public Polecenia we;
     public Transform model;                            // część widoczna
 
-    public struct Kolo
-    {
-        public bool styk; public Vector3 punkt, normalna; public float ugiecie, nacisk, obroty, kat;
-    }
-    public readonly Kolo[] kola = new Kolo[2];
-
     public Rigidbody Cialo { get; private set; }
-    public bool Rozbity { get; private set; }
-    public bool NaZiemi => kola[0].styk || kola[1].styk;
-    public float Predkosc => Vector3.Dot(Cialo.linearVelocity, transform.forward);
-    public float KatSkretu { get; private set; }
+    public override Vector3 PredkoscKatowa => Cialo.angularVelocity;
+    public override float Predkosc => Vector3.Dot(Cialo.linearVelocity, transform.forward);
     public float Ladowanie { get; private set; }       // naładowanie skoku 0..1
-    public float KatKorby { get; private set; }
-    public bool Pedaluje { get; private set; }
     public float CzasLotu { get; private set; }
-    public float Przysiad { get; private set; }
     public bool Poslizg { get; private set; }
     public Vector3 NormalnaPodloza { get; private set; } = Vector3.up;
 
-    public event System.Action<Vector3> Upadek;        // prędkość w chwili upadku
     public event System.Action<float> Wyladowal;       // czas lotu
     public event System.Action Wybicie;
 
@@ -129,7 +114,7 @@ public class Rower : MonoBehaviour
 
         // Skręt kierownicy ograniczony tak, by nie przekroczyć przyczepności
         const float rozstaw = 1.02f;
-        float maxKat = Mathf.Min(42f, Mathf.Atan(0.72f * 9.81f * rozstaw / Mathf.Max(0.5f, pr * pr)) * Mathf.Rad2Deg);
+        float maxKat = Mathf.Min(Dane.katMax, Mathf.Atan(0.72f * 9.81f * rozstaw / Mathf.Max(0.5f, pr * pr)) * Mathf.Rad2Deg);
         KatSkretu = Mathf.MoveTowards(KatSkretu, ziemia ? we.skret * maxKat : we.skret * 12f, (ziemia ? 130f : 200f) * dt);
 
         SilyKol(dt, pr);
@@ -190,13 +175,13 @@ public class Rower : MonoBehaviour
             Vector3 bok = Vector3.Cross(k.normalna, przod);
             float vWzdl = Vector3.Dot(vp, przod), vBok = Vector3.Dot(vp, bok);
 
-            float wzdl = -0.007f * n * Mathf.Clamp(vWzdl, -1, 1);          // opór toczenia
+            float wzdl = -Dane.toczenie * n * Mathf.Clamp(vWzdl, -1, 1);          // opór toczenia
             if (i == 1 && we.gaz > 0.05f)
             {
-                float p = we.sprint ? mocSprint : moc;
-                float kadencja = Mathf.InverseLerp(15.5f, 12f, vWzdl);     // powyżej ok. 55 km/h nie da się dokręcić
-                wzdl += we.gaz * Mathf.Min(silaMax * (we.sprint ? 1.2f : 1f), p / Mathf.Max(1f, vWzdl)) * kadencja;
-                Pedaluje = kadencja > 0.02f;
+                float p = we.sprint ? Dane.mocSprint : Dane.moc, vm = we.sprint ? Dane.vSprint : Dane.vMax;
+                float kadencja = Mathf.InverseLerp(vm, vm * 0.77f, vWzdl);  // powyżej tej prędkości napęd już nie pomaga
+                wzdl += we.gaz * Mathf.Min(Dane.silaMax * (we.sprint ? 1.2f : 1f), p / Mathf.Max(1f, vWzdl)) * kadencja;
+                Pedaluje = kadencja > 0.02f && !Dane.naped;
             }
             if (i == 1 && cofanie) wzdl -= vWzdl > -1.4f ? 70f : 0;
             float ham = cofanie ? 0 : we.hamulec * silaHamulca * (i == 0 ? 0.55f : 0.45f);
@@ -207,7 +192,7 @@ public class Rower : MonoBehaviour
 
             // Koło tarcia: suma sił opony nie przekracza mi * N
             Vector2 f = new Vector2(wzdl, poprz);
-            float max = tarcie * n;
+            float max = Dane.tarcie * n;
             if (f.magnitude > max) { f = f.normalized * max; if (Mathf.Abs(vBok) > 0.8f) Poslizg = true; }
             Cialo.AddForceAtPosition(k.normalna * n + przod * f.x + bok * f.y, k.punkt);
 
@@ -215,7 +200,7 @@ public class Rower : MonoBehaviour
             kola[i] = k;
         }
         // Korba: kręci się z przełożeniem przy pedałowaniu, inaczej ustawia się poziomo
-        if (Pedaluje) KatKorby += Mathf.Clamp(kola[1].obroty * 0.55f, 3f, 11f) * dt;
+        if (Pedaluje) KatKorby += (typ == Typ.Rower ? Mathf.Clamp(kola[1].obroty * 0.55f, 3f, 11f) : we.sprint ? 4.6f : 3.5f) * dt;
         else KatKorby = Mathf.Lerp(KatKorby, Mathf.Round(KatKorby / Mathf.PI) * Mathf.PI, 1 - Mathf.Exp(-9f * dt));
     }
 
@@ -304,7 +289,7 @@ public class Rower : MonoBehaviour
             if (poprzSkok && Ladowanie > 0 && czasStyku > 0.03f)
             {
                 Vector3 kier = (NormalnaPodloza * 0.6f + Vector3.up * 0.4f).normalized;
-                Cialo.AddForce(kier * (1.9f + 1.9f * Ladowanie), ForceMode.VelocityChange);
+                Cialo.AddForce(kier * ((1.9f + 1.9f * Ladowanie) * Dane.skok), ForceMode.VelocityChange);
             }
             Ladowanie = Mathf.MoveTowards(Ladowanie, 0, dt / 0.12f);
         }
@@ -344,7 +329,7 @@ public class Rower : MonoBehaviour
         Cialo.angularDamping = 0.6f;
         Cialo.AddRelativeTorque(new Vector3(0, Random.Range(-1f, 1f), Random.value < .5f ? -4f : 4f), ForceMode.VelocityChange);
         Ladowanie = 0;
-        Upadek?.Invoke(v);
+        ZglosUpadek(v);
     }
 
     public void Ustaw(Vector3 p, Quaternion q)

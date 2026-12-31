@@ -17,7 +17,8 @@ public class Ruch : MonoBehaviour
         Vector3 p = Punkt(s); transform.SetPositionAndRotation(p, Quaternion.LookRotation(Punkt(s + 1.5f) - Punkt(s - 1.5f)));
     }
 
-    Vector3 Punkt(float q)
+    public float S => s;
+    public Vector3 Punkt(float q)
     {
         q = Mathf.Clamp(q, 0, odc[odc.Length - 1] - 0.01f);
         int i = System.Array.BinarySearch(odc, q); if (i < 0) i = ~i; i = Mathf.Clamp(i, 1, trasa.Length - 1);

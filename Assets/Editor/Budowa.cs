@@ -12,6 +12,7 @@ public static class Budowa
     [Serializable] class Mat { public string nazwa; public float[] kolor; public float gladkosc, metal, emisja; }
     [Serializable] class Punkty { public float[] p; }
     [Serializable] class Start { public string nazwa; public float[] p; public float kat; }
+    [Serializable] class Osiedle { public float[] przesuniecie; public Start[] starty; public Punkty[] trasy; public Jezdziec.OpisPojazdu[] pojazdy; }
     [Serializable] class Mapa { public Punkty[] trasy; public Start[] starty; public float[] zjazd; public Mat[] materialy; }
 
     const string Scena = "Assets/Plock.unity";
@@ -28,9 +29,23 @@ public static class Budowa
     {
         Ustawienia(); Importy();
         var mapa = JsonUtility.FromJson<Mapa>(File.ReadAllText("Assets/Modele/mapa.json"));
-        Materialy(mapa); ZlozScene(mapa);
+        var osiedle = JsonUtility.FromJson<Osiedle>(File.ReadAllText("Assets/Modele/osiedle.json"));
+        Materialy(mapa); MaterialyOsiedla(); siatki = Siatki.Wczytaj("Assets/Modele/osiedle.bytes"); ZlozScene(mapa, osiedle);
         Zbuduj();
     }
+
+    /// <summary>Wersja do przeglądarki z gotowej sceny; pliki trafiają do WebGL/.</summary>
+    [MenuItem("Rower/Zbuduj wersję do przeglądarki")]
+    public static void Przegladarka()
+    {
+        PlayerSettings.WebGL.template = "PROJECT:Osiedle";
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; PlayerSettings.WebGL.decompressionFallback = true;   // GitHub Pages nie wysyła nagłówka Content-Encoding
+        PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly; PlayerSettings.WebGL.dataCaching = true; PlayerSettings.WebGL.nameFilesAsHashes = false;
+        PlayerSettings.WebGL.initialMemorySize = 512; PlayerSettings.WebGL.maximumMemorySize = 2048;
+        Zbuduj("WebGL", BuildTarget.WebGL);
+    }
+
+    static Dictionary<string, Mesh> siatki;
 
     static void Ustawienia()
     {
@@ -38,7 +53,7 @@ public static class Budowa
         PlayerSettings.companyName = "RowerPlock"; PlayerSettings.productName = "RowerPlock";
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.runInBackground = true; PlayerSettings.resizableWindow = true;
-        Time.fixedDeltaTime = 0.01f;
+        Time.fixedDeltaTime = 0.01f; PlayerSettings.bakeCollisionMeshes = true;
         QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1);
         QualitySettings.shadowDistance = 95; QualitySettings.shadowCascades = 4; QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
         QualitySettings.antiAliasing = 4; QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable; QualitySettings.vSyncCount = 1;
@@ -93,6 +108,47 @@ public static class Budowa
         AssetDatabase.SaveAssets();
     }
 
+    /// <summary>Materiały osiedla: kolor siedzi w wierzchołkach, tekstura dodaje tylko fakturę.</summary>
+    static void MaterialyOsiedla()
+    {
+        var lista = new (string nazwa, string tex, float skala, float gladkosc, float metal, float plamy)[]
+        {
+            ("Asfalt", "asfalt", .5f, .15f, 0, 0), ("Kostka", "kostka", .5f, .15f, 0, 0), ("Plyty", "plyty", .5f, .15f, 0, 0), ("Trawa", "trawa", .45f, .05f, 0, 1), ("Ziemia", "ziemia", .4f, .05f, 0, 0),
+            ("Tartan", "asfalt", .6f, .1f, 0, 0), ("Beton", "beton", .4f, .15f, 0, 0), ("Farba", "asfalt", .6f, .2f, 0, 0), ("Elewacja", "asfalt", 1.6f, .1f, 0, 0), ("Szyba", null, 1, .85f, .1f, 0), ("Dach", "asfalt", .3f, .1f, 0, 0),
+            ("Dachowka", "dachowka", .5f, .2f, 0, 0), ("Drzwi", null, 1, .5f, 0, 0), ("Metal", null, 1, .5f, .5f, 0), ("Lampa", null, 1, .5f, 0, 0), ("Lakier", null, 1, .75f, .15f, 0), ("Drewno", "sklejka", .6f, .2f, 0, 0),
+            ("Zywoplot", "trawa", .9f, .05f, 0, 0), ("Kora", "ziemia", 1.2f, .05f, 0, 0), ("Pojazd", null, 1, .6f, .1f, 0), ("Tab_niebieska", null, 1, .5f, 0, 0), ("Tab_biala", null, 1, .5f, 0, 0), ("Tab_zielona", null, 1, .5f, 0, 0)
+        };
+        foreach (var d in lista)
+        {
+            var m = NowyMaterial("O_" + d.nazwa, "Rower/Kolor"); m.SetFloat("_Skala", d.skala); m.SetFloat("_Glossiness", d.gladkosc); m.SetFloat("_Metallic", d.metal); m.SetFloat("_Plamy", d.plamy);
+            m.mainTexture = d.tex == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{d.tex}.png"); m.color = d.tex == null ? Color.white : Wyrownanie(d.tex);
+        }
+        mat["O_Trawa"].color = (new Color(.105f, .165f, .040f) * mat["O_Trawa"].color.linear).gamma;        // siatka trawnika ma białe wierzchołki
+        mat["O_Tab_niebieska"].color = new Color(.05f, .22f, .55f); mat["O_Tab_biala"].color = new Color(.93f, .93f, .90f); mat["O_Tab_zielona"].color = new Color(.05f, .50f, .25f);
+        foreach (var (n, tex) in new[] { ("O_Liscie", "lisc"), ("O_Igly", "igly") })
+        {
+            // Alfa zachowuje pokrycie na dalekich mipmapach, inaczej korony rzedną z odległością
+            var i = (TextureImporter)AssetImporter.GetAtPath($"Assets/Tekstury/{tex}.png"); i.alphaIsTransparency = true; i.mipMapsPreserveCoverage = true; i.alphaTestReferenceValue = .4f; i.wrapMode = TextureWrapMode.Clamp; i.SaveAndReimport();
+            NowyMaterial(n, "Rower/Liscie").mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{tex}.png");
+        }
+        NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); AssetDatabase.SaveAssets();
+    }
+
+    static Material NowyMaterial(string n, string shader)
+    {
+        string sc = $"Assets/Materialy/{n}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(sc);
+        if (!m) { m = new Material(Shader.Find(shader)); AssetDatabase.CreateAsset(m, sc); }
+        m.shader = Shader.Find(shader); m.enableInstancing = true; EditorUtility.SetDirty(m); return mat[n] = m;
+    }
+
+    /// <summary>Mnożnik, po którym średnia tekstury jest biała i nie przyciemnia koloru z ortofotomapy.</summary>
+    static Color Wyrownanie(string tex)
+    {
+        var t = new Texture2D(2, 2); t.LoadImage(File.ReadAllBytes($"Assets/Tekstury/{tex}.png")); var s = Vector4.zero; var p = t.GetPixels();
+        foreach (var c in p) s += (Vector4)c.linear; s /= p.Length; UnityEngine.Object.DestroyImmediate(t);
+        return new Color(1 / s.x, 1 / s.y, 1 / s.z).gamma;
+    }
+
     static GameObject Wstaw(string n, Transform rodzic = null)
     {
         var g = (GameObject)UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Modele/{n}.fbx"), rodzic);
@@ -112,7 +168,7 @@ public static class Budowa
 
     static Vector3 W(float[] p, int i = 0) => new Vector3(p[i], p[i + 1], p[i + 2]);
 
-    static void ZlozScene(Mapa mapa)
+    static void ZlozScene(Mapa mapa, Osiedle os)
     {
         var sc = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -126,15 +182,31 @@ public static class Budowa
         RenderSettings.ambientSkyColor = new Color(.56f, .66f, .80f); RenderSettings.ambientEquatorColor = new Color(.46f, .49f, .50f); RenderSettings.ambientGroundColor = new Color(.24f, .24f, .20f);
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = .0022f; RenderSettings.fogColor = new Color(.70f, .79f, .88f);
 
-        // Miasto: kolizje tylko tam, gdzie da się wjechać
-        var miasto = Wstaw("Miasto");
-        string[] bez = { "Miasto_szyba", "Miasto_rama_okna", "Miasto_biel", "Miasto_akc", "Miasto_drzwi", "Miasto_znak", "Miasto_lampa", "Napis", "Drzewo_korona" };
+        // Osiedle z ortofotomapy: osobno siatki widoczne i kolizje
+        var przes = W(os.przesuniecie); var osiedle = new GameObject("Osiedle");
+        string[] bezCienia = { "Trawa", "Asfalt", "Kostka", "Plyty", "Farba", "Ziemia", "Tartan", "Szyba", "Drzwi" };
+        foreach (var kv in siatki)
+        {
+            string typ = kv.Key.Split('_')[0];
+            if (typ == "Drzewo" || os.pojazdy.Any(p => p.nazwa == typ)) continue;
+            var g = new GameObject(kv.Key); g.transform.SetParent(osiedle.transform); g.isStatic = true; GameObjectUtility.SetStaticEditorFlags(g, 0);
+            if (typ == "K") { g.AddComponent<MeshCollider>().sharedMesh = kv.Value; continue; }
+            g.AddComponent<MeshFilter>().sharedMesh = kv.Value; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat["O_" + typ];
+            r.shadowCastingMode = bezCienia.Contains(typ) ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+        }
+
+        // Skatepark i góra ze starej mapy; jej drzewa zamieniamy na nowe
+        var miasto = Wstaw("Miasto"); miasto.name = "Skatepark"; miasto.transform.position = przes; var gora = new List<float>(); var losD = new System.Random(11);
         foreach (var f in miasto.GetComponentsInChildren<MeshFilter>())
         {
+            bool drzewo = f.name.StartsWith("Drzewo_pien"); var b = f.GetComponent<Renderer>().bounds;
+            if (drzewo && b.center.z - przes.z > 255) gora.AddRange(new[] { b.center.x, b.min.y, b.center.z, 1.9f + 1.6f * (float)losD.NextDouble(), new[] { 0, 1, 2, 3, 3 }[losD.Next(5)], 178 + losD.Next(30), 188 + losD.Next(25), 130 + losD.Next(40) });
+            bool zostaje = f.name.StartsWith("Park_") || f.name.StartsWith("Gora_") || f.name.StartsWith("Droga_gora") || f.name.StartsWith("Napis") && !f.name.Contains("browki") && !f.name.Contains("brówki");
+            if (!zostaje) { UnityEngine.Object.DestroyImmediate(f.gameObject); continue; }
             // Płyta jako jedna bryła: koło nie wpada w fugi
             if (f.name == "Park_plyta") f.gameObject.AddComponent<BoxCollider>();
-            else if (!bez.Any(b => f.name.StartsWith(b))) f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh;
-            GameObjectUtility.SetStaticEditorFlags(f.gameObject, f.name.StartsWith("Drzewo") ? 0 : StaticEditorFlags.BatchingStatic);
+            else if (!f.name.StartsWith("Napis")) f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh;
+            GameObjectUtility.SetStaticEditorFlags(f.gameObject, StaticEditorFlags.BatchingStatic);
         }
 
         // Rower z fizyką
@@ -150,38 +222,62 @@ public static class Budowa
         foreach (var t in model.GetComponentsInChildren<Transform>()) if (t.parent == model.transform || t.name.Contains("Dlon") || t.name == "Miednica")
             Debug.Log($"[BUDOWA] {t.name} poz={t.position:0.000} rot={t.eulerAngles:0} skala={t.lossyScale:0.00}");
 
+        // Widoczne części każdego pojazdu w osobnym węźle, włączany jest jeden
+        var czesci = new List<Transform>(); foreach (Transform t in model.transform) if (t != post.transform) czesci.Add(t);
+        Transform Zestaw(string n) { var z = new GameObject(n) { layer = 8 }.transform; z.SetParent(model.transform, false); return z; }
+        var zestawy = new List<Transform> { Zestaw("Zestaw_Rower") }; foreach (var t in czesci) t.SetParent(zestawy[0], true);
+        foreach (var o in os.pojazdy)
+        {
+            var z = Zestaw("Zestaw_" + o.nazwa); zestawy.Add(z);
+            foreach (var (n, poz) in new[] { ("Rama", null), ("Ster", o.ster), ("KoloP", o.koloP), ("KoloT", o.koloT) })
+            {
+                if (!siatki.TryGetValue($"{o.nazwa}_{n}", out var siatka)) continue;
+                var g = new GameObject(n) { layer = 8 }; g.transform.SetParent(z, false); if (poz != null && poz.Length == 3) g.transform.localPosition = W(poz);
+                g.AddComponent<MeshFilter>().sharedMesh = siatka; g.AddComponent<MeshRenderer>().sharedMaterial = mat["O_Pojazd"];
+            }
+        }
+        jez.zestawy = zestawy.ToArray(); jez.opisy = os.pojazdy;
+
+        // Wzór innego gracza: ta sama postać i pojazdy, ale bez fizyki
+        var wzor = UnityEngine.Object.Instantiate(rg); wzor.name = "Wzor_gracza"; var zdalny = wzor.AddComponent<Zdalny>(); wzor.GetComponent<Jezdziec>().rower = zdalny;
+        UnityEngine.Object.DestroyImmediate(wzor.GetComponent<Rower>()); UnityEngine.Object.DestroyImmediate(wzor.GetComponent<Rigidbody>()); wzor.SetActive(false);
+
+        // Drzewa, trawa i tabliczki
+        var ot = new GameObject("Otoczenie"); var oto = ot.AddComponent<Otoczenie>(); oto.gracz = rower;
+        oto.json = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Modele/osiedle.json"); oto.maska = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Modele/maska_trawy.bytes");
+        Mesh Sd(string g, string c, int l) => siatki.TryGetValue($"Drzewo_{g}_{c}_{l}", out var x) ? x : null; string[] gatunki = { "lipa", "klon", "brzoza", "swierk", "krzew" };
+        var las = ot.AddComponent<Las>(); las.lisc = gatunki.SelectMany(g => Enumerable.Range(0, 3).Select(l => Sd(g, "lisc", l))).ToArray(); las.pien = gatunki.SelectMany(g => Enumerable.Range(0, 3).Select(l => Sd(g, "pien", l))).ToArray();
+        las.liscie = mat["O_Liscie"]; las.igly = mat["O_Igly"]; las.kora = mat["O_Kora"]; las.dodatkowe = gora.ToArray();
+        var kepka = Siatki.Kepka(); Siatki.Dodaj(kepka); var tr0 = ot.AddComponent<Trawnik>(); tr0.kepka = kepka; tr0.material = mat["O_Zdzbla"];
+        var nap = ot.AddComponent<Napisy>(); nap.niebieski = mat["O_Tab_niebieska"]; nap.bialy = mat["O_Tab_biala"]; nap.zielony = mat["O_Tab_zielona"]; nap.shader = Shader.Find("Rower/Napis"); nap.plyta = BialySzescian();
+
         // Kamera, dźwięk, zasady gry
         var kg = new GameObject("Kamera") { tag = "MainCamera" };
         var kam = kg.AddComponent<Camera>(); kam.farClipPlane = 900; kam.nearClipPlane = .08f; kam.allowHDR = true;
         kg.AddComponent<AudioListener>(); var k = kg.AddComponent<Kamera>(); k.rower = rower; k.jezdziec = jez;
-        var dz = new GameObject("Dzwiek"); var au = dz.AddComponent<AudioSource>(); au.playOnAwake = false; au.loop = true; dz.AddComponent<Dzwiek>().rower = rower;
+        new GameObject("Dzwiek").AddComponent<Dzwiek>().rower = rower;
         var gra = new GameObject("Gra").AddComponent<Gra>();
         gra.rower = rower; gra.jezdziec = jez; gra.kamera = k;
-        gra.nazwyStartow = mapa.starty.Select(s => s.nazwa).ToArray(); gra.starty = mapa.starty.Select(s => W(s.p)).ToArray(); gra.katy = mapa.starty.Select(s => s.kat).ToArray();
-        gra.zjazd = Enumerable.Range(0, mapa.zjazd.Length / 3).Select(i => W(mapa.zjazd, 3 * i)).ToArray();
+        var siec = new GameObject("Siec").AddComponent<Siec>(); siec.rower = rower; siec.wzor = zdalny; gra.siec = siec; gra.przesuniecie = przes;
+        // Najpierw miejsca na osiedlu, potem skatepark, wieża i góra
+        var park = mapa.starty.Skip(1).ToArray();
+        gra.nazwyStartow = os.starty.Concat(park).Select(x => x.nazwa).ToArray(); gra.katy = os.starty.Concat(park).Select(x => x.kat).ToArray();
+        gra.starty = os.starty.Select(x => W(x.p)).Concat(park.Select(x => W(x.p) + przes)).ToArray();
+        gra.zjazd = Enumerable.Range(0, mapa.zjazd.Length / 3).Select(i => W(mapa.zjazd, 3 * i) + przes).ToArray();
         rg.transform.position = gra.starty[1];
 
-        // Ruch uliczny i auta zaparkowane
-        string[] typy = { "hatchback", "sedan", "kombi", "autobus" }; var los = new System.Random(5); int lak = 0;
-        for (int t = 0; t < mapa.trasy.Length; t++)
+        // Ruch uliczny na dwóch pętlach wokół osiedla
+        string[] typy = { "hatchback", "sedan", "kombi" }; var los = new System.Random(5); int lak = 0;
+        foreach (var petla in os.trasy)
         {
-            var p = mapa.trasy[t].p; var tr = Enumerable.Range(0, p.Length / 3).Select(i => W(p, 3 * i)).ToArray();
-            float dl = 0; for (int i = 1; i < tr.Length; i++) dl += Vector3.Distance(tr[i - 1], tr[i]);
-            int ile = t == 0 ? 5 : 4;
+            var tr = Enumerable.Range(0, petla.p.Length / 3).Select(i => W(petla.p, 3 * i)).ToArray(); float dl = 0; for (int i = 1; i < tr.Length; i++) dl += Vector3.Distance(tr[i - 1], tr[i]);
+            int ile = Mathf.RoundToInt(dl / 270);
             for (int i = 0; i < ile; i++)
             {
-                string typ = t % 2 == 1 && i == 1 ? "autobus" : typy[los.Next(3)];
-                var a = Auto(typ, lak++); var ruch = a.AddComponent<Ruch>();
-                ruch.trasa = tr; ruch.start = dl * i / ile + (float)los.NextDouble() * 12; ruch.predkosc = t == 0 ? 6.5f : 12f;
-                ruch.promien = typ == "autobus" ? .48f : .31f; ruch.dlugosc = typ == "autobus" ? 12 : 4.3f; ruch.gracz = rg.transform;
+                bool bus = i % 5 == 1; var a = Auto(bus ? "autobus" : typy[los.Next(3)], lak++); var ruch = a.AddComponent<Ruch>();
+                ruch.trasa = tr; ruch.start = dl * i / ile + (float)los.NextDouble() * 40; ruch.predkosc = bus ? 10 : 11.5f; ruch.promien = bus ? .48f : .31f; ruch.dlugosc = bus ? 12 : 4.3f; ruch.gracz = rg.transform;
                 ruch.kola = a.GetComponentsInChildren<Transform>().Where(x => x.name.StartsWith("Kolo_") && x.name.Length <= 6).ToArray();
             }
-        }
-        for (int i = 0; i < 20; i++)
-        {
-            float y = 14.15f - 2.7f * i; if ((y < 9 && y > 1) || y < -36 || los.Next(5) == 0) continue;
-            var a = Auto(typy[los.Next(3)], lak++);
-            a.transform.SetPositionAndRotation(new Vector3(5.2f, -.05f, -y), Quaternion.Euler(0, los.Next(2) == 0 ? 90 : -90, 0)); a.GetComponent<Rigidbody>().isKinematic = true;
         }
         EditorSceneManager.SaveScene(sc, Scena);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scena, true) };
@@ -198,9 +294,16 @@ public static class Budowa
         return a;
     }
 
-    static void Zbuduj()
+    /// <summary>Sześcian z białymi wierzchołkami, bo shader mnoży przez ich kolor.</summary>
+    static Mesh BialySzescian()
     {
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scena }, locationPathName = "Gra/RowerPlock.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.None });
+        var g = GameObject.CreatePrimitive(PrimitiveType.Cube); var m = UnityEngine.Object.Instantiate(g.GetComponent<MeshFilter>().sharedMesh); UnityEngine.Object.DestroyImmediate(g);
+        m.name = "Szescian"; m.colors32 = Enumerable.Repeat(new Color32(255, 255, 255, 255), m.vertexCount).ToArray(); Siatki.Dodaj(m); return m;
+    }
+
+    static void Zbuduj(string gdzie = "Gra/RowerPlock.exe", BuildTarget cel = BuildTarget.StandaloneWindows64)
+    {
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scena }, locationPathName = gdzie, target = cel, options = BuildOptions.None });
         Debug.Log($"[BUDOWA] wynik={r.summary.result} bledy={r.summary.totalErrors} czas={r.summary.totalTime.TotalSeconds:0}s");
         if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded && Application.isBatchMode) EditorApplication.Exit(1);
     }
