@@ -21,6 +21,8 @@ public class Test
             "trik" => (14f, new[] { 2.75f, 2.88f, 3.0f, 5.75f, 5.88f, 6.0f, 8.75f, 8.88f, 9.0f, 11.75f, 11.88f, 12.0f }),
             "patrz" => (44f, new[] { 6f, 9f, 11f, 12.5f, 14f, 16f }), "kamien" => (9f, new[] { 3.2f, 5.5f }), "plot" => (48f, new[] { 1.2f }), "noga" => (42f, new[] { 1.2f }),
             "auta" => (AutaZblizenia.Length * 1.2f + 1, Enumerable.Range(0, AutaZblizenia.Length).Select(i => i * 1.2f + 1).ToArray()),
+            "park" => (WidokiParku.Length * 1.2f + 1, Enumerable.Range(0, WidokiParku.Length).Select(i => i * 1.2f + 1).ToArray()),
+            "bowl" => (16f, new[] { 2f, 2.8f, 3.4f, 4f, 5f, 6f }), "polrura" => (12f, new[] { 1.5f, 2.5f, 3.5f, 5f }), "pump" => (30f, new[] { 3f, 7f, 10f, 18f }), "hopy" => (14f, new[] { 3.5f, 6f, 8.5f, 9.5f }), "schody" => (8f, new[] { 1.5f, 2.6f, 3.2f }),
             "drganie" => (8f, new float[0]), "trawnik" => (20f, new[] { 3f }),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
             "ulica" => (9f, new[] { 0.6f, 3f, 5.5f, 7f }),
@@ -43,6 +45,11 @@ public class Test
             case "ulica": case "osiedle": g.Teleport(0); break;
             case "trik": g.Teleport(0); break;
             case "trawnik": break;
+            case "bowl": g.Postaw(P(24.5f, 103), 60); break;
+            case "polrura": g.Postaw(P(-56, 95), 90); break;
+            case "pump": g.Postaw(P(-82.5f, 150), 180); break;
+            case "hopy": g.Postaw(P(-48, 137), 0); break;
+            case "schody": g.Postaw(P(12.5f, 83.5f), 0); break;
             case "drganie": g.Teleport(3); Camera.onPreCull += k => { if (k == Camera.main) MierzKadr(k); }; break;
             case "plot": g.Postaw(new Vector3(165, Otoczenie.Dane.Teren(165, 116) + .5f, 116), 0); break;
             case "noga": case "patrz": g.Teleport(7); break;
@@ -67,6 +74,24 @@ public class Test
     /// <summary>Punkt w układzie skateparku przeniesiony na mapę osiedla.</summary>
     Vector3 P(float x, float z) => g.przesuniecie + new Vector3(x, 0.3f, z);
     float Z => r.transform.position.z - g.przesuniecie.z;
+
+    // Kamera nad nową częścią skateparku: x, wysokość, z, obrót, pochylenie
+    static readonly float[][] WidokiParku = { new[] { 0f, 45, 60, 0, 32 }, new[] { 23f, 4, 100, 60, 18 }, new[] { 33f, .5f, 107, 60, 6 }, new[] { 38f, 11, 88, 0, 42 }, new[] { 4f, 3, 86, 50, 8 },
+        new[] { -56f, 2.5f, 82, 0, 6 }, new[] { -56f, 7, 112, 322, 20 }, new[] { -45f, 3, 137, -10, 6 }, new[] { 70f, 30, 200, 218, 22 } };
+    float dno, szczyt;
+
+    /// <summary>Jazda po pumptracku: celuje w punkt toru kilka metrów dalej.</summary>
+    void Tor(ref Polecenia w)
+    {
+        Vector3 p = r.transform.position - g.przesuniecie; float x = -p.x - 74, y = -p.z + 136; const float L = 15, R = 8.5f;     // układ modelu, środek toru w zerze
+        float s = Mathf.Abs(y) <= L ? (x > 0 ? y + L : 3 * L + Mathf.PI * R - y) : y > 0 ? 2 * L + Mathf.Atan2(y - L, x) * R : 4 * L + Mathf.PI * R + (Mathf.Atan2(y + L, x) + Mathf.PI) * R;
+        float o = 4 * L + 2 * Mathf.PI * R; s = Mathf.Repeat(s + 3.5f, o); Vector2 c;
+        if (s < 2 * L) c = new Vector2(R, s - L); else if (s < 2 * L + Mathf.PI * R) { float a = (s - 2 * L) / R; c = new Vector2(R * Mathf.Cos(a), L + R * Mathf.Sin(a)); }
+        else if (s < 4 * L + Mathf.PI * R) c = new Vector2(-R, L - (s - 2 * L - Mathf.PI * R)); else { float a = Mathf.PI + (s - 4 * L - Mathf.PI * R) / R; c = new Vector2(R * Mathf.Cos(a), -L + R * Mathf.Sin(a)); }
+        Vector3 cel = r.transform.InverseTransformPoint(g.przesuniecie + new Vector3(-c.x - 74, p.y, -c.y + 136)); w.skret = Mathf.Clamp(Mathf.Atan2(cel.x, cel.z) * 2.2f, -1, 1); w.gaz = r.Predkosc < 5.5f ? 1 : 0;
+        przejechane += r.Predkosc * Time.deltaTime; if (Mathf.Abs(Mathf.Sqrt(x * x + Mathf.Pow(Mathf.Max(0, Mathf.Abs(y) - L), 2)) - R) > 2.2f) pozaTorem += Time.deltaTime;
+    }
+    float przejechane, pozaTorem;
 
     static string Arg(string n, string inaczej) { string[] a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, n); return i < 0 || i + 1 >= a.Length ? inaczej : a[i + 1]; }
 
@@ -100,6 +125,12 @@ public class Test
             kam.SetPositionAndRotation(new Vector3(w0[0], Otoczenie.Dane.Teren(w0[0], w0[2]) + w0[1], w0[2]), Quaternion.Euler(w0[4], w0[3], 0));
         }
         if (nazwa == "auta") PokazAuta();
+        if (nazwa == "park")
+        {
+            g.kamera.enabled = false; var w1 = WidokiParku[Mathf.Min(WidokiParku.Length - 1, (int)(t / 1.2f))]; var kam = Camera.main.transform; kam.GetComponent<Camera>().fieldOfView = 60;
+            kam.SetPositionAndRotation(g.przesuniecie + new Vector3(w1[0], w1[1], w1[2]), Quaternion.Euler(w1[4], w1[3], 0));
+        }
+        if (t > 1) { float y = r.transform.position.y - g.przesuniecie.y; dno = Mathf.Min(dno, y); szczyt = Mathf.Max(szczyt, y); }
         if (nazwa == "patrz")
         {
             // Świadek w grze wspólnej: ogląda innego gracza i porównuje położenie piłki
@@ -135,6 +166,10 @@ public class Test
                 break;
             case "drganie": w.gaz = 1; System.Threading.Thread.Sleep(nrKlatki++ % 3 == 0 ? 32 : 13); break;      // nierówne klatki jak w przeglądarce
             case "trawnik": Trawnik(ref w); break;
+            case "bowl": case "polrura": w.gaz = t > .5f && t < (nazwa == "bowl" ? 9 : 7) ? 1 : 0; break;
+            case "pump": Tor(ref w); break;
+            case "hopy": w.gaz = t > .5f && r.NaZiemi ? 1 : 0; w.sprint = true; break;
+            case "schody": w.gaz = t > .3f && t < 3 ? 1 : 0; break;
             case "auto": if (t > 1) foreach (var a in ruch) { var x = a.Wychylenie; nurk = Mathf.Max(nurk, x.x); przysiad = Mathf.Min(przysiad, x.x); bokiem = Mathf.Max(bokiem, Mathf.Abs(x.y)); } break;
             case "prosto": Prosto(ref w); break;
             case "skret": w.gaz = t < 8 ? 0.6f : 0; w.skret = t < 2 ? 0 : t < 5 ? 1 : -1; break;
@@ -293,6 +328,7 @@ public class Test
     void Koniec()
     {
         if (skonczony) return; skonczony = true;
+        if (nazwa is "bowl" or "polrura" or "pump" or "hopy" or "schody") Debug.Log($"[TEST {nazwa}] META najniżej {dno:0.0} m, najwyżej {szczyt:0.0} m względem płyty; tor {przejechane:0} m, poza torem {pozaTorem:0.0} s");
         if (ruch != null) Debug.Log($"[TEST auto] META nadwozia {ruch.Length} aut: nurkowanie {nurk:0.0}, przysiad {przysiad:0.0}, na bok {bokiem:0.0} stopnia");
         Debug.Log($"[TEST {nazwa}] KONIEC t={t:0.0} vmax={vMax:0.0} upadki={upadki} loty={loty} fps={Time.frameCount / Time.timeSinceLevelLoad:0} graczy={g.siec.Ilu} poz={r.transform.position}");
         if (ileKadrow > 0) Debug.Log($"[TEST {nazwa}] META klatki {dtMin * 1000:0}-{dtMax * 1000:0} ms, v={r.Predkosc:0.0}, skok gracza w kadrze: średnio {sumaSkokow / ileKadrow:0.00} px, najwyżej {skok:0.0} px, w głąb {skokZ * 100:0.0} cm");

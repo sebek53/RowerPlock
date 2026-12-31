@@ -21,6 +21,7 @@ from mathutils.geometry import delaunay_2d_cdt, tessellate_polygon
 FOLDER = Path(__file__).resolve().parent
 sys.path.insert(0, str(FOLDER))
 import auta
+import skatepark
 
 CEL = FOLDER.parent / "Assets" / "Modele"
 D = json.loads((FOLDER / "dane" / "opis.json").read_text(encoding="utf-8"))
@@ -56,11 +57,12 @@ class Siatki:
             l = math.sqrt(sum(q * q for q in normalna))
             if l < 1e-9: return
             normalna = (normalna[0] / l, normalna[1] / l, normalna[2] / l)
-        k = klucz or (mat, int(a[0] // KAWALEK), int(a[1] // KAWALEK))
+        k = klucz or (mat, int(a[0] // KAWALEK), int(a[1] // KAWALEK)); wiele = normalna if isinstance(normalna, list) else None    # osobna normalna dla każdego rogu
+        if wiele: normalna = wiele[0]
         w_, n_, u_, k_, i_ = self.d[k]
         o = len(w_); os_ = max(range(3), key=lambda q: abs(normalna[q]))
         for j, q in enumerate(p):                       # lista kolorów: osobny dla każdego rogu, czyli płynne przejście
-            w_.append(q); n_.append(normalna); k_.append(kolor[j] if isinstance(kolor, list) else kolor)
+            w_.append(q); n_.append(wiele[j] if wiele else normalna); k_.append(kolor[j] if isinstance(kolor, list) else kolor)
             u_.append(uv[j] if uv else (q[1], q[2]) if os_ == 0 else (q[0], q[2]) if os_ == 1 else (q[0], q[1]))
         for j in range(1, len(p) - 1): i_ += (o, o + j, o + j + 1)
 
@@ -97,7 +99,7 @@ def ciemniej(k, f): return tuple(min(255, max(0, int(c * f))) for c in k)
 
 # ------------------------------------------------------------------ grunt
 
-WAGA = {"rdzen": 100, "woda": 95, "aleja": 90, "rower": 88, "chodnik": 86, "zwir": 84, "rabata": 82, "plac": 81, "boisko": 81.5, "bieznia": 79,
+WAGA = {"dziura": 200, "rdzen": 100, "woda": 95, "aleja": 90, "rower": 88, "chodnik": 86, "zwir": 84, "rabata": 82, "plac": 81, "boisko": 81.5, "bieznia": 79,
         "trawa": 78, "kostka_j": 60, "asfalt": 58, "parking": 56, "kostka": 20, "tlo": 0}
 NISKIE = {"rdzen", "asfalt", "kostka_j", "parking"}
 WYGLAD = {"rdzen": ("Asfalt", (138, 138, 142)), "asfalt": ("Asfalt", (138, 138, 142)), "parking": ("Asfalt", (158, 156, 154)), "kostka_j": ("Kostka", (170, 160, 156)),
@@ -150,6 +152,9 @@ def zbuduj_grunt():
                     k, p = D["sciany"][nr]
                     if w_strefie(*p[0], -4): continue
                     f.append(list(range(len(w), len(w) + len(p)))); kl.append(k); w += [V(q) for q in p]
+            for r in skatepark.PLYTY:                   # pod nowymi płytami skateparku nie ma trawy, bo bowl jest wkopany w ziemię
+                p = [(D["przes"][0] + r[a], D["przes"][1] + r[b]) for a, b in ((0, 1), (2, 1), (2, 3), (0, 3))]
+                if p[0][0] < x0 + KAFEL and p[1][0] > x0 and p[0][1] < y0 + KAFEL and p[2][1] > y0: f.append(list(range(len(w), len(w) + 4))); kl.append("dziura"); w += [V(q) for q in p]
             if len(f) > n * n:
                 ww, _, ff, _, _, zf = delaunay_2d_cdt(w, [], f, 0, 1e-4, True)
             else:
@@ -161,6 +166,7 @@ def zbuduj_grunt():
                 k = "tlo"
                 for q in sorted(z, key=lambda q: -WAGA[kl[q] if kl[q] in WAGA else kl[q].split("_")[0]]):
                     if kl[q] == "tlo" or wewn(c, [w[e] for e in f[q]]): k = kl[q]; break
+                if k == "dziura": continue
                 mat, kolor = WYGLAD.get(k) or ("Tartan", tuple(min(255, int(v * 1.1)) for v in D["barwy"][k]))
                 nis = k in NISKIE; dz = 0 if nis else PODN
                 p3 = [(ww[q].x, ww[q].y, zz[q] + dz) for q in t]
@@ -789,13 +795,14 @@ def podglad():
 
 def main():
     import time; t0 = time.time(); krok = lambda n: print("CZAS", n, round(time.time() - t0, 1))
+    park = skatepark.Park(S, K, D["przes"], D["z_parku"] + PODN + .09, dict(latarnia=latarnia, lawka=lawka))
     zbuduj_grunt(); krok("grunt"); zbuduj_oznakowanie()
     for b in D["budynki"]: zbuduj_budynek(b)
-    krok("budynki"); zbuduj_szczegoly(); zbuduj_drzewa(); zbuduj_pojazdy(); AUTA.extend(auta.zbuduj(S)); krok("szczegóły")
+    krok("budynki"); zbuduj_szczegoly(); zbuduj_drzewa(); zbuduj_pojazdy(); park.zbuduj(); AUTA.extend(auta.zbuduj(S)); krok("szczegóły")
     zapisz(CEL / "osiedle.bytes")
     U = lambda x, y, z: [round(-x, 3), round(z, 3), round(-y, 3)]
     drz = []; r = random.Random(8)
-    for x, y, rr, a, b, c in D["drzewa"]:
+    for x, y, rr, a, b, c in D["drzewa"] + park.drzewa():
         z = z_terenu(x, y) + (PODN if trawnik(x, y) else .02); iglak = b < 92 and c > b * .72 and a < b
         g = 4 if rr < 1.55 else 3 if iglak else 2 if r.random() < .16 else r.randrange(2); drz += [*U(x, y, z), rr, g, a, b, c]
     # Zasłonięte cieniem korony dostają kolor sąsiadów, więc rozjaśniaj w Unity; góra i jej drzewa są w starym modelu
@@ -803,6 +810,8 @@ def main():
     trasy = [[c for x, y in t for c in U(x, y, z_terenu(x, y))] for t in D["trasy"]]
     wej = [U(q.x, q.y, z_terenu(*q) + PODN) for q in wejscia]
     maska[max(0, int((SY0 - MASKA_Y0) * 2)):int((SY1 - MASKA_Y0) * 2), int((SX0 - MASKA_X0) * 2):int((SX1 - MASKA_X0) * 2)] = False
+    for i in range(int((SX0 - MASKA_X0) * 2) + 2, int((SX1 - MASKA_X0) * 2) - 2):           # łąka wokół skateparku też ma źdźbła
+        for j in range(int((SY1 - 172 - MASKA_Y0) * 2), int((SY1 - MASKA_Y0) * 2)): maska[j, i] = park.wolne(i / 2 + MASKA_X0 - P[0] + .25, j / 2 + MASKA_Y0 - P[1] + .25, .3)
     def start(nazwa, cel, rodzaje, kat):
         """Najbliższy punkt ulicy lub alei danego rodzaju; kat to kierunek wzdłuż tej drogi."""
         naj = min((((V(q) - V(cel)).length, q) for l in D["linie"] if l["rodzaj"] in rodzaje or "aleja" in rodzaje and l["aleja"] for q in l["p"]), key=lambda e: e[0])[1]
