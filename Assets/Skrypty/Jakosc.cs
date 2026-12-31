@@ -44,7 +44,14 @@ public class Jakosc : MonoBehaviour
         var arg = System.Environment.GetCommandLineArgs(); int k = System.Array.IndexOf(arg, "-jakosc"); if (k >= 0 && k + 1 < arg.Length && int.TryParse(arg[k + 1], out z)) { start = z; auto = false; }
         Ustaw(start);
         // Po przycięciu nie nadrabiaj całej fizyki naraz, bo następna klatka też się przytnie
-        if (Przegladarka) { Time.maximumDeltaTime = .1f; Rozgrzewka = true; hz = Mathf.Clamp(Odswiezanie(), 30, 360); rytmStart = Mathf.Clamp(Mathf.RoundToInt(hz / 60), 1, 4); }
+        if (Przegladarka) { Time.maximumDeltaTime = .1f; Rozgrzewka = true; ZmierzEkran(); }
+    }
+
+    /// <summary>Strona mierzy ekran cały czas, więc wynik może się poprawić już w trakcie gry.</summary>
+    bool ZmierzEkran()
+    {
+        float nowe = Mathf.Clamp(Odswiezanie(), 30, 360); if (Mathf.Abs(nowe - hz) < 5) return false;
+        hz = nowe; rytmStart = Mathf.Clamp(Mathf.RoundToInt(hz / 60), 1, 4); return true;
     }
 
     /// <summary>
@@ -71,15 +78,17 @@ public class Jakosc : MonoBehaviour
         Destroy(probki);
         // Próba na alei z drzewami, najcięższym miejscu: poziom spada od razu, a nie dopiero podczas jazdy
         Patrz(kam, gra, 0, 0);
+        int uspiona = 0;
         while (auto && nr > 0)
         {
             for (int i = 0; i < 5; i++) yield return null;
             float start = Time.realtimeSinceStartup; int n = 0;
             while (n < 30 && Time.realtimeSinceStartup - start < 1) { n++; yield return null; }
+            if (n < 3 && uspiona++ < 300) continue;                 // klatka na sekundę: karta jest w tle, próba nic nie mówi o komputerze
             float fps = n / (Time.realtimeSinceStartup - start); if (fps >= 36) break;
             Debug.Log($"[JAKOSC] próba: {fps:0} kl./s na poziomie {nr}"); Ustaw(fps < 15 ? 0 : nr - 1);
         }
-        UstawRytm(rytmStart); kam.GetComponent<Kamera>().enabled = true; Rozgrzewka = false; klatki.Clear(); okno = 0;
+        ZmierzEkran(); UstawRytm(rytmStart); kam.GetComponent<Kamera>().enabled = true; Rozgrzewka = false; klatki.Clear(); okno = 0;
     }
 
     /// <summary>Płytki ze wszystkimi materiałami sceny przed kamerą: blisko, w zasięgu cieni, i daleko, bo to osobne wersje shadera.</summary>
@@ -135,11 +144,12 @@ public class Jakosc : MonoBehaviour
     void Update()
     {
         if (!Przegladarka && (!auto || nr == 0) || Rozgrzewka) return;
-        float dt = Time.unscaledDeltaTime; if (dt > 2) { klatki.Clear(); okno = 0; return; }        // karta przeglądarki była w tle
+        float dt = Time.unscaledDeltaTime; if (dt > .8f) { klatki.Clear(); okno = 0; return; }        // karta przeglądarki była w tle
         klatki.Add(dt); if ((okno += dt) < 2) return;
         // Mediana: pojedyncze przycięcie nie obniża jakości, stałe spowolnienie tak
         klatki.Sort(); float typowa = klatki[klatki.Count / 2]; int spoznione = 0; foreach (float k in klatki) if (k > 1.5f * rytm / hz) spoznione++;
         float czescSpoznionych = (float)spoznione / klatki.Count; klatki.Clear(); okno = 0;
+        if (Przegladarka && ZmierzEkran()) { UstawRytm(rytmStart); return; }
         if (Przegladarka) PilnujRytmu(czescSpoznionych);
         if (auto && nr > 0 && typowa > 1 / 32f) { Ustaw(nr - (typowa > 1 / 20f && nr > 1 ? 2 : 1)); Debug.Log($"[JAKOSC] {1 / typowa:0} kl./s, poziom {nr}"); }
     }
