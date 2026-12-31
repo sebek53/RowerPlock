@@ -21,7 +21,7 @@ public class Test
             "trik" => (14f, new[] { 2.75f, 2.88f, 3.0f, 5.75f, 5.88f, 6.0f, 8.75f, 8.88f, 9.0f, 11.75f, 11.88f, 12.0f }),
             "patrz" => (44f, new[] { 6f, 9f, 11f, 12.5f, 14f, 16f }), "kamien" => (9f, new[] { 3.2f, 5.5f }), "plot" => (48f, new[] { 1.2f }), "noga" => (42f, new[] { 1.2f }),
             "auta" => (AutaZblizenia.Length * 1.2f + 1, Enumerable.Range(0, AutaZblizenia.Length).Select(i => i * 1.2f + 1).ToArray()),
-            "drganie" => (8f, new float[0]),
+            "drganie" => (8f, new float[0]), "trawnik" => (20f, new[] { 3f }),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
             "ulica" => (9f, new[] { 0.6f, 3f, 5.5f, 7f }),
             "wieza" => (9f, new[] { 0.5f, 2.2f, 2.8f, 3.1f, 3.4f, 3.8f, 4.4f }),
@@ -42,13 +42,14 @@ public class Test
         {
             case "ulica": case "osiedle": g.Teleport(0); break;
             case "trik": g.Teleport(0); break;
+            case "trawnik": break;
             case "drganie": g.Teleport(3); Camera.onPreCull += k => { if (k == Camera.main) MierzKadr(k); }; break;
             case "plot": g.Postaw(new Vector3(165, Otoczenie.Dane.Teren(165, 116) + .5f, 116), 0); break;
             case "noga": case "patrz": g.Teleport(7); break;
             case "wieza": case "salto": case "trzymaj": g.Teleport(5); break;
             case "quarter": g.Postaw(P(-19.4f, 97), 0); break;
             case "gora": g.Teleport(6); break;
-            case "auto": var au = Object.FindObjectsByType<Ruch>()[0]; g.Postaw(au.Punkt(au.S + 60), 90); break;
+            case "auto": ruch = Object.FindObjectsByType<Ruch>(); var au = ruch[0]; g.Postaw(au.Punkt(au.S + 60), 90); break;
             case "siec": g.Teleport(4); g.siec.Dolacz(Arg("-nick", "Test"), Arg("-pokoj", "test-lokalny")); break;
             case "menu": g.OtworzMenu(true); break;
             case "bok": g.Postaw(P(-10, 90), 0); break;
@@ -133,6 +134,8 @@ public class Test
                 if (t - logSieci > .5f) { vAuta = (celAuta.S - sAuta) / (t - logSieci); sAuta = celAuta.S; logSieci = t; Debug.Log($"[TEST kamien] t={t:0.0} AUTO v={vAuta:0.0}"); }
                 break;
             case "drganie": w.gaz = 1; System.Threading.Thread.Sleep(nrKlatki++ % 3 == 0 ? 32 : 13); break;      // nierówne klatki jak w przeglądarce
+            case "trawnik": Trawnik(ref w); break;
+            case "auto": if (t > 1) foreach (var a in ruch) { var x = a.Wychylenie; nurk = Mathf.Max(nurk, x.x); przysiad = Mathf.Min(przysiad, x.x); bokiem = Mathf.Max(bokiem, Mathf.Abs(x.y)); } break;
             case "prosto": Prosto(ref w); break;
             case "skret": w.gaz = t < 8 ? 0.6f : 0; w.skret = t < 2 ? 0 : t < 5 ? 1 : -1; break;
             case "osiedle": w.gaz = 1; w.sprint = t > 8; w.skret = Mathf.Sin(t * .9f) * .12f; w.skok = t > 11 && t < 11.4f; break;
@@ -233,6 +236,27 @@ public class Test
         Vector3 d = Quaternion.Euler(0, -katStartu, 0) * (r.transform.position - startProsto);
         Debug.Log($"[TEST prosto] PROSTO miejsce={nr} t={tu:0} v={r.Predkosc:0.0} kat={Mathf.DeltaAngle(katStartu, r.transform.eulerAngles.y):0.0} bok={d.x:0.00} dal={d.z:0.0} pochylosc={Vector3.SignedAngle(Vector3.up, Vector3.ProjectOnPlane(r.NormalnaPodloza, r.transform.forward), r.transform.forward):0.0} ster={r.KatSkretu:0.0} ziemia={r.NaZiemi}");
     }
+    /// <summary>Rozpędza pojazd najpierw na ulicy, potem na trawniku: prędkość po 4 s i droga wybiegu mają się różnić.</summary>
+    void Trawnik(ref Polecenia w)
+    {
+        int faza = t < 10 ? 0 : 1; float tf = t - 10 * faza;
+        if (etap == faza)
+        {
+            etap++; var d = Otoczenie.Dane; if (faza == 0) { g.Teleport(3); return; }
+            // Pusty trawnik: 45 metrów trawy na wprost bez przeszkód
+            for (float x = -150; x < 450; x += 7) for (float z = -100; z < 450; z += 7)
+            {
+                bool dobry = true; for (int i = 0; i < 90 && dobry; i++) dobry = d.Trawa(x, z + i * .5f); if (!dobry) continue;
+                var p = new Vector3(x, d.Teren(x, z) + .4f, z); if (Physics.SphereCast(p + Vector3.up * .8f, .5f, Vector3.forward, out _, 45)) continue;
+                g.Postaw(p, 0); return;
+            }
+        }
+        w.gaz = tf > .5f && tf < 4.5f ? 1 : 0; if (tf < 4.5f) { vRozpedu = r.Predkosc; startProsto = r.transform.position; }
+        if (tf > 9.4f && logProsto <= faza) { logProsto = faza + 1; Debug.Log($"[TEST trawnik] META {(faza == 0 ? "ulica" : "trawnik")} {r.Dane.nazwa}: po 4 s {vRozpedu * 3.6f:0} km/h, przez 5 s bez napędu {Vector3.Distance(startProsto, r.transform.position):0.0} m, miękko={r.Miekko:0.0} upadki={upadki}"); }
+    }
+    float vRozpedu;
+    Ruch[] ruch; float nurk, przysiad, bokiem;             // największe wychylenia aut w teście
+
     /// <summary>Gracz ma stać w kadrze nieruchomo także wtedy, gdy klatki trwają nierówno.</summary>
     void MierzKadr(Camera k)
     {
@@ -269,6 +293,7 @@ public class Test
     void Koniec()
     {
         if (skonczony) return; skonczony = true;
+        if (ruch != null) Debug.Log($"[TEST auto] META nadwozia {ruch.Length} aut: nurkowanie {nurk:0.0}, przysiad {przysiad:0.0}, na bok {bokiem:0.0} stopnia");
         Debug.Log($"[TEST {nazwa}] KONIEC t={t:0.0} vmax={vMax:0.0} upadki={upadki} loty={loty} fps={Time.frameCount / Time.timeSinceLevelLoad:0} graczy={g.siec.Ilu} poz={r.transform.position}");
         if (ileKadrow > 0) Debug.Log($"[TEST {nazwa}] META klatki {dtMin * 1000:0}-{dtMax * 1000:0} ms, v={r.Predkosc:0.0}, skok gracza w kadrze: średnio {sumaSkokow / ileKadrow:0.00} px, najwyżej {skok:0.0} px, w głąb {skokZ * 100:0.0} cm");
         Application.Quit();

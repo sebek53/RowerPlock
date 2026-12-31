@@ -121,15 +121,16 @@ public static class Budowa
     {
         var lista = new (string nazwa, string tex, float skala, float gladkosc, float metal, float plamy)[]
         {
-            ("Asfalt", "asfalt", .5f, .15f, 0, 0), ("Kostka", "kostka", .5f, .15f, 0, 0), ("Plyty", "plyty", .5f, .15f, 0, 0), ("Trawa", "trawnik", .45f, .05f, 0, 1), ("Ziemia", "ziemia", .4f, .05f, 0, 0),
-            ("Tartan", "asfalt", .6f, .1f, 0, 0), ("Beton", "beton", .4f, .15f, 0, 0), ("Farba", "asfalt", .6f, .2f, 0, 0), ("Elewacja", "asfalt", 1.6f, .1f, 0, 0), ("Szyba", null, 1, .85f, .1f, 0), ("Dach", "asfalt", .3f, .1f, 0, 0),
+            ("Asfalt", "jezdnia", .5f, .15f, 0, 0), ("Kostka", "kostka", .5f, .15f, 0, 0), ("Plyty", "plyty", .5f, .15f, 0, 0), ("Trawa", "trawnik", .45f, .05f, 0, 1), ("Ziemia", "ziemia", .4f, .05f, 0, 0),
+            ("Tartan", "jezdnia", .6f, .1f, 0, 0), ("Beton", "beton", .4f, .15f, 0, 0), ("Farba", "jezdnia", .6f, .2f, 0, 0), ("Elewacja", "tynk", .7f, .08f, 0, 0), ("Szyba", null, 1, .93f, .1f, 0), ("Dach", "jezdnia", .3f, .1f, 0, 0),
             ("Dachowka", "dachowka", .5f, .2f, 0, 0), ("Drzwi", null, 1, .5f, 0, 0), ("Metal", null, 1, .5f, .5f, 0), ("Lampa", null, 1, .5f, 0, 0), ("Lakier", null, 1, .75f, .15f, 0), ("Drewno", "sklejka", .6f, .2f, 0, 0),
-            ("Zywoplot", "zywoplot", .8f, .05f, 0, 0), ("Kora", "ziemia", 1.2f, .05f, 0, 0), ("Pojazd", null, 1, .6f, .1f, 0), ("Tab_niebieska", null, 1, .5f, 0, 0), ("Tab_biala", null, 1, .5f, 0, 0), ("Tab_zielona", null, 1, .5f, 0, 0)
+            ("Zywoplot", "zywoplot", .8f, .05f, 0, 0), ("Kora", "kora", .9f, .05f, 0, 0), ("Pojazd", null, 1, .6f, .1f, 0), ("Tab_niebieska", null, 1, .5f, 0, 0), ("Tab_biala", null, 1, .5f, 0, 0), ("Tab_zielona", null, 1, .5f, 0, 0)
         };
         foreach (var d in lista)
         {
             var m = NowyMaterial("O_" + d.nazwa, "Rower/Kolor"); m.SetFloat("_Skala", d.skala); m.SetFloat("_Glossiness", d.gladkosc); m.SetFloat("_Metallic", d.metal); m.SetFloat("_Plamy", d.plamy);
             m.mainTexture = d.tex == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{d.tex}.png"); m.color = d.tex == null ? Color.white : Wyrownanie(d.tex);
+            m.SetTexture("_Normalna", d.tex == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{d.tex}_n.png")); m.SetFloat("_Sila", d.tex == "asfalt" ? .6f : 1);
         }
         mat["O_Trawa"].color = (new Color(.105f, .165f, .040f) * mat["O_Trawa"].color.linear).gamma;        // siatka trawnika ma białe wierzchołki
         mat["O_Tab_niebieska"].color = new Color(.05f, .22f, .55f); mat["O_Tab_biala"].color = new Color(.93f, .93f, .90f); mat["O_Tab_zielona"].color = new Color(.05f, .50f, .25f);
@@ -184,8 +185,7 @@ public static class Budowa
         var sl = new GameObject("Slonce").AddComponent<Light>();
         sl.type = LightType.Directional; sl.intensity = 1.25f; sl.color = new Color(1, .94f, .84f); sl.shadows = LightShadows.Soft; sl.shadowBias = .03f; sl.shadowNormalBias = .3f;
         sl.transform.rotation = Quaternion.Euler(44, 145, 0);
-        var niebo = new Material(Shader.Find("Skybox/Procedural")); AssetDatabase.CreateAsset(niebo, "Assets/Materialy/Niebo.mat");
-        niebo.SetFloat("_AtmosphereThickness", .85f); niebo.SetFloat("_Exposure", 1.15f); niebo.SetColor("_GroundColor", new Color(.45f, .50f, .47f));
+        var niebo = NowyMaterial("Niebo", "Rower/Niebo"); niebo.SetTexture("_Chmury", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Tekstury/chmury.png"));
         RenderSettings.skybox = niebo; RenderSettings.sun = sl; RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = new Color(.56f, .66f, .80f); RenderSettings.ambientEquatorColor = new Color(.46f, .49f, .50f); RenderSettings.ambientGroundColor = new Color(.24f, .24f, .20f);
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = .0022f; RenderSettings.fogColor = new Color(.70f, .79f, .88f);
@@ -302,8 +302,19 @@ public static class Budowa
                 ruch.lakier = bus ? new Color(.68f, .07f, .06f) : lakiery[lak++ % lakiery.Length]; ruch.kola = a.GetComponentsInChildren<Transform>().Where(x => x.name == "Kolo").ToArray();
             }
         }
+        Odbicia(W(os.starty[1].p) + Vector3.up * 9);
         EditorSceneManager.SaveScene(sc, Scena);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scena, true) };
+    }
+
+    /// <summary>Zdjęcie otoczenia we wszystkie strony: odbija się w szybach, lakierze i metalu.</summary>
+    static void Odbicia(Vector3 skad)
+    {
+        const string plik = "Assets/Materialy/Odbicia.cubemap"; var k = new Cubemap(256, TextureFormat.RGB24, true) { name = "Odbicia" };
+        var kam = new GameObject("Aparat").AddComponent<Camera>(); kam.transform.position = skad; kam.nearClipPlane = 1; kam.farClipPlane = 700; kam.clearFlags = CameraClearFlags.Skybox;
+        if (!kam.RenderToCubemap(k)) Debug.LogError("[BUDOWA] brak zdjęcia odbić"); UnityEngine.Object.DestroyImmediate(kam.gameObject);
+        k.SmoothEdges(2); k.Apply(true); AssetDatabase.DeleteAsset(plik); AssetDatabase.CreateAsset(k, plik);
+        RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = k; RenderSettings.reflectionIntensity = 1;
     }
 
     /// <summary>Jadące auto: nadwozie i cztery osobne koła, żeby mogły się kręcić.</summary>

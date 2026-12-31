@@ -45,7 +45,7 @@ Shader "Rower/Auto"
             half lakier = saturate(i.kol.a * 2 - 1), g = saturate(i.kol.a * 2) * .7;
             fixed3 k = i.kol.rgb * lerp(fixed3(1, 1, 1), UNITY_ACCESS_INSTANCED_PROP(Dane, _Kolor).rgb, lakier);
             float3 v = normalize(_WorldSpaceCameraPos - i.worldPos), n = normalize(i.nor), w = reflect(-v, n); half p = 1 - saturate(dot(n, v));
-            half od = g * (.12 + .75 * p * p * p); half3 nie = lerp(half3(.30, .32, .30), half3(.42, .58, .80), saturate(w.y * 3 + .5));
+            half od = g * (.12 + .75 * p * p * p); half4 kostka = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, w, 1.5); half3 nie = DecodeHDR(kostka, unity_SpecCube0_HDR);
             o.Albedo = k * (1 - od); o.Alpha = 1;
             o.Emission = nie * od + _LightColor0.rgb * g * pow(saturate(dot(w, _WorldSpaceLightPos0.xyz)), 60) * .8;
         }

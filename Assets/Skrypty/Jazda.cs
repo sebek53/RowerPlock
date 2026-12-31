@@ -50,6 +50,7 @@ public abstract class Jazda : MonoBehaviour
     public float Przysiad { get; protected set; }
     public abstract float Predkosc { get; }
     public abstract Vector3 PredkoscKatowa { get; }
+    public abstract Vector3 PredkoscLiniowa { get; }
     public event System.Action<Vector3> Upadek;         // prędkość w chwili upadku
     protected void ZglosUpadek(Vector3 v) => Upadek?.Invoke(v);
 }

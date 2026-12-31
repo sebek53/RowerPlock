@@ -43,3 +43,33 @@ def listek(g):
     k, l = r.uniform(0, math.tau), r.uniform(12, 22); u = np.linspace(0, 1, 6); p = np.sin(u * math.pi) * l * .5; q = np.r_[np.c_[u * 2 * l - l, p], np.c_[(u * 2 * l - l)[::-1], -p[::-1]]]
     j = 50 + 165 * g + r.normal(0, 20); return q @ np.array([[math.cos(k), math.sin(k)], [-math.sin(k), math.cos(k)]]), (j, j, j)
 kafel("trawnik.png", 26000, zdzblo, 60); kafel("zywoplot.png", 9000, listek, 45)
+
+# ------------------------------------------------------------------ tynk, kora, chmury i wypukłości
+
+def wypuklosci(nazwa, sila, rozmycie=.7):
+    """Mapa normalnych z jasności tekstury: jaśniejsze miejsca są wyżej. Brzegi się zawijają, więc nie widać szwów."""
+    h = cv2.imread(CEL + nazwa + ".png", cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255; n = h.shape[0]
+    h = cv2.GaussianBlur(np.tile(h, (3, 3)), (0, 0), rozmycie)[n - 1:2 * n + 1, n - 1:2 * n + 1]
+    dx, dy = (h[1:-1, 2:] - h[1:-1, :-2]) * sila * n / 512, (h[2:, 1:-1] - h[:-2, 1:-1]) * sila * n / 512
+    v = np.dstack([np.ones_like(dx), dy, -dx]); v /= np.linalg.norm(v, axis=2, keepdims=True)        # kolejność BGR; oś Y w górę
+    cv2.imwrite(CEL + nazwa + "_n.png", (v * 127.5 + 127.5).round().astype(np.uint8))
+
+
+def szary(nazwa, a): zapis(nazwa + ".png", np.repeat(a[..., None], 3, 2))
+
+
+# Tynk "baranek": drobne ziarno, bez dużych plam, bo powtarzały się na całej ścianie
+ziarno = szum(N, 1.6, 1); szary("tynk", 212 + 9 * np.clip(ziarno, -1.5, 2.5) + szum(N, .8, 3) + szum(N, 60, 1.5))
+# Kora: pionowe, popękane listwy
+faza = szum(N, 26, 1.0) + szum(N, 9, .35); x = np.mgrid[0:N, 0:N][1]
+pion = cv2.GaussianBlur(np.tile(r.normal(0, 1, (N, N)).astype(np.float32), (3, 3)), (0, 0), sigmaX=2.2, sigmaY=16)[N:2 * N, N:2 * N]; pion /= pion.std()
+szary("kora", 165 + 46 * np.abs(np.sin(x * math.pi * 12 / N + faza)) ** .6 + 16 * pion + szum(N, 1.2, 7) - 25)
+# Chmury: szum w kilku skalach, sam kanał jasności
+ch = sum(szum(N, s, w) for s, w in ((48, 1), (22, .55), (10, .3), (4.5, .16), (2, .08))); ch = 128 + 46 * ch / ch.std(); i3 = np.arange(N) * 3 % N
+szary("chmury", ch * .68 + ch[np.ix_(i3, i3)] * .32)              # drobne kłęby od razu w teksturze, więc niebo czyta ją tylko dwa razy
+for nazwa_, sila_ in (("tynk", 2.2), ("kostka", 3.2), ("plyty", 3.2), ("dachowka", 3.0), ("kora", 3.0), ("trawnik", 1.4), ("zywoplot", 2.5)): wypuklosci(nazwa_, sila_)
+
+# Jezdnia: asfalt bez dużych jasnych i ciemnych plam, które na długiej ulicy powtarzały się jak wzór
+a = cv2.imread(CEL + "asfalt.png").astype(np.float32); n = a.shape[0]
+plamy = cv2.GaussianBlur(np.tile(a, (3, 3, 1)), (0, 0), n / 40)[n:2 * n, n:2 * n]
+cv2.imwrite(CEL + "jezdnia.png", np.clip(a - .85 * (plamy - plamy.mean((0, 1))), 0, 255).round().astype(np.uint8)); wypuklosci("jezdnia", 1.6)

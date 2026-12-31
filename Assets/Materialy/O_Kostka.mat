@@ -27,12 +27,17 @@ Material:
         m_Texture: {fileID: 2800000, guid: ca57f704f18d00642881fb8c83cf246c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Normalna:
+        m_Texture: {fileID: 2800000, guid: 8c883b8792c4a0c44817ed9f46480d18, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Emisja: 0
     - _Glossiness: 0.15
     - _Metallic: 0
     - _Plamy: 0
+    - _Sila: 1
     - _Skala: 0.5
     m_Colors:
     - _Color: {r: 1.1783285, g: 1.1783285, b: 1.1783285, a: 1}

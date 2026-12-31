@@ -8,6 +8,8 @@ public class Ruch : MonoBehaviour
     public Transform[] kola; public Color lakier = Color.white;
     int krok; float wolno = 99, postoj, trabi; float[] zwrotKol;
     float[] odc; float s, v, obrot; Rigidbody rb;
+    // Nadwozie na resorach: nurkuje przy hamowaniu, przysiada przy ruszaniu, kładzie się w zakręcie
+    Transform nadwozie; float kolys, kolysV, przechyl, przechylV; Vector3 przodPrzed;
 
     void Awake()
     {
@@ -17,11 +19,14 @@ public class Ruch : MonoBehaviour
         var blok = new MaterialPropertyBlock(); blok.SetColor(Parking.Kolor, lakier); foreach (var r in GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(blok);
         odc = new float[trasa.Length];
         for (int i = 1; i < trasa.Length; i++) odc[i] = odc[i - 1] + Vector3.Distance(trasa[i - 1], trasa[i]);
+        nadwozie = transform.Find("Nadwozie");
         s = Mathf.Repeat(start, odc[odc.Length - 1]); v = predkosc;
         Vector3 p = Punkt(s); transform.SetPositionAndRotation(p, Quaternion.LookRotation(Punkt(s + 1.5f) - Punkt(s - 1.5f)));
     }
 
     public float S => s;
+    /// <summary>Wychylenie nadwozia w stopniach: x nurkowanie, y przechył na bok.</summary>
+    public Vector2 Wychylenie => new Vector2(kolys, przechyl);
     public Vector3 Punkt(float q)
     {
         q = Mathf.Clamp(q, 0, odc[odc.Length - 1] - 0.01f);
@@ -36,6 +41,9 @@ public class Ruch : MonoBehaviour
         trabi = Time.time + 2; Dzwiek.Graj("klakson", transform.position + Vector3.up, .8f, dlugosc > 8 ? .7f : 1);
     }
 
+    /// <summary>Sprężyna z tłumikiem: dochodzi do celu z lekkim zakołysaniem.</summary>
+    static void Resor(ref float x, ref float w, float cel, float dt) { w += ((cel - x) * 70 - w * 7) * dt; x += w * dt; }
+
     void FixedUpdate()
     {
         float dt = Time.fixedDeltaTime, cel = predkosc;
@@ -48,11 +56,14 @@ public class Ruch : MonoBehaviour
         if (++krok % 10 == 0) wolno = Physics.SphereCast(oko, 0.6f, transform.forward, out var h, droga, (1 << 8) | (1 << 9) | (1 << 10), QueryTriggerInteraction.Ignore) && h.rigidbody != rb ? Mathf.Max(0, (h.distance - 2f) * 1.2f) : 99;
         if ((postoj -= dt) > 0) cel = 0;
         cel = Mathf.Min(cel, wolno);
-        v = Mathf.MoveTowards(v, cel, (cel < v ? 7.5f : 2.5f) * dt);
+        float vPrzed = v; v = Mathf.MoveTowards(v, cel, (cel < v ? 7.5f : 2.5f) * dt);
         s += v * dt;
         if (s > odc[odc.Length - 1] - 1) { s = 1; rb.position = Punkt(s); transform.position = rb.position; }
         rb.MovePosition(Punkt(s));
-        rb.MoveRotation(Quaternion.LookRotation(Punkt(s + 1.5f) - Punkt(s - 1.5f)));
+        Vector3 przod = (Punkt(s + 1.5f) - Punkt(s - 1.5f)).normalized; rb.MoveRotation(Quaternion.LookRotation(przod));
+        float skret = przodPrzed == Vector3.zero ? 0 : Vector3.SignedAngle(przodPrzed, przod, Vector3.up) * Mathf.Deg2Rad / dt; przodPrzed = przod;
+        Resor(ref kolys, ref kolysV, Mathf.Clamp((vPrzed - v) / dt * .30f, -1.6f, 2.4f), dt); Resor(ref przechyl, ref przechylV, Mathf.Clamp(v * skret * .55f, -3, 3), dt);
+        if (nadwozie) nadwozie.localRotation = Quaternion.Euler(kolys, 0, przechyl);
         obrot += v / promien * dt * Mathf.Rad2Deg;
         for (int i = 0; i < kola.Length; i++) kola[i].localRotation = Quaternion.Euler(0, zwrotKol[i] > 0 ? 0 : 180, 0) * Quaternion.Euler(obrot * zwrotKol[i], 0, 0);
     }

@@ -27,8 +27,12 @@
 <script>
   const plotno = document.getElementById('unity-canvas'), opis = document.getElementById('opis'), uwaga = document.getElementById('uwaga'), pelny = document.getElementById('pelny');
   if (matchMedia('(pointer: coarse) and (hover: none)').matches) uwaga.textContent = 'Uwaga: gra wymaga klawiatury, na telefonie nie da się sterować.';
-  // Odświeżanie ekranu w Hz: gra dobiera do niego równy rytm klatek
-  (function mierz(czasy) { requestAnimationFrame(t => { czasy.push(t); if (czasy.length < 40) return mierz(czasy); const d = czasy.slice(1).map((x, i) => x - czasy[i]).sort((a, b) => a - b); window.odswiezanie = 1000 / d[d.length * 0.1 | 0]; }); })([]);
+  // Odświeżanie ekranu w Hz: gra dobiera do niego równy rytm klatek. Mierzone przez całe wczytywanie, bo zajęta
+  // przeglądarka gubi klatki: odstępy są wielokrotnością odświeżania, więc liczą się najkrótsze (trzeci, dla pewności)
+  (function mierz(poprzednia, krotkie) { requestAnimationFrame(t => {
+    if (t - poprzednia > 2.7) { krotkie.push(t - poprzednia); krotkie.sort((a, b) => a - b).splice(3); if (krotkie[2]) window.odswiezanie = 1000 / krotkie[2]; }
+    if (!window.gra) mierz(t, krotkie);
+  }); })(performance.now(), []);
   // Równy rytm: gra rysuje co rytm-te odświeżenie ekranu. Ustawienie vSyncCount w Unity robi to w Firefoksie zegarem, obok odświeżania
   window.rytm = 1;
   const klatka = window.requestAnimationFrame.bind(window); let ostatnia = 0;

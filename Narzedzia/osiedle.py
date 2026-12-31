@@ -59,8 +59,8 @@ class Siatki:
         k = klucz or (mat, int(a[0] // KAWALEK), int(a[1] // KAWALEK))
         w_, n_, u_, k_, i_ = self.d[k]
         o = len(w_); os_ = max(range(3), key=lambda q: abs(normalna[q]))
-        for j, q in enumerate(p):
-            w_.append(q); n_.append(normalna); k_.append(kolor)
+        for j, q in enumerate(p):                       # lista kolorów: osobny dla każdego rogu, czyli płynne przejście
+            w_.append(q); n_.append(normalna); k_.append(kolor[j] if isinstance(kolor, list) else kolor)
             u_.append(uv[j] if uv else (q[1], q[2]) if os_ == 0 else (q[0], q[2]) if os_ == 1 else (q[0], q[1]))
         for j in range(1, len(p) - 1): i_ += (o, o + j, o + j + 1)
 
@@ -181,7 +181,7 @@ def kraweznik(a, b, za, zb, lewy_wysoki):
     if l < 0.02: return
     n = V((-d.y, d.x)) / l * 0.13; h = PODN + 0.012; kol = (190, 188, 182)
     a3, b3 = (a.x, a.y, za + h), (b.x, b.y, zb + h)
-    S.wielokat("Beton", [b3, a3, (a.x, a.y, za - .02), (b.x, b.y, zb - .02)][::-1], kol)
+    S.wielokat("Beton", [b3, a3, (a.x, a.y, za - .02), (b.x, b.y, zb - .02)], kol)
     S.wielokat("Beton", [a3, b3, (b.x + n.x, b.y + n.y, zb + h), (a.x + n.x, a.y + n.y, za + h)], kol, (0, 0, 1))
     K.wielokat("Kolizja", [b3, a3, (a.x - n.x * .8, a.y - n.y * .8, za - .005), (b.x - n.x * .8, b.y - n.y * .8, zb - .005)][::-1], (0, 0, 0))
 
@@ -264,12 +264,32 @@ def sciana(a, b):
     return plyta, blok, l, n
 
 
-def okno(pl, s, z, sz, wy, r):
+def okno(pl, s, z, sz, wy, r, bl=None):
+    """Rama, szyba z cieniem u góry, czasem firanka; przy bliskich budynkach (bl) także parapet."""
     pl("Elewacja", s, z, sz, wy, .02, RAMA)
     kol = ciemniej(SZKLO, r.uniform(.75, 1.25)) if r.random() > .06 else (210, 190, 140)
     if sz > 1.2:
-        for zn in (-1, 1): pl("Szyba", s + zn * sz / 4, z, sz / 2 - .13, wy - .16, .035, kol)
-    else: pl("Szyba", s, z, sz - .16, wy - .16, .035, kol)
+        for zn in (-1, 1): pl("Szyba", s + zn * sz / 4, z, sz / 2 - .13, wy - .16, .035, wneka(kol))
+    else: pl("Szyba", s, z, sz - .16, wy - .16, .035, wneka(kol))
+    if not bl: return
+    bl("Beton", s, z - wy / 2 - .05, sz + .12, .05, .15, (206, 204, 198))
+    # Firanki i zasłony za szybą: jasny pas z boków albo na całe okno
+    los_ = r.random(); w = sz - .2; dol_, h_ = z - wy / 2 + .1, wy - .2
+    if los_ < .30: pasy = [(s, w)]
+    elif los_ < .72: g = r.uniform(.16, .30); pasy = [(s - w * (1 - g) / 2, w * g), (s + w * (1 - g) / 2, w * g)]
+    else: return
+    jasna = r.choice(((206, 208, 204), (196, 200, 204), (214, 204, 184), (176, 190, 200), (198, 176, 160))) if los_ < .55 else (188, 194, 198)
+    for sr, sze in pasy:
+        ile = max(2, round(sze / .27))                   # fałdy: na zmianę jaśniejszy i ciemniejszy pasek
+        for q in range(ile):
+            f = .80 if q % 2 else .71; c = ciemniej(jasna, f)
+            if sz > 1.2 and abs(sr - sze / 2 + (q + .5) * sze / ile - s) < .10: continue
+            pl("Szyba", sr - sze / 2 + (q + .5) * sze / ile, dol_ + h_ / 2, sze / ile, h_, .04, wneka(c, .55))
+
+
+def wneka(kol, gora=.45):
+    """Szyba jest cofnięta w ścianie, więc górny brzeg leży w cieniu."""
+    return [ciemniej(kol, 1.12), ciemniej(kol, 1.12), ciemniej(kol, gora), ciemniej(kol, gora)]
 
 
 def zbuduj_budynek(b):
@@ -299,10 +319,13 @@ def zbuduj_budynek(b):
     dlugie = sorted(range(n), key=lambda i: -dl[i])[:2]
     for i in range(n):
         a, c = p[i], p[(i + 1) % n]; l = dl[i]
-        S.wielokat("Elewacja", [(a.x, a.y, dol), (c.x, c.y, dol), (c.x, c.y, h), (a.x, a.y, h)], tlo, klucz=("Elewacja", *kl))
+        # Ściana ciemnieje przy ziemi i pod dachem: brud i cień z otoczenia
+        zd, zg, brud, cien = z0 + 1.3, h - .9, ciemniej(tlo, .70), ciemniej(tlo, .82)
+        for z1, z2, k1, k2 in ((dol, z0, brud, brud), (z0, zd, brud, tlo), (zd, zg, tlo, tlo), (zg, h, tlo, cien)) if zg > zd + .3 else ((dol, h, tlo, tlo),):
+            S.wielokat("Elewacja", [(a.x, a.y, z1), (c.x, c.y, z1), (c.x, c.y, z2), (a.x, a.y, z2)], [k1, k1, k2, k2], klucz=("Elewacja", *kl))
         K.wielokat("Kolizja", [(a.x, a.y, dol), (c.x, c.y, dol), (c.x, c.y, h), (a.x, a.y, h)], (0, 0, 0))
         if l < 1.2: continue
-        pl, bl, _, nor = sciana(a, c)
+        pl, bl, _, nor = sciana(a, c); par = bl if blisko else None
         if not b["spadzisty"]: bl("Beton", l / 2, h - .12, l + .1, .34, .16, ciemniej(pas, .9), -.08)
         if not blisko and pi < 4 and r.random() < .5: continue
         if blok:
@@ -311,7 +334,7 @@ def zbuduj_budynek(b):
             if szczyt:
                 if l > 6: pl("Elewacja", l * .5, (z0 + podm + h) / 2, l * .28, h - z0 - podm - .4, .014, pas)
                 if pi >= 9 or l < 7: continue
-                for k in range(pi): okno(pl, l * .22, z0 + podm + 1.45 + k * pw, 1.0, 1.4, r)
+                for k in range(pi): okno(pl, l * .22, z0 + podm + 1.45 + k * pw, 1.0, 1.4, r, par)
                 continue
             m = max(1, round(l / 3.0)); od = l / m; front = i == dlugie[0]
             for j in range(m):
@@ -325,7 +348,7 @@ def zbuduj_budynek(b):
                 for k in range(pi):
                     z = z0 + podm + 1.45 + k * pw
                     if klatka:
-                        if k < pi - 1: okno(pl, s, z + pw / 2, 1.2, 1.1, r)
+                        if k < pi - 1: okno(pl, s, z + pw / 2, 1.2, 1.1, r, par)
                     elif balkon:
                         pl("Elewacja", s, z - .25, 2.3, 2.1, .02, RAMA)
                         pl("Szyba", s - .55, z - .25, .95, 1.95, .035, ciemniej(SZKLO, .8)); pl("Szyba", s + .55, z - .25, .95, 1.95, .035, ciemniej(SZKLO, .9))
@@ -333,7 +356,7 @@ def zbuduj_budynek(b):
                         else: pl("Elewacja", s, z - .85, od * .9, .95, .3, balk)
                         if blisko:
                             for zn in (-1, 1): bl("Elewacja", s + zn * od * .45, z - 1.32, .05, .95, 1.1, balk)
-                    else: okno(pl, s, z, 1.75, 1.42, r)
+                    else: okno(pl, s, z, 1.75, 1.42, r, par)
         else:
             if l < 3 or b["typ"] in ("garages", "garage", "service"):
                 if b["typ"] == "garages" and l > 6:
@@ -343,7 +366,7 @@ def zbuduj_budynek(b):
             for k in range(pi):
                 for j in range(m):
                     if sklep and k == 0: pl("Szyba", (j + .5) * od, z0 + 1.5, od * .86, 2.5, .03, ciemniej(SZKLO, .9))
-                    else: okno(pl, (j + .5) * od, z0 + podm + 1.6 + k * pw, min(2.6, od * .7), 1.6, r)
+                    else: okno(pl, (j + .5) * od, z0 + podm + 1.6 + k * pw, min(2.6, od * .7), 1.6, r, par)
             if sklep: pl("Elewacja", l / 2, z0 + 3.2, l, .7, .03, pas)
     # Nadbudówki dźwigów, kominy i wywietrzniki na płaskich dachach
     if blisko and not b["spadzisty"] and pole > 220:

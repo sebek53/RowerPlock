@@ -32,6 +32,7 @@ public class Rower : Jazda
 
     public Rigidbody Cialo { get; private set; }
     public override Vector3 PredkoscKatowa => Cialo.angularVelocity;
+    public override Vector3 PredkoscLiniowa => Cialo.linearVelocity;
     public override float Predkosc => Vector3.Dot(Cialo.linearVelocity, transform.forward);
     public float Ladowanie { get; private set; }       // naładowanie skoku 0..1
     public float CzasLotu { get; private set; }
@@ -209,7 +210,10 @@ public class Rower : Jazda
             Vector3 bok = Vector3.Cross(k.normalna, przod);
             float vWzdl = Vector3.Dot(vp, przod), vBok = Vector3.Dot(vp, bok);
 
-            float wzdl = -Dane.toczenie * n * Mathf.Clamp(vWzdl, -1, 1);          // opór toczenia
+            // Trawnik hamuje, najmocniej małe twarde kółka, i słabiej trzyma w zakręcie
+            bool trawa = NaTrawniku(k.punkt); miekko = Mathf.MoveTowards(miekko, trawa ? 1 : 0, 2 * dt);
+            float toczenie = trawa ? Mathf.Min(Dane.toczenie * 2.5f, .075f) + .012f * Mathf.InverseLerp(R, .03f, Dane.promienKola) : Dane.toczenie;
+            float wzdl = -toczenie * n * Mathf.Clamp(vWzdl, -1, 1);          // opór toczenia
             if (i == 1 && we.gaz > 0.05f)
             {
                 float p = we.sprint ? Dane.mocSprint : Dane.moc, vm = we.sprint ? Dane.vSprint : Dane.vMax;
@@ -226,7 +230,7 @@ public class Rower : Jazda
 
             // Koło tarcia: suma sił opony nie przekracza mi * N
             Vector2 f = new Vector2(wzdl, poprz);
-            float max = Dane.tarcie * n;
+            float max = Dane.tarcie * (trawa ? .78f : 1) * n;
             if (f.magnitude > max) { f = f.normalized * max; if (Mathf.Abs(vBok) > 0.8f) Poslizg = true; }
             Cialo.AddForceAtPosition(k.normalna * n + przod * f.x + bok * f.y, k.punkt);
 
@@ -237,6 +241,14 @@ public class Rower : Jazda
         if (Pedaluje) KatKorby += (typ == Typ.Rower ? Mathf.Clamp(kola[1].obroty * 0.55f, 3f, 11f) : we.sprint ? 4.6f : 3.5f) * dt;
         else KatKorby = Mathf.Lerp(KatKorby, Mathf.Round(KatKorby / Mathf.PI) * Mathf.PI, 1 - Mathf.Exp(-9f * dt));
     }
+
+    static bool NaTrawniku(Vector3 p)
+    {
+        var d = Otoczenie.Dane; return d != null && d.Trawa(p.x, p.z) && Mathf.Abs(p.y - d.Teren(p.x, p.z) - .06f) < .2f;     // rampa nad trawnikiem to nie trawa
+    }
+    float miekko;
+    /// <summary>0 na twardej nawierzchni, 1 na trawniku.</summary>
+    public float Miekko => NaZiemi ? miekko : 0;
 
     /// <summary>Praca ciałem: moment utrzymujący pochylenie potrzebne w zakręcie.</summary>
     void Rownowaga(float pr, Vector3 v)

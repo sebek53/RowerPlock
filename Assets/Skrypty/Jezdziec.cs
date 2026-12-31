@@ -92,6 +92,7 @@ public class Jezdziec : MonoBehaviour
         koloP.localPosition = ster ? sterPoz + skret * (kolP - sterPoz) : kolP;
         koloP.localRotation = (ster ? skret : Quaternion.Euler(0, rower.KatSkretu * 0.3f, 0)) * Quaternion.Euler(rower.kola[0].kat * szybciej * Mathf.Rad2Deg % 360, 0, 0);
         koloT.localRotation = Quaternion.Euler(rower.kola[1].kat * szybciej * Mathf.Rad2Deg % 360, 0, 0);
+        Bezwladnosc(dt);
         if (typ != Typ.Rower) { if (rower.Pieszo) { UstawTrik(0, 0, skret); Idac(dt); } else if (!rower.Rozbity) Stojac(dt, skret); return; }
         var kr = Quaternion.Euler(rower.KatKorby * Mathf.Rad2Deg, 0, 0);
         korby.localRotation = kr;
@@ -103,12 +104,12 @@ public class Jezdziec : MonoBehaviour
         // Biodra i tułów
         float c = rower.Przysiad, tylem = rower.we.manual && rower.NaZiemi ? 1 : 0;
         manual = Mathf.Lerp(manual, tylem, 1 - Mathf.Exp(-8 * dt));
-        Vector3 biodra = new Vector3(-bujanie * 0.006f, 0.83f - 0.25f * c - 0.05f * manual, -0.17f - 0.12f * c - 0.20f * manual);
+        Vector3 biodra = new Vector3(-bujanie * 0.006f, 0.83f - 0.25f * c - 0.05f * manual, -0.17f - 0.12f * c - 0.20f * manual) + new Vector3(cialo.x * .6f, cialo.y, cialo.z);
         var mied = kosci["Miednica"];
         Ustaw("Miednica", Quaternion.Euler(18 + 18 * c, 0, -bujanie * 0.8f));
         mied.t.position = modelRoweru.TransformPoint(biodra);
-        Ustaw("Kregoslup", Quaternion.Euler(34 + 20 * c - 8 * manual, rower.KatSkretu * 0.1f, 0));
-        Ustaw("Klatka", Quaternion.Euler(44 + 20 * c - 10 * manual, rower.KatSkretu * 0.2f, 0));
+        Ustaw("Kregoslup", Quaternion.Euler(34 + 20 * c - 8 * manual + cialo.z * 90, rower.KatSkretu * 0.1f, -cialo.x * 60));
+        Ustaw("Klatka", Quaternion.Euler(44 + 20 * c - 10 * manual + cialo.z * 130, rower.KatSkretu * 0.2f, -cialo.x * 90));
         Ustaw("Szyja", Quaternion.Euler(24 + 8 * c, rower.KatSkretu * 0.3f - 15, 0));
         patrz = Mathf.Lerp(patrz, rower.we.skret * 28f, 1 - Mathf.Exp(-5 * dt));
         Ustaw("Glowa", Quaternion.Euler(6, patrz, 0) * Quaternion.Euler(0, -42, 0));   // w modelu głowa była obrócona o 42 stopnie
@@ -129,6 +130,18 @@ public class Jezdziec : MonoBehaviour
         }
     }
     float manual;
+
+    Vector3 cialo, cialoV, predkoscPrzed;              // wychylenie bioder w metrach, w układzie pojazdu
+    /// <summary>Ciało nie jest przyklejone do pojazdu: zostaje w tyle przy ruszaniu, leci do przodu przy hamowaniu, sprężynuje na nierównościach.</summary>
+    void Bezwladnosc(float dt)
+    {
+        if (dt < 1e-4f) return;
+        Vector3 v = rower.Rozbity || rower.Pieszo ? Vector3.zero : rower.PredkoscLiniowa, a = Vector3.ClampMagnitude(transform.InverseTransformDirection((v - predkoscPrzed) / dt), 14); predkoscPrzed = v;
+        Vector3 cel = new Vector3(-a.x * .0030f, rower.NaZiemi ? -Mathf.Clamp(a.y, -6, 10) * .0035f : 0, -a.z * .0075f);
+        // Małe kroki, żeby sprężyna była stabilna także przy długich klatkach
+        for (float t = Mathf.Min(dt, .1f); t > 0; t -= .01f) { float h = Mathf.Min(t, .01f); cialoV += ((cel - cialo) * 110 - cialoV * 15) * h; cialo += cialoV * h; }
+        cialo = new Vector3(Mathf.Clamp(cialo.x, -.05f, .05f), Mathf.Clamp(cialo.y, -.05f, .03f), Mathf.Clamp(cialo.z, -.07f, .07f));
+    }
 
     /// <summary>Postawa stojąca: hulajnogi przodem, deskorolka bokiem; prawa noga odpycha się od ziemi.</summary>
     void Stojac(float dt, Quaternion skret)
@@ -158,9 +171,9 @@ public class Jezdziec : MonoBehaviour
 
         float pochyl = Mathf.Lerp(deska ? 6 : 9, deska ? 30 : 46, c) + 9 * pchanie - 8 * manual;
         Quaternion obrot = Quaternion.Euler(0, zwrot, 0);
-        Quaternion Cz(float ile) => obrot * Quaternion.Euler(pochyl * ile, 0, 0);
+        Quaternion Cz(float ile) => Quaternion.Euler(cialo.z * 150 * ile, 0, -cialo.x * 110 * ile) * obrot * Quaternion.Euler(pochyl * ile, 0, 0);
         Vector3 biodra = new Vector3(0.03f * pchanie + 0.05f * postoj, h + kosci["Miednica"].poz.y - 0.035f - 0.23f * c - 0.06f * pchanie, (deska ? 0 : -0.06f) - 0.10f * c - 0.16f * manual)
-                         - obrot * Vector3.forward * (deska ? 0.03f + 0.1f * c : 0);
+                         - obrot * Vector3.forward * (deska ? 0.03f + 0.1f * c : 0) + cialo * .8f;
         Ustaw("Miednica", Cz(0.35f)); kosci["Miednica"].t.position = modelRoweru.TransformPoint(biodra);
         Ustaw("Kregoslup", Cz(0.7f)); Ustaw("Klatka", Cz(1)); Ustaw("Szyja", Quaternion.Euler(0, zwrot * 0.45f, 0) * Quaternion.Euler(pochyl * 0.5f, 0, 0));
         Ustaw("Glowa", Quaternion.Euler(5, patrz + (deska ? 12 : 0), 0) * Quaternion.Euler(0, -42, 0));
@@ -313,7 +326,7 @@ public class Jezdziec : MonoBehaviour
     {
         t.gameObject.layer = 9;
         var rb = t.gameObject.AddComponent<Rigidbody>();
-        rb.mass = masa; rb.linearVelocity = v + Random.insideUnitSphere * 0.4f;
+        rb.mass = masa; rb.linearVelocity = v + Vector3.Cross(rower.PredkoscKatowa, t.position - modelRoweru.position) * .7f + Random.insideUnitSphere * 0.3f;
         rb.angularVelocity = rower.PredkoscKatowa * 0.5f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;

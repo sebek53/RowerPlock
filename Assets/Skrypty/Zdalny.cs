@@ -12,6 +12,8 @@ public class Zdalny : Jazda
     public string Nick = ""; public float OstatniPakiet { get; private set; }
     public override float Predkosc => predkosc;
     public override Vector3 PredkoscKatowa => katowa;
+    public override Vector3 PredkoscLiniowa => liniowa;
+    Vector3 liniowa;
 
     [System.NonSerialized] public Boiska boiska; public byte Kamien; public int Pilka { get; private set; } = -1;
     Transform wezel;                                   // miejsce postaci, gdy gracz idzie pieszo
@@ -62,7 +64,7 @@ public class Zdalny : Jazda
         float dt = Mathf.Max(1e-4f, Time.deltaTime); (q * Quaternion.Inverse(poprz)).ToAngleAxis(out float kat, out var os); poprz = q;
         katowa = float.IsInfinity(os.x) || kat > 180 ? Vector3.zero : Vector3.ClampMagnitude(os * (kat * Mathf.Deg2Rad / dt), 10);
 
-        Vector3 v = Vector3.Lerp(a.v, b.v, u); predkosc = Vector3.Dot(v, transform.forward);
+        Vector3 v = liniowa = Vector3.Lerp(a.v, b.v, u); predkosc = Vector3.Dot(v, transform.forward);
         bool ziemia = (a.flagi & 1) != 0, rozbity = (a.flagi & 2) != 0;
         if ((Typ)a.typ != typ && !Rozbity) { typ = (Typ)a.typ; jez.Zmien(typ); }
         KatSkretu = Mathf.Lerp(a.skret, b.skret, u); Przysiad = Mathf.Lerp(a.przysiad, b.przysiad, u); Pedaluje = (a.flagi & 4) != 0;

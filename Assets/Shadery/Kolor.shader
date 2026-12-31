@@ -5,6 +5,8 @@ Shader "Rower/Kolor"
     {
         _MainTex ("Tekstura", 2D) = "white" {}
         _Color ("Kolor", Color) = (1,1,1,1)
+        [NoScaleOffset] _Normalna ("Wypukłości", 2D) = "bump" {}
+        _Sila ("Siła wypukłości", Float) = 1
         _Skala ("Powtórzeń na metr", Float) = 0.5
         _Glossiness ("Gładkość", Range(0,1)) = 0.2
         _Metallic ("Metal", Range(0,1)) = 0
@@ -21,12 +23,16 @@ Shader "Rower/Kolor"
         // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
         #pragma instancing_options forcemaxcount:40 nolightprobe nolodfade nolightmap
         #pragma target 3.0
-        sampler2D _MainTex; half _Glossiness, _Metallic, _Emisja, _Plamy; float _Skala; fixed4 _Color;
+        sampler2D _MainTex, _Normalna; half _Sila; half _Glossiness, _Metallic, _Emisja, _Plamy; float _Skala; fixed4 _Color;
         struct Input { float3 worldPos; float3 nor; fixed4 kol; };
         void vert(inout appdata_full v, out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
-            o.nor = UnityObjectToWorldNormal(v.normal); o.kol = v.color; o.kol.rgb = GammaToLinearSpace(v.color.rgb);
+            // Styczna wzdłuż osi świata, po której biegnie tekstura (patrz uv w surf), żeby działała mapa wypukłości
+            float3 n = UnityObjectToWorldNormal(v.normal), a = abs(n); bool poziom = a.y > a.x && a.y > a.z, zx = !poziom && a.x > a.z;
+            float3 t = zx ? float3(0,0,1) : float3(1,0,0), b = poziom ? float3(0,0,1) : float3(0,1,0);
+            v.tangent = float4(mul((float3x3)unity_WorldToObject, t), dot(cross(n, t), b) < 0 ? -1 : 1);
+            o.nor = n; o.kol = v.color; o.kol.rgb = GammaToLinearSpace(v.color.rgb);
         }
         void surf(Input i, inout SurfaceOutputStandard o)
         {
@@ -41,6 +47,7 @@ Shader "Rower/Kolor"
                 fixed e = saturate(tex2D(_MainTex, uv * _Skala * 0.021 + 0.37).r * 2.4 - 0.8);
                 t *= lerp(fixed3(1.20, 1.00, 0.85), fixed3(0.85, 1.00, 0.95), e);
             }
+            half3 w = UnpackNormal(tex2D(_Normalna, uv * _Skala)); w.xy *= _Sila; o.Normal = normalize(w);
             o.Albedo = t * i.kol.rgb * _Color.rgb; o.Smoothness = _Glossiness; o.Metallic = _Metallic; o.Emission = i.kol.rgb * _Emisja; o.Alpha = 1;
         }
         ENDCG
@@ -78,9 +85,10 @@ Shader "Rower/Kolor"
             }
             o.Albedo = t * i.kol.rgb * _Color.rgb; o.Alpha = 1;
             // Szyby i lakier odbijają niebo i słońce, bez kosztu pełnego oświetlenia
+            o.Emission = i.kol.rgb * _Emisja; if (_Glossiness < .3) return;      // ściany i chodniki nie płacą za odbicia
             float3 v = normalize(_WorldSpaceCameraPos - i.worldPos), n = normalize(i.nor); half g = _Glossiness * _Glossiness, p = 1 - saturate(dot(n, v));
-            half od = g * (.12 + .75 * p * p * p); half3 w = reflect(-v, n); half3 nie = lerp(half3(.30, .32, .30), half3(.42, .58, .80), saturate(w.y * 3 + .5));
-            o.Albedo *= 1 - od; o.Emission = i.kol.rgb * _Emisja + nie * od + _LightColor0.rgb * g * pow(saturate(dot(w, _WorldSpaceLightPos0.xyz)), 60) * .8;
+            half od = g * (.12 + .75 * p * p * p); half3 w = reflect(-v, n); half4 kostka = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, w, 1.5); half3 nie = DecodeHDR(kostka, unity_SpecCube0_HDR);
+            o.Albedo *= 1 - od; o.Emission += nie * od + _LightColor0.rgb * g * pow(saturate(dot(w, _WorldSpaceLightPos0.xyz)), 60) * .8;
         }
         ENDCG
     }
