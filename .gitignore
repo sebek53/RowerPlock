@@ -1,0 +1,18 @@
+# Unity
+/Library/
+/Logs/
+/Temp/
+/obj/
+/UserSettings/
+/Gra/
+/WebGL/
+*.csproj
+*.slnx
+.vs/
+# Dane i siatki do odtworzenia skryptami z Narzedzia/
+/Narzedzia/dane/
+__pycache__/
+/Assets/Modele/osiedle.bytes
+/Assets/Modele/osiedle.bytes.meta
+/Assets/Generowane/
+/Assets/Generowane.meta

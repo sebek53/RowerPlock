@@ -1,0 +1,365 @@
+using UnityEngine;
+
+/// <summary>Polecenia gracza (z klawiatury, pada albo z testu automatycznego).</summary>
+public struct Polecenia
+{
+    public float skret, gaz, hamulec, pochyl, beczka;
+    public bool sprint, skok, manual;
+}
+
+/// <summary>
+/// Fizyka roweru: bryła sztywna, dwa koła ze sprężynami i tarciem opon.
+/// Koła działają siłami w punktach styku, więc przyspieszanie, hamowanie, skręt,
+/// wybicia i lądowania wynikają z sił, a nie z animacji.
+/// Początek układu leży na ziemi między kołami, przód to +Z.
+/// </summary>
+[RequireComponent(typeof(Rigidbody))]
+public class Rower : MonoBehaviour
+{
+    public const float R = 0.335f;                     // promień koła
+    const float Masa = 55f;                            // rower 13 kg + jeździec 42 kg
+    const float SkokZaw = 0.33f;                       // ugięcie: opona + widelec + nogi jeźdźca
+    static readonly Vector3[] Piasty = { new Vector3(0, 0.33f, 0.60f), new Vector3(0, 0.33f, -0.42f) };
+
+    [Header("Opony i zawieszenie")]
+    public float sprezyna = 10500f, progresja = 42000f, tlumienie = 820f;
+    public float tarcie = 1.05f, sztywnoscBoczna = 420f;
+    [Header("Napęd")]
+    public float moc = 420f, mocSprint = 800f, silaMax = 190f, silaHamulca = 330f;
+    [Header("Powietrze")]
+    public bool asysta = true;
+
+    public Polecenia we;
+    public Transform model;                            // część widoczna
+
+    public struct Kolo
+    {
+        public bool styk; public Vector3 punkt, normalna; public float ugiecie, nacisk, obroty, kat;
+    }
+    public readonly Kolo[] kola = new Kolo[2];
+
+    public Rigidbody Cialo { get; private set; }
+    public bool Rozbity { get; private set; }
+    public bool NaZiemi => kola[0].styk || kola[1].styk;
+    public float Predkosc => Vector3.Dot(Cialo.linearVelocity, transform.forward);
+    public float KatSkretu { get; private set; }
+    public float Ladowanie { get; private set; }       // naładowanie skoku 0..1
+    public float KatKorby { get; private set; }
+    public bool Pedaluje { get; private set; }
+    public float CzasLotu { get; private set; }
+    public float Przysiad { get; private set; }
+    public bool Poslizg { get; private set; }
+    public Vector3 NormalnaPodloza { get; private set; } = Vector3.up;
+
+    public event System.Action<Vector3> Upadek;        // prędkość w chwili upadku
+    public event System.Action<float> Wyladowal;       // czas lotu
+    public event System.Action Wybicie;
+
+    int maska;
+    float czasStyku, czasRampy = -9;
+    Vector3 normalnaRampy = Vector3.up;
+    bool lecial, poprzSkok;
+    Vector3 predkoscPrzed;                             // sprzed zderzenia
+    Collider[] kolizjeUpadku;
+
+    void Awake()
+    {
+        Cialo = GetComponent<Rigidbody>();
+        Cialo.mass = Masa;
+        Cialo.centerOfMass = new Vector3(0, 0.80f, 0.0f);
+        Cialo.inertiaTensor = new Vector3(8.5f, 4.2f, 7f);
+        Cialo.inertiaTensorRotation = Quaternion.identity;
+        Cialo.linearDamping = 0; Cialo.angularDamping = 0.05f;
+        Cialo.maxAngularVelocity = 14;
+        Cialo.interpolation = RigidbodyInterpolation.Interpolate;
+        Cialo.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        maska = ~((1 << 8) | (1 << 9) | (1 << 2));
+
+        // Kolizje w czasie jazdy: rama i tułów jeźdźca
+        var sliski = new PhysicsMaterial("rama") { dynamicFriction = 0.25f, staticFriction = 0.25f, bounciness = 0,
+                                                   frictionCombine = PhysicsMaterialCombine.Minimum };
+        var rama = gameObject.AddComponent<CapsuleCollider>();
+        rama.direction = 2; rama.radius = 0.09f; rama.height = 0.9f; rama.center = new Vector3(0, 0.50f, 0.08f); rama.material = sliski;
+        var tulow = gameObject.AddComponent<CapsuleCollider>();
+        tulow.radius = 0.17f; tulow.height = 0.75f; tulow.center = new Vector3(0, 1.10f, 0.0f); tulow.material = sliski;
+
+        // Dodatkowe bryły leżącego roweru, włączane po upadku
+        kolizjeUpadku = new Collider[3];
+        for (int i = 0; i < 2; i++)
+        {
+            var b = gameObject.AddComponent<BoxCollider>();
+            b.center = Piasty[i]; b.size = new Vector3(0.02f, 0.60f, 0.60f); kolizjeUpadku[i] = b;
+        }
+        var k = gameObject.AddComponent<BoxCollider>();
+        k.center = new Vector3(0, 0.92f, 0.38f); k.size = new Vector3(0.64f, 0.06f, 0.08f); kolizjeUpadku[2] = k;
+        foreach (var c in kolizjeUpadku) c.enabled = false;
+        this.tulow = tulow;
+    }
+    Collider tulow;
+
+    void FixedUpdate()
+    {
+        float dt = Time.fixedDeltaTime;
+        if (Rozbity) return;
+
+        ZnajdzStyki();
+        bool ziemia = NaZiemi;
+        Vector3 v = predkoscPrzed = Cialo.linearVelocity;
+        float pr = Predkosc;
+
+        if (ziemia)
+        {
+            NormalnaPodloza = kola[0].styk && kola[1].styk
+                ? (kola[0].normalna + kola[1].normalna).normalized
+                : (kola[0].styk ? kola[0].normalna : kola[1].normalna);
+            if (lecial && CzasLotu > 0.12f)
+            {
+                if (SprawdzLadowanie(v)) return;
+                Wyladowal?.Invoke(CzasLotu);
+            }
+            CzasLotu = 0; lecial = false; czasStyku += dt;
+            // Najbardziej stroma normalna z ostatniej chwili (krawędź rampy ma już inną)
+            if (NormalnaPodloza.y < 0.55f && (NormalnaPodloza.y <= normalnaRampy.y || Time.time - czasRampy > 0.25f)) { normalnaRampy = NormalnaPodloza; czasRampy = Time.time; }
+        }
+        else
+        {
+            if (!lecial) { lecial = true; WyjscieZQuartera(v); Wybicie?.Invoke(); }
+            CzasLotu += dt; czasStyku = 0;
+        }
+
+        // Skręt kierownicy ograniczony tak, by nie przekroczyć przyczepności
+        const float rozstaw = 1.02f;
+        float maxKat = Mathf.Min(42f, Mathf.Atan(0.72f * 9.81f * rozstaw / Mathf.Max(0.5f, pr * pr)) * Mathf.Rad2Deg);
+        KatSkretu = Mathf.MoveTowards(KatSkretu, ziemia ? we.skret * maxKat : we.skret * 12f, (ziemia ? 130f : 200f) * dt);
+
+        SilyKol(dt, pr);
+        if (ziemia) Rownowaga(pr, v); else SterowanieWPowietrzu();
+        Skok(dt);
+
+        // Opór powietrza: 0.5 * ro * CdA * v^2
+        Cialo.AddForce(-0.27f * v.magnitude * v);
+
+        float cel = Mathf.Clamp01((kola[0].ugiecie + kola[1].ugiecie) * 0.5f / 0.24f) + Ladowanie * 0.7f + (ziemia ? 0 : 0.25f);
+        Przysiad = Mathf.Lerp(Przysiad, Mathf.Clamp01(cel), 1 - Mathf.Exp(-18f * dt));
+    }
+
+    /// <summary>Szuka najgłębszego styku obwodu koła promieniami w jego płaszczyźnie.</summary>
+    void ZnajdzStyki()
+    {
+        Vector3 gora = transform.up;
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 piasta = transform.TransformPoint(Piasty[i]), start = piasta + gora * 0.36f;
+            var k = kola[i];
+            k.styk = false; k.ugiecie = 0; k.nacisk = 0;
+            for (int a = -75; a <= 75; a += 15)
+            {
+                float rad = a * Mathf.Deg2Rad;
+                Vector3 obwod = piasta + (transform.forward * Mathf.Sin(rad) - gora * Mathf.Cos(rad)) * R;
+                Vector3 d = obwod - start;
+                if (!Physics.Raycast(start, d.normalized, out var h, d.magnitude, maska, QueryTriggerInteraction.Ignore)) continue;
+                float gl = Vector3.Dot(h.point - obwod, h.normal);
+                // Pionowa ściana to zderzenie ramy, nie podparcie koła
+                if (gl <= k.ugiecie || Vector3.Dot(h.normal, gora) < 0.35f) continue;
+                k.styk = true; k.ugiecie = Mathf.Min(gl, SkokZaw); k.normalna = h.normal; k.punkt = h.point;
+            }
+            kola[i] = k;
+        }
+    }
+
+    void SilyKol(float dt, float pr)
+    {
+        Poslizg = false; Pedaluje = false;
+        bool cofanie = we.hamulec > 0.1f && pr < 0.4f && we.gaz < 0.1f;
+        for (int i = 0; i < 2; i++)
+        {
+            var k = kola[i];
+            if (!k.styk)
+            {
+                k.kat += k.obroty * dt; k.obroty *= 1 - 0.15f * dt; kola[i] = k;
+                continue;
+            }
+            Vector3 vp = Cialo.GetPointVelocity(k.punkt);
+            float vn = Vector3.Dot(vp, k.normalna);
+            float n = sprezyna * k.ugiecie + progresja * k.ugiecie * k.ugiecie - tlumienie * vn;
+            n = Mathf.Clamp(n, 0, 9000f);
+            k.nacisk = n;
+
+            Vector3 przod = i == 0 ? Quaternion.AngleAxis(KatSkretu, transform.up) * transform.forward : transform.forward;
+            przod = Vector3.ProjectOnPlane(przod, k.normalna).normalized;
+            Vector3 bok = Vector3.Cross(k.normalna, przod);
+            float vWzdl = Vector3.Dot(vp, przod), vBok = Vector3.Dot(vp, bok);
+
+            float wzdl = -0.007f * n * Mathf.Clamp(vWzdl, -1, 1);          // opór toczenia
+            if (i == 1 && we.gaz > 0.05f)
+            {
+                float p = we.sprint ? mocSprint : moc;
+                float kadencja = Mathf.InverseLerp(15.5f, 12f, vWzdl);     // powyżej ok. 55 km/h nie da się dokręcić
+                wzdl += we.gaz * Mathf.Min(silaMax * (we.sprint ? 1.2f : 1f), p / Mathf.Max(1f, vWzdl)) * kadencja;
+                Pedaluje = kadencja > 0.02f;
+            }
+            if (i == 1 && cofanie) wzdl -= vWzdl > -1.4f ? 70f : 0;
+            float ham = cofanie ? 0 : we.hamulec * silaHamulca * (i == 0 ? 0.55f : 0.45f);
+            // Hamulec i postój: siła nie większa niż potrzebna do zatrzymania
+            if (we.gaz < 0.05f && !cofanie && Mathf.Abs(vWzdl) < 0.3f) ham = Mathf.Max(ham, 60f);
+            wzdl -= Mathf.Clamp(vWzdl * Masa * 0.4f / dt, -ham, ham);
+            float poprz = -vBok * sztywnoscBoczna;
+
+            // Koło tarcia: suma sił opony nie przekracza mi * N
+            Vector2 f = new Vector2(wzdl, poprz);
+            float max = tarcie * n;
+            if (f.magnitude > max) { f = f.normalized * max; if (Mathf.Abs(vBok) > 0.8f) Poslizg = true; }
+            Cialo.AddForceAtPosition(k.normalna * n + przod * f.x + bok * f.y, k.punkt);
+
+            k.obroty = vWzdl / R; k.kat += k.obroty * dt;
+            kola[i] = k;
+        }
+        // Korba: kręci się z przełożeniem przy pedałowaniu, inaczej ustawia się poziomo
+        if (Pedaluje) KatKorby += Mathf.Clamp(kola[1].obroty * 0.55f, 3f, 11f) * dt;
+        else KatKorby = Mathf.Lerp(KatKorby, Mathf.Round(KatKorby / Mathf.PI) * Mathf.PI, 1 - Mathf.Exp(-9f * dt));
+    }
+
+    /// <summary>Praca ciałem: moment utrzymujący pochylenie potrzebne w zakręcie.</summary>
+    void Rownowaga(float pr, Vector3 v)
+    {
+        Vector3 przod = transform.forward;
+        float stromo = Vector3.Angle(NormalnaPodloza, Vector3.up);
+        float przysp = pr * Mathf.Abs(pr) * Mathf.Tan(KatSkretu * Mathf.Deg2Rad) / 1.02f;
+        float pochyl = Mathf.Clamp(Mathf.Atan(przysp / 9.81f) * Mathf.Rad2Deg, -42f, 42f);
+        // Równowaga w zakręcie zależy od pionu, nie od kąta bandy; dopiero na ścianie rampy ciało ustawia się do niej prostopadle
+        Vector3 wZakrecie = Quaternion.AngleAxis(-pochyl, przod) * Vector3.ProjectOnPlane(Vector3.up, przod).normalized;
+        Vector3 doRampy = Vector3.ProjectOnPlane(NormalnaPodloza, przod).normalized;
+        Vector3 cel = Vector3.Slerp(wZakrecie, doRampy, Mathf.InverseLerp(38f, 58f, stromo));
+        float blad = Vector3.SignedAngle(transform.up, cel, przod) * Mathf.Deg2Rad;
+        float w = Vector3.Dot(Cialo.angularVelocity, przod);
+        // Wzmocnienie musi przewyższać moment wywracający m*g*h = 431 Nm/rad; siła zależy od docisku kół
+        float docisk = Mathf.Clamp01((kola[0].nacisk + kola[1].nacisk) / 260f);
+        Cialo.AddTorque(przod * (docisk * Mathf.Clamp(blad * 1500f - w * 260f, -1000f, 1000f)));
+
+        // Manual: odchylenie do tyłu z balansem na tylnym kole
+        Vector3 prawo = transform.right;
+        float wx = Vector3.Dot(Cialo.angularVelocity, prawo);
+        if (we.manual && kola[1].styk && pr > 1.5f)
+        {
+            float kat = 90f - Vector3.Angle(przod, NormalnaPodloza);        // uniesienie przodu
+            Cialo.AddTorque(prawo * Mathf.Clamp(-(24f - kat) * 26f - wx * 75f, -330f, 200f));
+        }
+        else if (kola[0].styk != kola[1].styk) Cialo.AddTorque(-prawo * wx * 14f);
+
+        if (Vector3.Angle(transform.up, NormalnaPodloza) > 68f && czasStyku > 0.1f) Rozbij(v);
+    }
+
+    /// <summary>W locie moment pędu zostaje; gracz dodaje ograniczony moment ciałem.</summary>
+    void SterowanieWPowietrzu()
+    {
+        Vector3 w = transform.InverseTransformDirection(Cialo.angularVelocity);
+        Vector3 zad = new Vector3(we.pochyl * 6.2f, we.skret * 5.6f, -we.beczka * 6f);
+        bool steruje = Mathf.Abs(we.pochyl) + Mathf.Abs(we.skret) + Mathf.Abs(we.beczka) > 0.15f;
+        Vector3 e;
+        if (steruje) e = (zad - w) * 5.5f;
+        else if (asysta && Przewidz(out var n, out var vl, out float tl))
+        {
+            Vector3 kier = Vector3.ProjectOnPlane(vl, n);
+            if (kier.magnitude < 1.5f) kier = Vector3.ProjectOnPlane(transform.forward, n);
+            Quaternion q = Quaternion.LookRotation(kier, n) * Quaternion.Inverse(transform.rotation);
+            if (q.w < 0) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+            q.ToAngleAxis(out float kat, out Vector3 os);
+            if (float.IsInfinity(os.x)) os = Vector3.up;
+            float szybko = Mathf.Clamp(kat * Mathf.Deg2Rad / Mathf.Max(0.18f, tl * 0.55f), 0, 7f);
+            e = (transform.InverseTransformDirection(os.normalized * szybko) - w) * 9f;
+        }
+        else e = -w * 1.2f;
+        e = Vector3.ClampMagnitude(e, 42f);
+        Cialo.AddRelativeTorque(Vector3.Scale(e, Cialo.inertiaTensor));
+    }
+
+    /// <summary>Tor balistyczny: gdzie i na jakie podłoże spadnie rower.</summary>
+    bool Przewidz(out Vector3 n, out Vector3 vl, out float t)
+    {
+        Vector3 p = transform.position + transform.up * 0.3f, v = Cialo.linearVelocity;
+        const float k = 0.06f;
+        for (t = 0; t < 3f; t += k)
+        {
+            Vector3 d = v * k + 0.5f * k * k * Physics.gravity;
+            if (Physics.Raycast(p, d.normalized, out var h, d.magnitude + 0.25f, maska, QueryTriggerInteraction.Ignore)
+                && h.normal.y > 0.12f) { n = h.normal; vl = v; return true; }
+            p += d; v += Physics.gravity * k;
+        }
+        n = Vector3.up; vl = v; return false;
+    }
+
+    /// <summary>Przy wylocie z niemal pionowej rampy jeździec odpycha się od krawędzi, by wrócić na łuk.</summary>
+    void WyjscieZQuartera(Vector3 v)
+    {
+        if (!asysta || Time.time - czasRampy > 0.3f || v.y < 2.2f) return;
+        Vector3 odRampy = Vector3.ProjectOnPlane(normalnaRampy, Vector3.up).normalized;
+        Cialo.AddForce(odRampy * (0.9f - Vector3.Dot(v, odRampy)), ForceMode.VelocityChange);
+    }
+
+    void Skok(float dt)
+    {
+        if (we.skok) Ladowanie = Mathf.MoveTowards(Ladowanie, 1, dt / 0.35f);
+        else
+        {
+            if (poprzSkok && Ladowanie > 0 && czasStyku > 0.03f)
+            {
+                Vector3 kier = (NormalnaPodloza * 0.6f + Vector3.up * 0.4f).normalized;
+                Cialo.AddForce(kier * (1.9f + 1.9f * Ladowanie), ForceMode.VelocityChange);
+            }
+            Ladowanie = Mathf.MoveTowards(Ladowanie, 0, dt / 0.12f);
+        }
+        poprzSkok = we.skok;
+    }
+
+    /// <summary>Zwraca true, gdy lądowanie kończy się upadkiem.</summary>
+    bool SprawdzLadowanie(Vector3 v)
+    {
+        Vector3 po = Vector3.ProjectOnPlane(v, NormalnaPodloza);
+        float przechyl = Vector3.Angle(Vector3.ProjectOnPlane(transform.up, transform.forward), Vector3.ProjectOnPlane(NormalnaPodloza, transform.forward));
+        float bokiem = Vector3.Angle(Vector3.ProjectOnPlane(transform.forward, NormalnaPodloza), po);
+        float uderzenie = -Vector3.Dot(v, NormalnaPodloza);
+        bool zle = przechyl > 48f || Vector3.Angle(transform.up, NormalnaPodloza) > 62f || uderzenie > 11.5f
+                   || (po.magnitude > 4.5f && bokiem > 52f && bokiem < 128f);
+        if (zle) Rozbij(v);
+        return zle;
+    }
+
+    void OnCollisionEnter(Collision c)
+    {
+        if (Rozbity) return;
+        float sila = c.impulse.magnitude / Masa;
+        bool wTulow = c.GetContact(0).thisCollider == tulow;
+        if (sila > (wTulow ? 2.0f : 4.2f)) Rozbij(predkoscPrzed);
+    }
+
+    public void Rozbij(Vector3 v)
+    {
+        if (Rozbity) return;
+        Rozbity = true;
+        tulow.enabled = false;
+        foreach (var c in kolizjeUpadku) c.enabled = true;
+        Cialo.mass = 13f;
+        Cialo.centerOfMass = new Vector3(0, 0.45f, 0.05f);
+        Cialo.inertiaTensor = new Vector3(2f, 1.8f, 1.1f);
+        Cialo.angularDamping = 0.6f;
+        Cialo.AddRelativeTorque(new Vector3(0, Random.Range(-1f, 1f), Random.value < .5f ? -4f : 4f), ForceMode.VelocityChange);
+        Ladowanie = 0;
+        Upadek?.Invoke(v);
+    }
+
+    public void Ustaw(Vector3 p, Quaternion q)
+    {
+        Rozbity = false;
+        tulow.enabled = true;
+        foreach (var c in kolizjeUpadku) c.enabled = false;
+        Cialo.mass = Masa;
+        Cialo.centerOfMass = new Vector3(0, 0.80f, 0);
+        Cialo.inertiaTensor = new Vector3(8.5f, 4.2f, 7f);
+        Cialo.angularDamping = 0.05f;
+        Cialo.position = p; Cialo.rotation = q;
+        transform.SetPositionAndRotation(p, q);
+        Cialo.linearVelocity = Cialo.angularVelocity = Vector3.zero;
+        KatSkretu = Ladowanie = CzasLotu = 0; lecial = false; poprzSkok = false; NormalnaPodloza = Vector3.up;
+        for (int i = 0; i < 2; i++) kola[i] = default;
+    }
+}
