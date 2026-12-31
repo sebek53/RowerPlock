@@ -12,8 +12,10 @@ Shader "Rower/Liscie"
         Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" }
         Cull Off
         CGPROGRAM
-        #pragma surface surf Lisc vertex:vert addshadow noforwardadd nolightmap nodynlightmap
+        #pragma surface surf Lisc vertex:vert addshadow noforwardadd nolightmap nodynlightmap nolppv noshadowmask novertexlights nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma multi_compile_instancing
+        // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
+        #pragma instancing_options forcemaxcount:250
         #pragma target 3.0
         sampler2D _MainTex; half _Odciecie; float _Wiatr;
         UNITY_INSTANCING_BUFFER_START(Props)

@@ -31,6 +31,7 @@ public class Jakosc : MonoBehaviour
     int nr; float okno; bool auto = true; readonly List<float> klatki = new List<float>();
     /// <summary>Trwa przygotowanie obrazu: ekran jest zasłonięty.</summary>
     public bool Rozgrzewka { get; private set; }
+    public int Postep { get; private set; }
 
     void Awake()
     {
@@ -54,13 +55,13 @@ public class Jakosc : MonoBehaviour
         yield return null; kam.GetComponent<Kamera>().enabled = false;
         var probki = Probki(kam.transform);
         // Poziomy 0, 1 i 2 używają tych samych shaderów, więc wystarczy obejrzeć jeden z nich
-        float koniec = Time.realtimeSinceStartup + 9;
-        for (int p = auto ? Mathf.Min(cel, 2) : cel; p <= cel; p++)
+        float koniec = Time.realtimeSinceStartup + 30; int od = auto ? Mathf.Min(cel, 2) : cel, ile = gra.starty.Length * 3;      // limit na wypadek zajętej karty graficznej
+        for (int p = od; p <= cel; p++)
         {
             Ustaw(p);
-            for (int i = 0; i < gra.starty.Length * 3 && Time.realtimeSinceStartup < koniec; i++)
+            for (int i = 0; i < ile && Time.realtimeSinceStartup < koniec; i++)
             {
-                Patrz(kam, gra, i / 3, i % 3 * 120); napisy.Odswiez();
+                Patrz(kam, gra, i / 3, i % 3 * 120); napisy.Odswiez(); Postep = 100 * ((p - od) * ile + i) / ((cel - od + 1) * ile);
                 yield return null;
             }
         }

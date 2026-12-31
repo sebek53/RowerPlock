@@ -7,8 +7,10 @@ Shader "Rower/Zdzbla"
         Tags { "RenderType"="Opaque" }
         Cull Off
         CGPROGRAM
-        #pragma surface surf Lambert vertex:vert
+        #pragma surface surf Lambert vertex:vert noforwardadd nolightmap nodynlightmap nolppv noshadowmask novertexlights nodirlightmap nometa exclude_path:deferred exclude_path:prepass
         #pragma multi_compile_instancing
+        // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
+        #pragma instancing_options forcemaxcount:250
         #pragma target 3.0
         fixed4 _Dol, _Gora; float _Zasieg; float4 _SrodekTrawy;
         struct Input { float h; float odc; float kwiat; };

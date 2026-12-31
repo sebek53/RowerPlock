@@ -292,7 +292,7 @@ public class Gra : MonoBehaviour
     void Zaslona()
     {
         if (!zaslona) { zaslona = Kolor(new Color(.08f, .125f, .17f)); napisZaslony = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Screen.height / 30 }; }
-        var r = new Rect(0, 0, Screen.width, Screen.height); GUI.DrawTexture(r, zaslona); GUI.Label(r, "Przygotowuję osiedle…", napisZaslony);
+        var r = new Rect(0, 0, Screen.width, Screen.height); GUI.DrawTexture(r, zaslona); GUI.Label(r, $"Przygotowuję osiedle: {jakosc.Postep}%", napisZaslony);
     }
     Texture2D zaslona; GUIStyle napisZaslony;
 
