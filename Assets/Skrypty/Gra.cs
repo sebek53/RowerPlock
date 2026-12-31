@@ -89,7 +89,7 @@ public class Gra : MonoBehaviour
 
     void Wejscie()
     {
-        if (Menu) { rower.we = default; return; }
+        if (Menu || jakosc.Rozgrzewka) { rower.we = default; return; }
         var w = new Polecenia
         {
             skret = Input.GetAxis("Horizontal"),
@@ -167,6 +167,7 @@ public class Gra : MonoBehaviour
     void OnGUI()
     {
         if (test != null && test.BezNapisow) return;
+        if (jakosc.Rozgrzewka) { Zaslona(); return; }
         if (duzy == null)
         {
             tlo = Kolor(new Color(0.03f, 0.05f, 0.08f, 0.62f)); pasek = Kolor(new Color(1f, 0.55f, 0.1f));
@@ -287,6 +288,13 @@ public class Gra : MonoBehaviour
             Cien(new Rect(e.x / s - 200, (Screen.height - e.y) / s - 40, 400, 40), z.Nick, tabliczka, Color.white);
         }
     }
+
+    void Zaslona()
+    {
+        if (!zaslona) { zaslona = Kolor(new Color(.08f, .125f, .17f)); napisZaslony = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Screen.height / 30 }; }
+        var r = new Rect(0, 0, Screen.width, Screen.height); GUI.DrawTexture(r, zaslona); GUI.Label(r, "Przygotowuję osiedle…", napisZaslony);
+    }
+    Texture2D zaslona; GUIStyle napisZaslony;
 
     static void Cien(Rect r, string t, GUIStyle s, Color k)
     {

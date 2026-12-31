@@ -1,5 +1,13 @@
 // WebSocket dla wersji przeglądarkowej: C# odpytuje kolejkę odebranych ramek
 mergeInto(LibraryManager.library, {
+  // 1, gdy przeglądarka rysuje kartą zintegrowaną albo procesorem
+  SlabaKarta: function () {
+    try {
+      var g = document.createElement('canvas').getContext('webgl2'), r = g.getExtension('WEBGL_debug_renderer_info');
+      var n = g.getParameter(r ? r.UNMASKED_RENDERER_WEBGL : g.RENDERER); var k = g.getExtension('WEBGL_lose_context'); if (k) k.loseContext();
+      return /NVIDIA|GeForce|RTX|GTX|Radeon (RX|Pro)|Apple M|Arc/i.test(n) ? 0 : 1;
+    } catch (e) { return 1; }
+  },
   // Rozdzielczość obrazu względem ekranu; mniejsza odciąża słabe karty graficzne
   UstawPiksele: function (ile) { Module.devicePixelRatio = Math.min(window.devicePixelRatio || 1, ile); },
   $Gniazda: { lista: [] },

@@ -12,7 +12,7 @@ Shader "Rower/Liscie"
         Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" }
         Cull Off
         CGPROGRAM
-        #pragma surface surf Lisc vertex:vert addshadow
+        #pragma surface surf Lisc vertex:vert addshadow noforwardadd nolightmap nodynlightmap
         #pragma multi_compile_instancing
         #pragma target 3.0
         sampler2D _MainTex; half _Odciecie; float _Wiatr;

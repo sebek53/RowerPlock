@@ -38,7 +38,12 @@ public class Napisy : MonoBehaviour
 
     void Update()
     {
-        if ((czas -= Time.deltaTime) > 0) return; czas = .3f; Vector3 k = kam.position;
+        if ((czas -= Time.deltaTime) > 0) return; czas = .3f; Odswiez();
+    }
+
+    public void Odswiez()
+    {
+        if (t == null) return; Vector3 k = kam.position;
         foreach (var x in t) { bool w = (x.p - k).sqrMagnitude < x.zasieg * x.zasieg; if (x.g.activeSelf != w) x.g.SetActive(w); }
     }
 }

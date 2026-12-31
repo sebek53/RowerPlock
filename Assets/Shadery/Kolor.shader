@@ -13,6 +13,7 @@ Shader "Rower/Kolor"
     }
     SubShader
     {
+        LOD 300
         Tags { "RenderType"="Opaque" }
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows vertex:vert
@@ -39,6 +40,39 @@ Shader "Rower/Kolor"
                 t *= lerp(fixed3(1.20, 1.00, 0.85), fixed3(0.85, 1.00, 0.95), e);
             }
             o.Albedo = t * i.kol.rgb * _Color.rgb; o.Smoothness = _Glossiness; o.Metallic = _Metallic; o.Emission = i.kol.rgb * _Emisja; o.Alpha = 1;
+        }
+        ENDCG
+    }
+    // Wersja dla słabszych kart: samo światło rozproszone
+    SubShader
+    {
+        LOD 100
+        Tags { "RenderType"="Opaque" }
+        CGPROGRAM
+        #pragma surface surf Lambert vertex:vert noforwardadd nolightmap nodynlightmap
+        #pragma multi_compile_instancing
+        #pragma target 3.0
+        sampler2D _MainTex; half _Glossiness, _Metallic, _Emisja, _Plamy; float _Skala; fixed4 _Color;
+        struct Input { float3 worldPos; float3 nor; fixed4 kol; };
+        void vert(inout appdata_full v, out Input o)
+        {
+            UNITY_INITIALIZE_OUTPUT(Input, o);
+            o.nor = UnityObjectToWorldNormal(v.normal); o.kol = v.color; o.kol.rgb = GammaToLinearSpace(v.color.rgb);
+        }
+        void surf(Input i, inout SurfaceOutput o)
+        {
+            float3 a = abs(i.nor);
+            float2 uv = a.y > a.x && a.y > a.z ? i.worldPos.xz : a.x > a.z ? i.worldPos.zy : i.worldPos.xy;
+            fixed3 t = tex2D(_MainTex, uv * _Skala).rgb;
+            if (_Plamy > 0)
+            {
+                // Dwie skale tej samej tekstury ukrywają powtarzanie się trawnika
+                fixed3 d = tex2D(_MainTex, uv.yx * _Skala * 0.13).rgb;
+                t = lerp(t, t * d * 1.8, _Plamy);
+                fixed e = saturate(tex2D(_MainTex, uv * _Skala * 0.021 + 0.37).r * 2.4 - 0.8);
+                t *= lerp(fixed3(1.20, 1.00, 0.85), fixed3(0.85, 1.00, 0.95), e);
+            }
+            o.Albedo = t * i.kol.rgb * _Color.rgb; o.Emission = i.kol.rgb * _Emisja; o.Alpha = 1;
         }
         ENDCG
     }

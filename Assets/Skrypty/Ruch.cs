@@ -6,11 +6,12 @@ public class Ruch : MonoBehaviour
 {
     public Vector3[] trasa; public float start, predkosc = 11f, promien = 0.31f, dlugosc = 4.3f;
     public Transform[] kola; public Transform gracz;
+    int krok; float wolno = 99;
     float[] odc; float s, v, obrot; Rigidbody rb;
 
     void Awake()
     {
-        rb = GetComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.Interpolate;
+        krok = transform.GetSiblingIndex(); rb = GetComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.Interpolate;
         odc = new float[trasa.Length];
         for (int i = 1; i < trasa.Length; i++) odc[i] = odc[i - 1] + Vector3.Distance(trasa[i - 1], trasa[i]);
         s = Mathf.Repeat(start, odc[odc.Length - 1]); v = predkosc;
@@ -34,8 +35,8 @@ public class Ruch : MonoBehaviour
         // Przeszkoda przed maską
         Vector3 oko = transform.position + Vector3.up * 0.7f + transform.forward * (dlugosc * 0.5f + 0.7f);
         float droga = 3f + v * v / 9f;
-        if (Physics.SphereCast(oko, 0.6f, transform.forward, out var h, droga, (1 << 8) | (1 << 9) | (1 << 10), QueryTriggerInteraction.Ignore) && h.rigidbody != rb)
-            cel = Mathf.Min(cel, Mathf.Max(0, (h.distance - 2f) * 1.2f));
+        if (++krok % 10 == 0) wolno = Physics.SphereCast(oko, 0.6f, transform.forward, out var h, droga, (1 << 8) | (1 << 9) | (1 << 10), QueryTriggerInteraction.Ignore) && h.rigidbody != rb ? Mathf.Max(0, (h.distance - 2f) * 1.2f) : 99;
+        cel = Mathf.Min(cel, wolno);
         v = Mathf.MoveTowards(v, cel, (cel < v ? 7.5f : 2.5f) * dt);
         s += v * dt;
         if (s > odc[odc.Length - 1] - 1) { s = 1; rb.position = Punkt(s); transform.position = rb.position; }
