@@ -115,7 +115,8 @@ public class Rower : Jazda
         // Skręt kierownicy ograniczony tak, by nie przekroczyć przyczepności
         const float rozstaw = 1.02f;
         float maxKat = Mathf.Min(Dane.katMax, Mathf.Atan(0.72f * 9.81f * rozstaw / Mathf.Max(0.5f, pr * pr)) * Mathf.Rad2Deg);
-        KatSkretu = Mathf.MoveTowards(KatSkretu, ziemia ? we.skret * maxKat : we.skret * 12f, (ziemia ? 130f : 200f) * dt);
+        float korekta = TrzymajKierunek(pr, rozstaw, dt);
+        KatSkretu = Mathf.MoveTowards(KatSkretu, ziemia ? Mathf.Clamp(we.skret * maxKat + korekta, -maxKat, maxKat) : we.skret * 12f, (ziemia ? 130f : 200f) * dt);
 
         SilyKol(dt, pr);
         if (ziemia) Rownowaga(pr, v); else SterowanieWPowietrzu();
@@ -127,6 +128,35 @@ public class Rower : Jazda
         float cel = Mathf.Clamp01((kola[0].ugiecie + kola[1].ugiecie) * 0.5f / 0.24f) + Ladowanie * 0.7f + (ziemia ? 0 : 0.25f);
         Przysiad = Mathf.Lerp(Przysiad, Mathf.Clamp01(cel), 1 - Mathf.Exp(-18f * dt));
     }
+
+    /// <summary>
+    /// Bez wciśniętego skrętu jeździec sam trzyma obrany kierunek: lekko kontruje kierownicą,
+    /// gdy pochyłość albo krawężnik obraca pojazd. Zwraca poprawkę kąta kierownicy w stopniach.
+    /// </summary>
+    float TrzymajKierunek(float pr, float rozstaw, float dt)
+    {
+        const float maxOdchylka = 25f, maxPochylosc = 30f;
+        bool skreca = Mathf.Abs(we.skret) > 0.05f;
+        czasProsto = skreca ? 0 : czasProsto + dt;
+        // Na ścianach ramp, w dłuższym locie i podczas skręcania kierunek wybiera gracz albo rampa
+        if (skreca || CzasLotu > 0.3f || Vector3.Angle(NormalnaPodloza, Vector3.up) > maxPochylosc) { maKierunek = false; return 0; }
+        if (!NaZiemi) return 0;
+
+        float kat = Mathf.Atan2(transform.forward.x, transform.forward.z) * Mathf.Rad2Deg;
+        float obrot = Vector3.Dot(Cialo.angularVelocity, transform.up);
+        // Po puszczeniu skrętu kierunek ustala się dopiero, gdy zakręt wygaśnie
+        bool zakretTrwa = !maKierunek && czasProsto < 0.4f && Mathf.Abs(obrot) > 0.15f;
+        if (zakretTrwa) return 0;
+        float blad = Mathf.DeltaAngle(kat, kierunek);
+        // Duża odchyłka to odbicie od przeszkody: nowy kierunek zamiast wracania na siłę
+        if (!maKierunek || Mathf.Abs(blad) > maxOdchylka) { kierunek = kat; maKierunek = true; blad = 0; }
+        if (Mathf.Abs(pr) < 0.4f) return 0;
+
+        float zadanyObrot = blad * Mathf.Deg2Rad * 4f - obrot * 0.3f;
+        float ster = Mathf.Atan(zadanyObrot * rozstaw / Mathf.Max(1f, Mathf.Abs(pr))) * Mathf.Rad2Deg * Mathf.Sign(pr);
+        return Mathf.Clamp(ster, -12f, 12f);
+    }
+    float kierunek, czasProsto; bool maKierunek;
 
     /// <summary>Szuka najgłębszego styku obwodu koła promieniami w jego płaszczyźnie.</summary>
     void ZnajdzStyki()
@@ -344,7 +374,7 @@ public class Rower : Jazda
         Cialo.position = p; Cialo.rotation = q;
         transform.SetPositionAndRotation(p, q);
         Cialo.linearVelocity = Cialo.angularVelocity = Vector3.zero;
-        KatSkretu = Ladowanie = CzasLotu = 0; lecial = false; poprzSkok = false; NormalnaPodloza = Vector3.up;
+        KatSkretu = Ladowanie = CzasLotu = 0; lecial = false; poprzSkok = false; maKierunek = false; NormalnaPodloza = Vector3.up;
         for (int i = 0; i < 2; i++) kola[i] = default;
     }
 }

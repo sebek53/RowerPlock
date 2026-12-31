@@ -17,6 +17,7 @@ public class Test
         (koniec, zrzuty) = n switch
         {
             "trzymaj" => (7f, new[] { 4f }),
+            "prosto" => (OdcinekProsto * g.starty.Length, new[] { 4f }),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
             "ulica" => (9f, new[] { 0.6f, 3f, 5.5f, 7f }),
             "wieza" => (9f, new[] { 0.5f, 2.2f, 2.8f, 3.1f, 3.4f, 3.8f, 4.4f }),
@@ -101,6 +102,7 @@ public class Test
                 w.gaz = t < 6.5f ? 1 : 0; w.hamulec = t > 7.2f ? 1 : 0; w.skok = t > 3.6f && t < 4f; w.manual = t > 5 && t < 6.4f;
                 break;
             case "trzymaj": w.gaz = w.pochyl = t < 5.5f ? 1 : 0; g.OdblokujTriki(ref w, w.pochyl, 0); break;
+            case "prosto": Prosto(ref w); break;
             case "skret": w.gaz = t < 8 ? 0.6f : 0; w.skret = t < 2 ? 0 : t < 5 ? 1 : -1; break;
             case "osiedle": w.gaz = 1; w.sprint = t > 8; w.skret = Mathf.Sin(t * .9f) * .12f; w.skok = t > 11 && t < 11.4f; break;
             case "siec": w.gaz = t > 3 ? .8f : 0; w.skret = t > 5 ? (Arg("-nick", "") == "A" ? 1 : .8f) : 0; w.skok = Mathf.Repeat(t, 4) < .4f; break;
@@ -116,6 +118,18 @@ public class Test
         }
         return w;
     }
+    /// <summary>Z każdego miejsca startu rusza na wprost bez dotykania skrętu i mierzy, o ile pojazd zboczył.</summary>
+    void Prosto(ref Polecenia w)
+    {
+        int nr = Mathf.Min(g.starty.Length - 1, (int)(t / OdcinekProsto)); float tu = t - nr * OdcinekProsto;
+        if (nr != odcinek) { odcinek = nr; g.Teleport(nr); katStartu = r.transform.eulerAngles.y; startProsto = r.transform.position; logProsto = 0; }
+        w.gaz = tu > 0.5f ? 1 : 0;
+        if (tu < logProsto) return;
+        logProsto += 1;
+        Vector3 d = Quaternion.Euler(0, -katStartu, 0) * (r.transform.position - startProsto);
+        Debug.Log($"[TEST prosto] PROSTO miejsce={nr} t={tu:0} v={r.Predkosc:0.0} kat={Mathf.DeltaAngle(katStartu, r.transform.eulerAngles.y):0.0} bok={d.x:0.00} dal={d.z:0.0} pochylosc={Vector3.SignedAngle(Vector3.up, Vector3.ProjectOnPlane(r.NormalnaPodloza, r.transform.forward), r.transform.forward):0.0} ster={r.KatSkretu:0.0} ziemia={r.NaZiemi}");
+    }
+    const float OdcinekProsto = 7; int odcinek = -1; float katStartu, logProsto; Vector3 startProsto;
     float obrot;
     public bool BezNapisow => nazwa == "widoki" || nazwa == "bok" || Arg("-czysto", "") != "";
     public bool Reczny => nazwa == "klawisze";

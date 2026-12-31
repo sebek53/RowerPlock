@@ -753,12 +753,12 @@ def main():
     wej = [U(q.x, q.y, z_terenu(*q) + PODN) for q in wejscia]
     maska[max(0, int((SY0 - MASKA_Y0) * 2)):int((SY1 - MASKA_Y0) * 2), int((SX0 - MASKA_X0) * 2):int((SX1 - MASKA_X0) * 2)] = False
     def start(nazwa, cel, rodzaje, kat):
-        """Najbliższy punkt ulicy lub alei danego rodzaju."""
+        """Najbliższy punkt ulicy lub alei danego rodzaju; kat to kierunek wzdłuż tej drogi."""
         naj = min((((V(q) - V(cel)).length, q) for l in D["linie"] if l["rodzaj"] in rodzaje or "aleja" in rodzaje and l["aleja"] for q in l["p"]), key=lambda e: e[0])[1]
         return dict(nazwa=nazwa, p=U(*naj, z_terenu(*naj) + .3), kat=kat)
     na = lambda x, y: KADR[0] + (KADR[1] - KADR[0]) * x / 1920 + (KADR[3] - KADR[0]) * y / 1440          # piksele podglądu
-    starty = [start("Aleja spacerowa", na(745, 640), ("aleja",), 0), start("Skwer z fontanną", na(455, 610), ("footway",), 180),
-              start("Wieżowce przy al. Kobylińskiego", na(1010, 940), ("service", "living_street", "residential"), 90), start("Kościuszkowskie bloki, ul. Hermana", na(330, 645), ("living_street", "service", "residential"), 90)]
+    starty = [start("Aleja spacerowa", na(745, 640), ("aleja",), 356), start("Skwer z fontanną", na(455, 610), ("footway",), 327),
+              start("Wieżowce przy al. Kobylińskiego", na(1010, 940), ("service", "living_street", "residential"), 272), start("Kościuszkowskie bloki, ul. Hermana", na(330, 645), ("living_street", "service", "residential"), 181)]
     starty[3]["nazwa"] = "Ulica Hermana"
     np.packbits(maska, axis=None, bitorder="little").tofile(CEL / "maska_trawy.bytes")
     (CEL / "osiedle.json").write_text(json.dumps(dict(
