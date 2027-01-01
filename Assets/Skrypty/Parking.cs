@@ -29,6 +29,20 @@ public class Parking : MonoBehaviour
         return Color.HSVToRGB(h, barwny ? Mathf.Min(.9f, s * 1.9f) : s * .5f, barwny ? v * .72f : v).linear;
     }
 
+    int alarm = -1; float alarmDo, sygnal;
+
+    /// <summary>Zaparkowane auto w tym miejscu włącza alarm. Zwraca false, gdy żadne tu nie stoi.</summary>
+    public bool Alarm(Vector3 p, float zapas = .15f)
+    {
+        for (int i = 0; i < auta.Length; i++)
+        {
+            if ((auta[i].p - p).sqrMagnitude > 36) continue; var b = modele[auta[i].typ * Poziomy].bounds; b.Expand(2 * zapas); if (!b.Contains(auta[i].m.inverse.MultiplyPoint3x4(p))) continue;
+            alarm = i; alarmDo = Time.time + 7; return true;
+        }
+        return false;
+    }
+    void Update() { if (alarm < 0 || Time.time < sygnal) return; if (Time.time > alarmDo) { alarm = -1; return; } sygnal = Time.time + .8f; Dzwiek.Graj("klakson", auta[alarm].p + Vector3.up, .5f, 1.25f); }
+
     void LateUpdate()
     {
         GeometryUtility.CalculateFrustumPlanes(kam, stozek);

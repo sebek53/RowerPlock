@@ -21,7 +21,7 @@ public class Pojazd
 }
 
 /// <summary>Co gracz na piechotę robi rękami lub nogą.</summary>
-public enum Akcja : byte { Brak, Zamach, Rzut, ZamachNoga, Kop, Wspinanie }
+public enum Akcja : byte { Brak, Zamach, Rzut, ZamachNoga, Kop, Wspinanie, Telefon }
 
 /// <summary>Stan gracza na piechotę potrzebny do animacji.</summary>
 public struct Chod { public float predkosc, postep; public bool wLocie, trzyma; public Akcja akcja; public Vector3 pilka; }
@@ -54,6 +54,9 @@ public abstract class Jazda : MonoBehaviour
     public abstract float Predkosc { get; }
     public abstract Vector3 PredkoscKatowa { get; }
     public abstract Vector3 PredkoscLiniowa { get; }
+    /// <summary>Okrzyk pokazywany nad głową.</summary>
+    public string Dymek => Time.time < dymekDo ? dymek : ""; string dymek; float dymekDo;
+    public void Powiedz(string s, float czas = 2.2f) { dymek = s; dymekDo = Time.time + czas; }
     public event System.Action<Vector3> Upadek;         // prędkość w chwili upadku
     protected void ZglosUpadek(Vector3 v) => Upadek?.Invoke(v);
 }

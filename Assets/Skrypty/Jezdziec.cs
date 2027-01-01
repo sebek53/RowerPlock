@@ -114,11 +114,11 @@ public class Jezdziec : MonoBehaviour
 
     void LateUpdate()
     {
-        float dt = Time.deltaTime; if (!modelRoweru) { Ozyw(dt); Idac(dt); return; }
+        float dt = Time.deltaTime; if (!modelRoweru) { if (lezy) return; Ozyw(dt); Idac(dt); Wstawaj(dt); return; }
         // Koła na powierzchni: ciało fizyczne ugina się, model roweru zostaje na ziemi
         float up = rower.Rozbity ? 0 : rower.kola[0].ugiecie, ut = rower.Rozbity ? 0 : rower.kola[1].ugiecie;
         float sr = Mathf.Lerp(ut, up, 0.42f / 1.02f), pochyl = Mathf.Atan2(ut - up, 1.02f) * Mathf.Rad2Deg;
-        float gl = 1 - Mathf.Exp(-35f * dt);
+        float gl = 1 - Mathf.Exp(-35f * dt); if (lezy) return;      // pieszy gracz obalony przez policjanta
         Ozyw(dt);
         // Nacisk lewą nogą pochyla rower w prawo; na postoju rower opiera się na prawej nodze jeźdźca
         float buja = typ != Typ.Rower ? 0 : -9 * podparcie - (rower.Pedaluje ? Mathf.Sin(rower.KorbaObrazu) * Mathf.Lerp(1.2f, 6, wstaje) : 0); bujanie = Mathf.Lerp(bujanie, buja, 1 - Mathf.Exp(-14 * dt));
@@ -397,6 +397,7 @@ public class Jezdziec : MonoBehaviour
                 if (!nisko) { cel = ch.pilka + baza.TransformDirection(new Vector3(zn * .135f, -.02f, -.03f)); lokiec = new Vector3(zn * .8f, -.8f, -.2f); }
                 else if (s == "R") { cel = baza.position + baza.right * .30f + baza.forward * .30f + Vector3.up * Mathf.Max(.74f, ch.pilka.y - baza.position.y + .13f); lokiec = new Vector3(.6f, -.3f, -1); }
             }
+            else if (ch.akcja == Akcja.Telefon && s == "R") { cel = kosci["Glowa"].t.position + baza.TransformDirection(new Vector3(.125f, .03f, .05f)) * Skala; lokiec = new Vector3(.8f, -1, .15f); }
             else if (rzut && s == "R")
             {
                 Vector3 tyl = new Vector3(.62f, .35f, -.72f), gora = new Vector3(.25f, 1, .25f), przod = new Vector3(-.05f, -.25f, 1); float dl = Mathf.Lerp(zgiecie, .80f, zam);
@@ -456,7 +457,7 @@ public class Jezdziec : MonoBehaviour
     {
         t.gameObject.layer = 9;
         var rb = t.gameObject.AddComponent<Rigidbody>();
-        rb.mass = masa; rb.linearVelocity = v + Vector3.Cross(rower.PredkoscKatowa, t.position - modelRoweru.position) * .7f + Random.insideUnitSphere * 0.3f;
+        rb.mass = masa; rb.linearVelocity = v + Vector3.Cross(rower.PredkoscKatowa, t.position - (modelRoweru ? modelRoweru : transform).position) * .7f + Random.insideUnitSphere * 0.3f;
         rb.angularVelocity = rower.PredkoscKatowa * 0.5f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -519,6 +520,28 @@ public class Jezdziec : MonoBehaviour
         foreach (var t in postac.GetComponentsInChildren<Transform>(true))
             if (kosci.TryGetValue(t.name, out var k) && k.t == t && t != postac)
                 t.SetPositionAndRotation(postac.TransformPoint(k.poz), postac.rotation * k.obr);
+    }
+
+    // ------------------------------------------------------------ przechodnie: upadek i płynne wstawanie
+
+    bool lezy; float wstawanie = 1; Vector3 miednicaPoz; Quaternion miednicaObr; readonly Dictionary<Transform, Quaternion> lezenie = new Dictionary<Transform, Quaternion>();
+    public bool Lezy => lezy;
+    public Transform PrawaDlon => kosci["Dlon.R"].t;
+    public void Przewroc(Vector3 v) { if (lezy) return; lezy = true; Rozpadnij(v); }
+    /// <summary>Kierunek, w którym leży głowa.</summary>
+    public float KatLezenia { get { Vector3 d = kosci["Glowa"].t.position - kosci["Miednica"].t.position; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; } }
+
+    /// <summary>Kończy ragdoll; poza leżąca przechodzi w stojącą w ciągu sekundy.</summary>
+    public void Podnies()
+    {
+        if (!lezy) return; lezenie.Clear(); foreach (var k in kosci.Values) if (k.t != postac) lezenie[k.t] = k.t.localRotation;
+        var m = kosci["Miednica"].t; miednicaPoz = m.position; miednicaObr = m.rotation; Wstan(); lezy = false; wstawanie = 0;
+    }
+    void Wstawaj(float dt)
+    {
+        if (wstawanie >= 1) return; wstawanie = Mathf.Min(1, wstawanie + dt / 1.1f); float u = Mathf.SmoothStep(0, 1, wstawanie); var m = kosci["Miednica"].t;
+        Vector3 p = m.position; Quaternion q = m.rotation; foreach (var x in lezenie) if (x.Key != m) x.Key.localRotation = Quaternion.Slerp(x.Value, x.Key.localRotation, u);
+        m.SetPositionAndRotation(Vector3.Lerp(miednicaPoz, p, u), Quaternion.Slerp(miednicaObr, q, u));
     }
 
     public Vector3 PozycjaCiala => kosci["Klatka"].t.position;

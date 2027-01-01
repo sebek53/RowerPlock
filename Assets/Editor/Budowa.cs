@@ -68,9 +68,9 @@ public static class Budowa
         QualitySettings.skinWeights = SkinWeights.FourBones;
         var tm = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
         var w = tm.FindProperty("layers");
-        w.GetArrayElementAtIndex(8).stringValue = "Rower"; w.GetArrayElementAtIndex(9).stringValue = "Ragdoll"; w.GetArrayElementAtIndex(10).stringValue = "Auta"; w.GetArrayElementAtIndex(11).stringValue = "Pilki"; w.GetArrayElementAtIndex(12).stringValue = "Kamienie";
+        w.GetArrayElementAtIndex(8).stringValue = "Rower"; w.GetArrayElementAtIndex(9).stringValue = "Ragdoll"; w.GetArrayElementAtIndex(10).stringValue = "Auta"; w.GetArrayElementAtIndex(11).stringValue = "Pilki"; w.GetArrayElementAtIndex(12).stringValue = "Kamienie"; w.GetArrayElementAtIndex(14).stringValue = "Szyby";
         tm.ApplyModifiedPropertiesWithoutUndo();
-        Physics.IgnoreLayerCollision(8, 9, true); Physics.IgnoreLayerCollision(8, 12, true);
+        Physics.IgnoreLayerCollision(8, 9, true); Physics.IgnoreLayerCollision(8, 12, true); for (int i = 0; i < 32; i++) Physics.IgnoreLayerCollision(14, i, true);      // szyby służą tylko do sprawdzania trafień
         Physics.defaultSolverIterations = 10; Physics.defaultSolverVelocityIterations = 4;
     }
 
@@ -146,7 +146,8 @@ public static class Budowa
             var m = NowyMaterial($"{n}_{c}", "Rower/Postac"); m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{c}.png"); m.SetTexture("_Normalna", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{c}_n.png")); m.SetFloat("_Skora", c == "glowa" ? 1 : 0);
         }
         NowyMaterial("Kask", "Standard").color = new Color(.07f, .075f, .085f); mat["Kask"].SetFloat("_Glossiness", .62f);
-        NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); NowyMaterial("O_Auto", "Rower/Auto"); NowyMaterial("Ekran", "Rower/Ekran"); AssetDatabase.SaveAssets();
+        NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); NowyMaterial("O_Auto", "Rower/Auto"); NowyMaterial("Ekran", "Rower/Ekran"); NowyMaterial("Kanal", "Rower/Kanal"); NowyMaterial("Duch", "Rower/Duch"); NowyMaterial("Cienie", "Rower/Cienie"); NowyMaterial("Iskry", "Rower/Iskry").SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Tekstury/chmury.png"));
+        mat["O_Zdzbla"].SetColor("_Dol", new Color(.25f, .29f, .12f)); mat["O_Zdzbla"].SetColor("_Gora", new Color(.50f, .55f, .27f)); NowyMaterial("Kogut", "Rower/Kolor").SetFloat("_Glossiness", .7f); AssetDatabase.SaveAssets();
     }
 
     static Material NowyMaterial(string n, string shader)
@@ -210,6 +211,7 @@ public static class Budowa
             var g = new GameObject(kv.Key); g.transform.SetParent(osiedle.transform); g.isStatic = true; GameObjectUtility.SetStaticEditorFlags(g, 0);
             if (typ == "K") { g.AddComponent<MeshCollider>().sharedMesh = kv.Value; continue; }
             g.AddComponent<MeshFilter>().sharedMesh = kv.Value; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat["O_" + typ];
+            if (typ == "Szyba") { var sz = new GameObject("Szyby_trafienia") { layer = 14 }; sz.transform.SetParent(g.transform); sz.AddComponent<MeshCollider>().sharedMesh = kv.Value; }
             r.shadowCastingMode = bezCienia.Contains(typ) ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
@@ -282,7 +284,7 @@ public static class Budowa
         var kg = new GameObject("Kamera") { tag = "MainCamera" };
         var kam = kg.AddComponent<Camera>(); kam.farClipPlane = 900; kam.nearClipPlane = .08f; kam.allowHDR = false;
         var eg = new GameObject("Ekran"); var ek = eg.AddComponent<Camera>(); ek.clearFlags = CameraClearFlags.SolidColor; ek.backgroundColor = Color.black; ek.cullingMask = 0; ek.depth = 10; ek.allowMSAA = ek.allowHDR = false;
-        var ekran = eg.AddComponent<Ekran>(); ekran.swiat = kam; ekran.material = mat["Ekran"];
+        var ekran = eg.AddComponent<Ekran>(); ekran.swiat = kam; ekran.material = mat["Ekran"]; ekran.cienie = mat["Cienie"]; ekran.slonce = sl;
         kg.AddComponent<AudioListener>(); var k = kg.AddComponent<Kamera>(); k.rower = rower; k.jezdziec = jez; k.pieszy = pieszy;
         new GameObject("Dzwiek").AddComponent<Dzwiek>().rower = rower;
         var gra = new GameObject("Gra").AddComponent<Gra>();
@@ -295,7 +297,36 @@ public static class Budowa
         var gol = zg.AddComponent<Golebie>(); gol.rower = rower; gol.pieszy = pieszy; gol.json = zycie; gol.tulow = Nowa(Siatki.Golab()); gol.skrzydlo = Nowa(Siatki.Skrzydlo()); gol.material = mat["O_Auto"];
         var czl = new GameObject("Wzor_przechodnia"); var przechodzien = czl.AddComponent<Przechodzien>(); var jp = czl.AddComponent<Jezdziec>(); jp.rower = przechodzien; jp.postacie = new[] { "Chlopiec", "Dziewczyna" }.Select(n => Wstaw(n + "_przechodzien", czl.transform).transform).ToArray();
         foreach (var a in czl.GetComponentsInChildren<Animator>()) UnityEngine.Object.DestroyImmediate(a); czl.SetActive(false);
-        var prz = zg.AddComponent<Przechodnie>(); prz.rower = rower; prz.pieszy = pieszy; prz.json = zycie; prz.wzor = przechodzien;
+        var prz = zg.AddComponent<Przechodnie>(); prz.rower = rower; prz.pieszy = pieszy; prz.json = zycie; prz.wzor = przechodzien; prz.telefon = Nowa(Siatki.Telefon()); prz.material = mat["O_Auto"];
+        var nie = zg.AddComponent<Niespodzianki>(); nie.kupa = Nowa(Siatki.Kupa()); nie.kretowisko = Nowa(Siatki.Kretowisko()); nie.material = mat["O_Auto"]; nie.json = zycie; nie.rower = rower; nie.pieszy = pieszy; nie.gra = gra; gra.niespodzianki = nie;
+        var pet = new GameObject("Petardy"); pet.AddComponent<MeshFilter>(); var rp = pet.AddComponent<MeshRenderer>(); rp.sharedMaterial = mat["Iskry"]; rp.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rp.receiveShadows = false;
+        var petardy = pet.AddComponent<Petardy>(); petardy.siatka = Nowa(Siatki.Petarda()); petardy.material = mat["O_Auto"]; petardy.iskry = mat["Iskry"]; petardy.gra = gra; petardy.rower = rower; petardy.pieszy = pieszy; petardy.przechodnie = prz; petardy.golebie = gol; petardy.kamienie = kamienie; petardy.parking = pk; pieszy.petardy = petardy;
+        // Policja: radiowóz i dwoje policjantów
+        var opisR = os.auta.First(a => a.nazwa == "kombi"); var rw = Auto(opisR); rw.name = "Radiowoz"; var radiowoz = rw.AddComponent<Radiowoz>(); radiowoz.napisy = Shader.Find("Rower/Napis"); radiowoz.promien = opisR.r; radiowoz.dlugosc = opisR.l; radiowoz.rozstaw = opisR.osie[0] - opisR.osie[1];
+        radiowoz.nadwozie = rw.transform.Find("Nadwozie"); radiowoz.kola = rw.GetComponentsInChildren<Transform>().Where(x => x.name == "Kolo").ToArray();
+        GameObject Dodatek(string n, Mesh m, string mt, Transform rodzic, Vector3 p) { var g = new GameObject(n) { layer = rodzic.gameObject.layer }; g.transform.SetParent(rodzic, false); g.transform.localPosition = p; g.AddComponent<MeshFilter>().sharedMesh = m; g.AddComponent<MeshRenderer>().sharedMaterial = mat[mt]; return g; }
+        Dodatek("Pas", Nowa(Siatki.Pas(siatki["Auto_kombi_jazda"], .74f, .88f, -2.05f, 1.95f)), "O_Auto", radiowoz.nadwozie, Vector3.zero); Dodatek("Belka", Nowa(Siatki.Belka()), "O_Auto", radiowoz.nadwozie, new Vector3(0, opisR.h - .03f, -.15f));
+        var klosz = Nowa(Siatki.Klosz()); radiowoz.lampy = new[] { -1, 1 }.Select(z => Dodatek("Kogut", klosz, "Kogut", radiowoz.nadwozie, new Vector3(z * .34f, opisR.h + .02f, -.15f)).GetComponent<Renderer>()).ToArray();
+        var policja = new GameObject("Policja").AddComponent<Policja>(); var czapka = Nowa(Siatki.Czapka());
+        policja.ludzie = new[] { 0, 1 }.Select(i =>
+        {
+            var g = new GameObject("Policjant" + i) { layer = 8 }; g.transform.SetParent(policja.transform); g.AddComponent<CharacterController>(); var pol = g.AddComponent<Policjant>(); var jz = g.AddComponent<Jezdziec>(); jz.rower = pol; jz.postacie = new[] { "Chlopiec", "Dziewczyna" }.Select(n => Wstaw(n + "_przechodzien", g.transform).transform).ToArray();
+            foreach (var a in g.GetComponentsInChildren<Animator>()) UnityEngine.Object.DestroyImmediate(a);
+            // Czapka na czubku głowy; rozmiar głowy mierzony z wierzchołków
+            foreach (var po in jz.postacie)
+            {
+                var sm = po.GetComponentInChildren<SkinnedMeshRenderer>(true); var si = new Mesh(); sm.BakeMesh(si, true); var wsp = si.vertices.Select(x => sm.transform.TransformPoint(x)).ToArray(); float czubek = wsp.Max(x => x.y);
+                var b = new Bounds(wsp.First(x => x.y > czubek - .12f), Vector3.zero); foreach (var x in wsp) if (x.y > czubek - .12f) b.Encapsulate(x); var gl = po.GetComponentsInChildren<Transform>(true).First(x => x.name == "Glowa"); var cz = Dodatek("Czapka", czapka, "O_Auto", po, Vector3.zero); cz.transform.SetPositionAndRotation(new Vector3(b.center.x, b.max.y - .085f, b.max.z - .105f), Quaternion.Euler(-4, 0, 0)); cz.transform.localScale = new Vector3(b.extents.x / .082f, 1, .92f); cz.transform.SetParent(gl, true);
+                Debug.Log($"[BUDOWA] czapka: glowa {b.min:0.000} {b.max:0.000} glowa {gl.position:0.000}");
+            }
+            g.transform.localScale = Vector3.one * 1.22f; g.SetActive(false); return pol;
+        }).ToArray();
+        policja.rower = rower; policja.jezdziec = jez; policja.pieszy = pieszy; policja.gra = gra; policja.przechodnie = prz; policja.json = zycie; policja.radiowoz = radiowoz; petardy.policja = policja; prz.policja = policja; gra.policja = policja; gra.przechodnie = prz; kamienie.policja = policja; kamienie.przechodnie = prz; kamienie.parking = pk; kamienie.pekniecie = Nowa(Siatki.Pekniecie());
+        // Kanały, krzaki i budowanie baz
+        var kanaly = new GameObject("Kanaly").AddComponent<Kanaly>(); kanaly.pieszy = pieszy; kanaly.kamera = k; kanaly.gra = gra; kanaly.json = zycie; kanaly.wlaz = Nowa(Siatki.Wlaz()); kanaly.obrecz = Nowa(Siatki.Obrecz()); kanaly.dziura = Nowa(Siatki.Dziura()); kanaly.szczebel = Nowa(Siatki.Szczebel());
+        kanaly.material = mat["O_Auto"]; kanaly.kanal = mat["Kanal"]; kanaly.napisy = Shader.Find("Rower/Napis"); kanaly.slonce = sl; pieszy.kanaly = kanaly; gra.kanaly = kanaly;
+        var krzaki = zg.AddComponent<Krzaki>(); krzaki.json = zycie; krzaki.las = las; krzaki.rower = rower; krzaki.pieszy = pieszy; pieszy.krzaki = krzaki; policja.krzaki = krzaki;
+        var bazy = new GameObject("Bazy").AddComponent<Bazy>(); bazy.pieszy = pieszy; bazy.gra = gra; bazy.json = zycie; bazy.material = mat["O_Auto"]; bazy.duch = mat["Duch"]; bazy.siatki = Enumerable.Range(0, Bazy.Elementy.Length).Select(i => Nowa(Siatki.ElementBazy(i))).ToArray(); bazy.lezace = Enumerable.Range(0, 5).Select(i => Nowa(Siatki.Znalezisko(i))).ToArray(); pieszy.bazy = bazy; gra.bazy = bazy;
         // Najpierw miejsca na osiedlu, potem skatepark, wieża i góra
         var park = mapa.starty.Skip(1).ToArray();
         gra.nazwyStartow = os.starty.Concat(park).Select(x => x.nazwa).ToArray(); gra.katy = os.starty.Concat(park).Select(x => x.kat).ToArray();

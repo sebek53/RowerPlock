@@ -20,9 +20,18 @@ public class Kamera : MonoBehaviour
         Ustaw(1);
     }
 
+    /// <summary>Krótki wstrząs obrazu, np. po wybuchu; siła 0-1.</summary>
+    public void Wstrzasnij(float sila) => wstrzas = Mathf.Max(wstrzas, sila);
+    float wstrzas;
+    void Trzes()
+    {
+        if (wstrzas <= 0) return; wstrzas -= Time.deltaTime * 2; float s = Mathf.Max(0, wstrzas), t = Time.time * 28;
+        transform.rotation *= Quaternion.Euler((Mathf.PerlinNoise(t, 1) - .5f) * 5 * s, (Mathf.PerlinNoise(1, t) - .5f) * 5 * s, (Mathf.PerlinNoise(t, t) - .5f) * 4 * s);
+    }
+
     void LateUpdate()
     {
-        if (!podglad || rower.Rozbity) { Ustaw(Time.deltaTime); return; }
+        if (!podglad || rower.Rozbity) { Ustaw(Time.deltaTime); Trzes(); return; }
         // Gracz stoi w prawej części kadru, bo po lewej jest menu
         cel = Gracz.position + Vector3.up * .85f; katMenu += 12 * Time.deltaTime;
         var q = Quaternion.Euler(8, Gracz.eulerAngles.y + 150 + katMenu, 0); Vector3 kier = q * Vector3.back; float d = 3.6f;

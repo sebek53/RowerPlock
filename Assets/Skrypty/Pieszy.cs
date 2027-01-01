@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Polecenia dla gracza na piechotę.</summary>
-public struct PoleceniaPieszego { public float ruch, obrot; public bool bieg, skok, akcja, kamien, uzyj; }
+public struct PoleceniaPieszego { public float ruch, obrot; public bool bieg, skok, akcja, kamien, petarda, uzyj; }
 
 /// <summary>
 /// Gracz na piechotę: chodzi, biega, skacze, przełazi przez ogrodzenia, kopie i rzuca piłkami oraz kamieniami.
@@ -10,7 +10,7 @@ public struct PoleceniaPieszego { public float ruch, obrot; public bool bieg, sk
 [RequireComponent(typeof(CharacterController))]
 public class Pieszy : MonoBehaviour
 {
-    public Rower rower; public Jezdziec jezdziec; public Boiska boiska; public Kamienie kamienie;
+    public Rower rower; public Jezdziec jezdziec; public Boiska boiska; public Kamienie kamienie; public Kanaly kanaly; public Krzaki krzaki; public Bazy bazy; public Petardy petardy;
     [System.NonSerialized] public PoleceniaPieszego we;
     public bool Aktywny => rower.Pieszo;
     public Pilka Trzymana { get; private set; }
@@ -21,9 +21,9 @@ public class Pieszy : MonoBehaviour
 
     const float Wzrost = 1.5f, Promien = .22f, MaxPlot = 3.1f, ZasiegPilki = 1.25f, ZasiegPojazdu = 2.2f;
     const int Teren = ~((1 << 8) | (1 << 9) | (1 << 11) | (1 << 12) | (1 << 2));
-    enum Rodzaj { Brak, Pilka, Kamien }
+    enum Rodzaj { Brak, Pilka, Kamien, Petarda }
 
-    CharacterController cc; Vector3 poziom; float pion, czasSkoku, czasAkcji, kozlowanie, krokPlotu; Rodzaj zamach; bool poprzAkcja, poprzKamien, poprzSkok;
+    CharacterController cc; Vector3 poziom; float pion, czasSkoku, czasAkcji, kozlowanie, krokPlotu; Rodzaj zamach; bool poprzAkcja, poprzKamien, poprzPetarda, poprzSkok;
     // Przechodzenie przez ogrodzenie
     bool wspina; float postep, czasWspinania; Vector3 od, nad, za;
 
@@ -50,8 +50,11 @@ public class Pieszy : MonoBehaviour
     public void Wsiadz()
     {
         if (!Aktywny) return;
-        PuscPilke(Vector3.zero); cc.enabled = false; jezdziec.Wsiadz(); rower.Zaparkuj(false); Zamach = 0; Podpowiedz = "";
+        kanaly.Przerwij(); PuscPilke(Vector3.zero); cc.enabled = false; jezdziec.Wsiadz(); rower.Zaparkuj(false); Zamach = 0; Podpowiedz = "";
     }
+
+    /// <summary>Stawia idącego gracza w innym miejscu.</summary>
+    public void Przenies(Vector3 p, float kat) { cc.enabled = false; transform.SetPositionAndRotation(p, Quaternion.Euler(0, kat, 0)); cc.enabled = true; poziom = Vector3.zero; }
 
     void PuscPilke(Vector3 v) { if (Trzymana) Trzymana.Pusc(v); Trzymana = null; }
 
@@ -60,13 +63,18 @@ public class Pieszy : MonoBehaviour
     /// <summary>Wywoływane przez Gra co klatkę, gdy gracz idzie pieszo.</summary>
     public void Krok(float dt)
     {
+        if (kanaly.Trwa)
+        {
+            cc.enabled = false; Zamach = 0; zamach = Rodzaj.Brak; poziom = Vector3.zero; pion = 0; Podpowiedz = ""; rower.chod.trzyma = false; kanaly.Krok(dt, ref rower.chod);
+            if (!kanaly.Trwa) { cc.enabled = true; czasSkoku = 0; poprzSkok = poprzAkcja = poprzKamien = true; rower.chod.akcja = Akcja.Brak; } return;
+        }
         if (wspina) { Wspinaj(dt); Zapisz(dt); return; }
         transform.Rotate(0, we.obrot * (we.bieg ? 125 : 160) * dt, 0);
         float v = we.ruch > 0 ? we.ruch * (we.bieg ? 5.8f : 3.1f) : we.ruch * 1.7f; if (Zamach > 0) v = Mathf.Min(v, 2);
         bool ziemia = cc.isGrounded || czasSkoku > 0 && czasSkoku < .08f && pion <= 0;
         poziom = Vector3.MoveTowards(poziom, transform.forward * v, (ziemia ? 16 : 4) * dt);
         if (cc.isGrounded) { pion = Mathf.Max(pion, -2); if (pion < 0) czasSkoku = 0; }
-        bool skok = we.skok && !poprzSkok; bool plot = SzukajPlotu();
+        bool skok = we.skok && !poprzSkok, plot = cc.isGrounded && !(Trzymana && Zamach > 0) && !Kanaly.Wewnatrz && SzukajPlotu(transform.position, transform.forward, out od, out nad, out za);
         if (skok && plot) { ZacznijWspinanie(); poprzSkok = true; return; }
         if (skok && ziemia) { pion = 3.6f; czasSkoku = .1f; }
         pion -= 9.81f * dt; czasSkoku += dt;
@@ -74,7 +82,7 @@ public class Pieszy : MonoBehaviour
         // Po zderzeniu ze ścianą nie zachowuj prędkości, bo nogi biegłyby w miejscu
         Vector3 r = cc.velocity; r.y = 0; if (dt > 0 && r.magnitude < poziom.magnitude * .6f) poziom = Vector3.Lerp(poziom, r, .5f);
         Akcje(dt); Podpowiedzi(plot); Prowadz(); Zapisz(dt);
-        poprzSkok = we.skok; poprzAkcja = we.akcja; poprzKamien = we.kamien;
+        poprzSkok = we.skok; poprzAkcja = we.akcja; poprzKamien = we.kamien; poprzPetarda = we.petarda;
         if (transform.position.y < Otoczenie.Dane.Teren(transform.position.x, transform.position.z) - 15) Wsiadz();
     }
 
@@ -104,10 +112,13 @@ public class Pieszy : MonoBehaviour
             var p = PilkaObok; float doPojazdu = DoPojazdu;
             if (Trzymana) PuscPilke(poziom + transform.forward * .5f);
             else if (p) { p.Chwyc(); Trzymana = p; kozlowanie = 0; }
-            else if (doPojazdu < ZasiegPojazdu) { Wsiadz(); return; }
+            else if (kanaly.Obok(transform.position) is var w && w >= 0) { kanaly.Uzyj(w); return; }
+            else if (!Kanaly.Wewnatrz && bazy.Wez(transform.position)) return;
+            else if (!Kanaly.Wewnatrz && doPojazdu < ZasiegPojazdu) { Wsiadz(); return; }
         }
-        if (zamach == Rodzaj.Brak) { if (we.akcja && !poprzAkcja) zamach = Rodzaj.Pilka; else if (we.kamien && !poprzKamien && !Trzymana) zamach = Rodzaj.Kamien; }
-        bool trzyma = zamach == Rodzaj.Pilka && we.akcja || zamach == Rodzaj.Kamien && we.kamien;
+        if (zamach == Rodzaj.Brak) { if (we.akcja && !poprzAkcja) zamach = Rodzaj.Pilka; else if (we.kamien && !poprzKamien && !Trzymana) zamach = Rodzaj.Kamien; else if (we.petarda && !poprzPetarda && !Trzymana && petardy.WezDoReki(Reka)) zamach = Rodzaj.Petarda; }
+        if (zamach == Rodzaj.Petarda) petardy.Trzymaj(Reka + transform.up * .05f, transform.rotation);
+        bool trzyma = zamach == Rodzaj.Pilka && we.akcja || zamach == Rodzaj.Kamien && we.kamien || zamach == Rodzaj.Petarda && we.petarda && !petardy.CzasRzucac;
         Idealnie = -1; var kosz = Trzymana && Trzymana.doKosza ? boiska.NaWprost(transform.position, transform.forward) : null; Vector3 rzut = Vector3.zero;
         if (kosz != null)
         {
@@ -116,6 +127,7 @@ public class Pieszy : MonoBehaviour
         if (trzyma) { Zamach = Mathf.Min(1, Zamach + dt / .95f); return; }
         if (zamach == Rodzaj.Brak || Zamach <= 0) { zamach = Rodzaj.Brak; Zamach = 0; return; }
         float s = Zamach; Rodzaj co = zamach; Zamach = 0; zamach = Rodzaj.Brak;
+        if (co == Rodzaj.Petarda) { Wykonaj(Akcja.Rzut); petardy.Rzuc(Skos(Mathf.Lerp(3, 15, s), Mathf.Lerp(20, 36, s)) + poziom); Dzwiek.Graj("swist", transform.position, .2f); return; }
         if (co == Rodzaj.Kamien) { Wykonaj(Akcja.Rzut); kamienie.Rzuc(Reka, Skos(Mathf.Lerp(7, 21, s), Mathf.Lerp(12, 28, s)) + poziom, true); Dzwiek.Graj("swist", transform.position, .25f + s * .3f); return; }
         if (Trzymana)
         {
@@ -159,19 +171,21 @@ public class Pieszy : MonoBehaviour
     {
         var p = PilkaObok;
         Podpowiedz = Trzymana ? Idealnie > 0 ? "Przytrzymaj F i puść na znaczniku: rzut do kosza" : "F: rzut   E: odłóż piłkę"
+            : zamach == Rodzaj.Petarda ? "Lont się pali! Puść Z, żeby rzucić"
             : plot ? "Spacja: przejdź przez siatkę"
-            : p ? "F: kopnij   E: weź piłkę" : DoPojazdu < ZasiegPojazdu ? "E: wsiądź" : "";
+            
+            : p ? "F: kopnij   E: weź piłkę" : kanaly.Obok(transform.position) >= 0 ? Kanaly.Wewnatrz ? "E: wyjdź po drabince" : "E: otwórz studzienkę i zejdź"
+            : Kanaly.Wewnatrz ? "" : bazy.Podpowiedz(transform.position) is var z && z != "" ? z : DoPojazdu < ZasiegPojazdu ? "E: wsiądź" : krzaki.Schowany ? "Siedzisz w krzakach. Nie ruszaj się" : "";
     }
 
     // ------------------------------------------------------------ ogrodzenia
 
     /// <summary>Szuka przed graczem cienkiej przeszkody, za którą da się bezpiecznie zeskoczyć.</summary>
-    bool SzukajPlotu()
+    public static bool SzukajPlotu(Vector3 p, Vector3 przod, out Vector3 od, out Vector3 nad, out Vector3 za)
     {
-        if (!cc.isGrounded || Trzymana && Zamach > 0) return false;
-        Vector3 p = transform.position;
-        if (!Physics.Raycast(p + Vector3.up * .4f, transform.forward, out var h, .85f, Teren, QueryTriggerInteraction.Ignore) || Mathf.Abs(h.normal.y) > .3f) return false;
-        Vector3 w = -Vector3.ProjectOnPlane(h.normal, Vector3.up).normalized; if (Vector3.Dot(w, transform.forward) < .5f) return false;
+        od = nad = za = p;
+        if (!Physics.Raycast(p + Vector3.up * .4f, przod, out var h, .85f, Teren, QueryTriggerInteraction.Ignore) || Mathf.Abs(h.normal.y) > .3f) return false;
+        Vector3 w = -Vector3.ProjectOnPlane(h.normal, Vector3.up).normalized; if (Vector3.Dot(w, przod) < .5f) return false;
         Vector3 s = h.point + w * .05f; s.y = p.y + MaxPlot + .3f;
         if (!Physics.Raycast(s, Vector3.down, out var g, MaxPlot + .3f, Teren, QueryTriggerInteraction.Ignore)) return false;
         float wys = g.point.y - p.y; if (wys < .45f || wys > MaxPlot) return false;
@@ -187,12 +201,18 @@ public class Pieszy : MonoBehaviour
         Vector3 w = za - od; w.y = 0; transform.rotation = Quaternion.LookRotation(w); krokPlotu = 0;
     }
 
+    /// <summary>Miejsce stóp podczas przechodzenia: w górę, na szczyt i zeskok.</summary>
+    public static Vector3 NaPlocie(Vector3 od, Vector3 nad, Vector3 za, float postep)
+    {
+        Vector3 b = new Vector3(od.x, nad.y - .55f, od.z), c = nad + Vector3.up * .04f;
+        if (postep < .5f) return Vector3.Lerp(od, b, Mathf.SmoothStep(0, 1, postep / .5f));
+        if (postep < .7f) return Vector3.Lerp(b, c, Mathf.SmoothStep(0, 1, (postep - .5f) / .2f));
+        float u = (postep - .7f) / .3f; Vector3 p = Vector3.Lerp(c, za, u); p.y = Mathf.Lerp(c.y, za.y, u * u) + .12f * Mathf.Sin(u * Mathf.PI); return p;
+    }
+
     void Wspinaj(float dt)
     {
-        postep = Mathf.Min(1, postep + dt / czasWspinania); Vector3 a = od, b = new Vector3(od.x, nad.y - .55f, od.z), c = nad + Vector3.up * .04f, p;
-        if (postep < .5f) p = Vector3.Lerp(a, b, Mathf.SmoothStep(0, 1, postep / .5f));
-        else if (postep < .7f) p = Vector3.Lerp(b, c, Mathf.SmoothStep(0, 1, (postep - .5f) / .2f));
-        else { float u = (postep - .7f) / .3f; p = Vector3.Lerp(c, za, u); p.y = Mathf.Lerp(c.y, za.y, u * u) + .12f * Mathf.Sin(u * Mathf.PI); }
+        postep = Mathf.Min(1, postep + dt / czasWspinania); Vector3 p = NaPlocie(od, nad, za, postep);
         transform.position = p; if (Trzymana) Trzymana.transform.position = Trzymana.Cialo.position = p + transform.up * 1.0f + transform.forward * .3f;
         if (postep * czasWspinania > krokPlotu && postep < .7f) { krokPlotu += .28f; Dzwiek.Graj("plot", p, .5f, Random.Range(.9f, 1.1f)); }
         if (postep < 1) return;

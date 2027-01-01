@@ -15,7 +15,7 @@ public class Wyzwania : MonoBehaviour
 
     void Start()
     {
-        Lista = JsonUtility.FromJson<DaneZycia>(json.text).wyzwania; punkty = new Vector3[Lista.Length][]; blok = new MaterialPropertyBlock();
+        Lista = DaneZycia.Wczytaj(json).wyzwania; punkty = new Vector3[Lista.Length][]; blok = new MaterialPropertyBlock();
         for (int i = 0; i < Lista.Length; i++) { punkty[i] = new Vector3[Lista[i].p.Length / 2]; for (int k = 0; k < punkty[i].Length; k++) punkty[i][k] = DaneZycia.NaZiemi(Lista[i].p, k); }
         // Dwa słupy na każdy start i na dwie najbliższe bramki
         slupy = new Transform[2 * (Lista.Length + 2)]; rysunki = new Renderer[slupy.Length];

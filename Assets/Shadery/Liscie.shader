@@ -55,7 +55,7 @@ Shader "Rower/Liscie"
             // Prawdziwe liście są mniej jaskrawe niż na teksturze
             o.Albedo = lerp(dot(o.Albedo, half3(.3, .59, .11)).xxx, o.Albedo, .80) * half3(1.04, 1, .98);
             // Światło nieba przebija przez koronę, więc od spodu liście nie są czarne
-            o.Emission = o.Albedo * half3(.20, .23, .15);
+            o.Emission = o.Albedo * half3(.25, .28, .17);
         }
         ENDCG
     }

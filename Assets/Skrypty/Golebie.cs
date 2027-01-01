@@ -11,7 +11,7 @@ public class Golebie : MonoBehaviour
 
     void Start()
     {
-        var d = JsonUtility.FromJson<DaneZycia>(json.text).golebie; stada = new Stado[d.Length / 2]; ciala = new Matrix4x4[WStadzie]; lewe = new Matrix4x4[WStadzie]; prawe = new Matrix4x4[WStadzie];
+        var d = DaneZycia.Wczytaj(json).golebie; stada = new Stado[d.Length / 2]; ciala = new Matrix4x4[WStadzie]; lewe = new Matrix4x4[WStadzie]; prawe = new Matrix4x4[WStadzie];
         for (int i = 0; i < stada.Length; i++)
         {
             var s = stada[i] = new Stado { srodek = DaneZycia.NaZiemi(d, i), ptaki = new Ptak[WStadzie] };
@@ -35,6 +35,12 @@ public class Golebie : MonoBehaviour
             if (n == 0) continue;
             Graphics.DrawMeshInstanced(tulow, 0, material, ciala, n, blok, UnityEngine.Rendering.ShadowCastingMode.On); Graphics.DrawMeshInstanced(skrzydlo, 0, material, prawe, n, blok, UnityEngine.Rendering.ShadowCastingMode.Off); Graphics.DrawMeshInstanced(skrzydlo, 0, material, lewe, n, blok, UnityEngine.Rendering.ShadowCastingMode.Off);
         }
+    }
+
+    /// <summary>Huk zrywa wszystkie gołębie w okolicy.</summary>
+    public void Sploszenie(Vector3 gdzie)
+    {
+        foreach (var s in stada) { if ((s.srodek - gdzie).sqrMagnitude > 45 * 45) continue; bool byly = false; foreach (var p in s.ptaki) if (p.stan == Stan.Chodzi) { Zerwij(p, gdzie); byly = true; } if (byly) { Zerwane++; Dzwiek.Graj("trzepot", s.srodek + Vector3.up, .7f); } }
     }
 
     static void Zerwij(Ptak p, Vector3 ja)

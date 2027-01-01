@@ -33,6 +33,8 @@ public class Dzwiek : MonoBehaviour
         var g = new GameObject("Dzwiek_" + n); g.transform.position = p; var s = g.AddComponent<AudioSource>(); s.clip = k; s.volume = Mathf.Clamp01(glosno); s.pitch = wysokosc; s.spatialBlend = 1; s.minDistance = 4; s.maxDistance = 90; s.dopplerLevel = 0; s.Play(); Destroy(g, k.length / wysokosc + .1f);
     }
 
+    public static AudioClip Nagranie(string n) => probki.TryGetValue(n, out var k) ? k : null;
+
     /// <summary>Wylicza próbki krótkich dźwięków.</summary>
     static void Zdarzenia(Func<float> szum)
     {
@@ -49,6 +51,27 @@ public class Dzwiek : MonoBehaviour
         probki["kapsel"] = Probka("kapsel", .5f, i => (T(i) < .09f ? Ton(i, 1318) : Ton(i, 1976)) * .4f * Mathf.Exp(-(T(i) < .09f ? T(i) : T(i) - .09f) * 8));
         probki["fanfara"] = Probka("fanfara", 1.2f, i => { float hz = T(i) < .15f ? 523 : T(i) < .3f ? 659 : T(i) < .45f ? 784 : 1047; return (Ton(i, hz) + Ton(i, hz * 2) * .4f + Ton(i, hz * 3) * .15f) * .33f * Mathf.Min(1, (1.2f - T(i)) * 2.2f); });
         float e = 0; probki["trzepot"] = Probka("trzepot", 1.1f, i => { e += (szum() - e) * .22f; float m = Mathf.Max(0, Mathf.Sin(2 * Mathf.PI * 13 * T(i))); return e * 1.6f * m * m * Mathf.Exp(-T(i) * 2.2f); });
+        // Policja, ludzie, szkody, kanały i bazy
+        probki["syrena"] = Probka("syrena", 2, i => { float f = 2 * Mathf.PI * (980 * T(i) - 360 / Mathf.PI * (Mathf.Cos(Mathf.PI * T(i)) - 1)); return Mathf.Clamp(Mathf.Sin(f) * 1.5f + Mathf.Sin(2 * f) * .3f, -.7f, .7f) * .6f; });
+        float g = 0; probki["krzyk"] = Probka("krzyk", .42f, i =>
+        {
+            // Głos: harmoniczne tonu podstawowego wzmocnione wokół formantów samogłoski
+            float t = T(i), hz = 245 + 130 * Mathf.Sin(Mathf.PI * Mathf.Min(1, t / .30f)); g += hz / F; float w = 0; for (int h = 1; h < 15; h++) { float q = h * hz, a1 = (q - 720) / 260, a2 = (q - 1500) / 330; w += Mathf.Sin(2 * Mathf.PI * h * g) * (Mathf.Exp(-a1 * a1) + .55f * Mathf.Exp(-a2 * a2) + .07f); }
+            return w * .34f * Mathf.Min(1, t * 35) * Mathf.Min(1, (.42f - t) * 9);
+        });
+        probki["szyba"] = Probka("szyba", .9f, i => { float t = T(i), w = szum() * Mathf.Exp(-t * 26) * .7f; foreach (var (hz, od) in new[] { (3120f, 0f), (4270f, .05f), (2540f, .11f), (5230f, .17f), (3660f, .26f), (4810f, .36f) }) if (t > od) w += Mathf.Sin(2 * Mathf.PI * hz * t) * .22f * Mathf.Exp(-(t - od) * 15); return w; });
+        float j = 0; probki["wlaz"] = Probka("wlaz", .9f, i => { j += (szum() - j) * .35f; float t = T(i); return (Ton(i, 173) * .4f + Ton(i, 318) * .3f + Ton(i, 547) * .25f) * (Mathf.Exp(-t * 9) + (t > .68f ? Mathf.Exp(-(t - .68f) * 14) : 0)) + j * .5f * (t > .1f && t < .66f ? .5f + .5f * Ton(i, 19) : 0); });
+        probki["kapniecie"] = Probka("kapniecie", .3f, i => Mathf.Sin(2 * Mathf.PI * (760 * T(i) + 2600 * T(i) * T(i))) * .7f * Mathf.Exp(-T(i) * 30) + Mathf.Sin(2 * Mathf.PI * 1180 * T(i)) * .18f * Mathf.Exp(-T(i) * 11));
+        float l = 0; probki["drzwi"] = Probka("drzwi", .35f, i => { l += (szum() - l) * .18f; return (Ton(i, 92) * .6f + l * .9f) * Mathf.Exp(-T(i) * 20) + szum() * .25f * Mathf.Exp(-T(i) * 90); });
+        probki["kajdanki"] = Probka("kajdanki", .5f, i => { float t = T(i), w = 0; foreach (float od in new[] { 0, .06f, .12f, .30f, .36f }) if (t > od) w += (Mathf.Sin(2 * Mathf.PI * 3400 * t) * .4f + szum() * .4f) * Mathf.Exp(-(t - od) * 110); return w; });
+        probki["krata"] = Probka("krata", 1.4f, i => (Ton(i, 121) * .5f + Ton(i, 263) * .35f + Ton(i, 419) * .25f + Ton(i, 887) * .12f) * Mathf.Exp(-T(i) * 4) + szum() * .5f * Mathf.Exp(-T(i) * 45));
+        float m = 0, n2 = 0; probki["szelest"] = Probka("szelest", .45f, i => { float w = szum(); m += (w - m) * .6f; n2 += (w - n2) * .15f; return (m - n2) * .55f * Mathf.Sin(Mathf.PI * T(i) / .45f) * (.5f + .5f * Mathf.Abs(Ton(i, 11))); });
+        probki["drewno"] = Probka("drewno", .22f, i => (Ton(i, 235) * .6f + Ton(i, 410) * .4f + Ton(i, 790) * .2f + szum() * .3f * Mathf.Exp(-T(i) * 80)) * Mathf.Exp(-T(i) * 26));
+        // Petarda: trzask, po nim niski huk i echo od bloków; lont syczy w pętli
+        float gl = 0, ni = 0; probki["petarda"] = Probka("petarda", 1.9f, i => { float t = T(i), s = szum(); gl += (s - gl) * .35f; ni += (s - ni) * .03f; return Mathf.Clamp(s * 1.3f * Mathf.Exp(-t * 130) + gl * 1.6f * Mathf.Exp(-t * 22) + Mathf.Sin(2 * Mathf.PI * (48 * t + 3 * (1 - Mathf.Exp(-t * 30)))) * .8f * Mathf.Exp(-t * 9) + ni * 2.6f * Mathf.Exp(-t * 2.6f) * (t > .16f ? 1 : .35f), -.98f, .98f); });
+        float lo = 0; probki["lont"] = Probka("lont", 1, i => { float s = szum(); lo += (s - lo) * .25f; return (s - lo) * (.22f + .3f * Mathf.Pow(Mathf.Abs(szum()), 6)); });
+        float za = 0; probki["zapalka"] = Probka("zapalka", .45f, i => { float s = szum(); za += (s - za) * .4f; return (s - za) * .7f * Mathf.Min(1, T(i) * 40) * Mathf.Exp(-T(i) * 7); });
+        float pl = 0; probki["plask"] = Probka("plask", .32f, i => { float t = T(i), s = szum(); pl += (s - pl) * (.10f + .25f * Mathf.Exp(-t * 20)); return pl * 2.4f * Mathf.Exp(-t * 14) * (.6f + .4f * Mathf.Sin(t * 190)); });
         probki["plot"] = Probka("plot", .3f, i => (Ton(i, 1240) * .3f + Ton(i, 2110) * .25f + Ton(i, 3170) * .15f + szum() * .25f * Mathf.Exp(-T(i) * 30)) * (.6f + .4f * Ton(i, 23)) * Mathf.Exp(-T(i) * 12));
     }
 

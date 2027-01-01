@@ -11,7 +11,7 @@ public class Kapsle : MonoBehaviour
 
     void Start()
     {
-        var d = JsonUtility.FromJson<DaneZycia>(json.text).kapsle; miejsca = new Vector3[d.Length / 2]; for (int i = 0; i < miejsca.Length; i++) miejsca[i] = DaneZycia.NaZiemi(d, i) + Vector3.up * .75f;
+        var d = DaneZycia.Wczytaj(json).kapsle; miejsca = new Vector3[d.Length / 2]; for (int i = 0; i < miejsca.Length; i++) miejsca[i] = DaneZycia.NaZiemi(d, i) + Vector3.up * .75f;
         if (gra.Zapisuje) foreach (var s in PlayerPrefs.GetString("kapsle", "").Split(',')) if (int.TryParse(s, out int k) && k >= 0 && k < miejsca.Length) zebrane.Add(k);
         blok = new MaterialPropertyBlock(); blok.SetColor("_Kolor", new Color(1, .72f, .16f)); gra.UbierzPostac();
     }

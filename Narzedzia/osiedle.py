@@ -270,6 +270,26 @@ def sciana(a, b):
     return plyta, blok, l, n
 
 
+def przeszkoda(a, b, s, dol, gora, sz, gl, od=0.0):
+    """Niewidoczna bryła kolizji przy ścianie a-b: środek wzdłuż, dół, góra, szerokość, głębokość, odstęp od ściany."""
+    a, b = V(a), V(b); t = (b - a).normalized(); c = a + t * s + V((t.y, -t.x)) * (od + gl / 2)
+    K.pudlo("Kolizja", (c.x, c.y, dol), (sz, gl, gora - dol), (0, 0, 0), math.atan2(t.y, t.x))
+
+
+BALKONY = []                                            # parter: punkt przy ścianie i kierunek na zewnątrz, do testu „balkony”
+
+
+def kolizja_balkonu(a, b, s, z, sz, pietro, ziemia):
+    """Balkon nie przepuszcza gracza. Na niższych piętrach jest wnęką z barierką, wyżej wystarcza pełna bryła.
+
+    Pod balkonem parteru jest za nisko, żeby przejść, więc przeszkoda sięga ziemi."""
+    if pietro == 0: u = (V(b) - V(a)).normalized(); q = V(a) + u * s; BALKONY.append((-q.x, z - .9, -q.y, -u.y, u.x))
+    dol, gora = ziemia if pietro == 0 else z - 1.45, z - .37
+    if pietro > 2: przeszkoda(a, b, s, dol, gora, sz, 1.15); return
+    przeszkoda(a, b, s, dol, z - 1.32, sz, 1.15); przeszkoda(a, b, s, z - 1.32, gora, sz, .06, 1.08)
+    for zn in (-1, 1): przeszkoda(a, b, s + zn * (sz / 2 - .03), z - 1.32, gora, .06, 1.1)
+
+
 def okno(pl, s, z, sz, wy, r, bl=None):
     """Rama, szyba z cieniem u góry, czasem firanka; przy bliskich budynkach (bl) także parapet."""
     pl("Elewacja", s, z, sz, wy, .02, RAMA)
@@ -349,6 +369,7 @@ def zbuduj_budynek(b):
                 if klatka:
                     pl("Elewacja", s, (z0 + podm + h) / 2, od * .82, h - z0 - podm - .3, .016, pas)
                     bl("Beton", s, z0 + 2.55, 2.8, .14, 1.5, (190, 188, 182)); bl("Beton", s, z0 - .3, 2.4, .42, 1.5, (180, 178, 172))
+                    przeszkoda(a, c, s, z0 + 2.55, z0 + 2.69, 2.8, 1.5); przeszkoda(a, c, s, z0 - .3, z0 + .12, 2.4, 1.5)
                     pl("Drzwi", s, z0 + 1.25, 1.7, 2.3, .05, (110, 80, 60)); pl("Szyba", s, z0 + 1.55, 1.2, 1.4, .06, SZKLO)
                     wejscia.append((a + (c - a) / l * s + nor * 2.2))
                 for k in range(pi):
@@ -360,6 +381,8 @@ def zbuduj_budynek(b):
                         pl("Szyba", s - .55, z - .25, .95, 1.95, .035, ciemniej(SZKLO, .8)); pl("Szyba", s + .55, z - .25, .95, 1.95, .035, ciemniej(SZKLO, .9))
                         if blisko: bl("Beton", s, z - 1.45, od * .92, .13, 1.15, (196, 194, 188)); bl("Elewacja", s, z - 1.32, od * .92, .95, .06, balk, 1.08)
                         else: pl("Elewacja", s, z - .85, od * .9, .95, .3, balk)
+                        if blisko: kolizja_balkonu(a, c, s, z, od * .94, k, dol)
+                        elif k == 0: przeszkoda(a, c, s, dol, z - .37, od * .9, .3)
                         if blisko:
                             for zn in (-1, 1): bl("Elewacja", s + zn * od * .45, z - 1.32, .05, .95, 1.1, balk)
                     else: okno(pl, s, z, 1.75, 1.42, r, par)
@@ -827,7 +850,8 @@ def main():
         boiska=[dict(noga=b["noga"], p=U(*b["p"]), os=[-b["t"][0], -b["t"][1]], a=b["a"], b=b["b"]) for b in BOISKA],
         wejscia=[c for w in wej for c in w], maskaX=MASKA_X0, maskaY=MASKA_Y0, maskaN=MASKA_N, terenX=T["x0"], terenY=T["y0"], terenKrok=T["krok"], terenNx=T["nx"], terenNy=T["ny"], terenZ=T["z"],
         pojazdy=[dict(nazwa=k, ster=U(*v["ster"]), koloP=U(*v["koloP"]), koloT=U(*v["koloT"]), poklad=v["poklad"], dlon=[v["dlon"][0], v["dlon"][2], -v["dlon"][1]], r=v["r"]) for k, v in POJAZDY.items()]), ensure_ascii=False), encoding="utf-8")
-    print("NAPISY", len(napisy), "DRZEWA", len(drz) // 8, "WEJSCIA", len(wejscia)); krok("zapis")
+    (FOLDER.parent / "Logi").mkdir(exist_ok=True); (FOLDER.parent / "Logi/balkony.csv").write_text("\n".join(",".join(f"{v:.3f}" for v in q) for q in BALKONY))
+    print("BALKONY", len(BALKONY), "NAPISY", len(napisy), "DRZEWA", len(drz) // 8, "WEJSCIA", len(wejscia)); krok("zapis")
     if "--bez-podgladu" not in sys.argv: podglad(); krok("podgląd")
 
 

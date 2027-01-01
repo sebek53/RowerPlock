@@ -26,7 +26,7 @@ public class Napisy : MonoBehaviour
         }
     }
 
-    static void Tekst(Transform rodzic, string s, Font cz, Material mat, Color k, float szer, float wys, float y)
+    public static void Tekst(Transform rodzic, string s, Font cz, Material mat, Color k, float szer, float wys, float y)
     {
         var g = new GameObject("Tekst"); g.transform.SetParent(rodzic, false); g.transform.localPosition = new Vector3(0, y, -.02f);
         var tm = g.AddComponent<TextMesh>(); tm.font = cz; tm.fontSize = 48; tm.characterSize = 1; tm.anchor = TextAnchor.MiddleCenter; tm.richText = false; tm.text = s; tm.color = k;

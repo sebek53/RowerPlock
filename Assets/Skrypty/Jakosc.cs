@@ -8,14 +8,14 @@ using System.Runtime.InteropServices;
 /// <summary>Poziomy jakości obrazu. Gdy gra nie nadąża, poziom sam spada; klawisz J ustawia go ręcznie.</summary>
 public class Jakosc : MonoBehaviour
 {
-    public class Poziom { public string nazwa; public float cienie, drzewa, trawa, dal, piksele, skala; public int kaskady, wygladzanie; public bool miekkie; }
+    public class Poziom { public string nazwa; public float cienie, drzewa, trawa, dal, piksele, skala; public int kaskady, wygladzanie; public bool miekkie, poswiata, zakamarki; }
     static readonly Poziom[] Poziomy =
     {
         new Poziom { nazwa = "najniższa", cienie = 18, drzewa = .32f, trawa = 9, dal = 280, piksele = 1, skala = .7f },
         new Poziom { nazwa = "niska", cienie = 28, drzewa = .42f, trawa = 13, dal = 380, piksele = 1, skala = .85f },
-        new Poziom { nazwa = "średnia", cienie = 42, drzewa = .6f, trawa = 18, dal = 520, piksele = 1, skala = 1 },
-        new Poziom { nazwa = "wysoka", cienie = 60, drzewa = .8f, trawa = 23, dal = 700, piksele = 1.25f, skala = 1, kaskady = 2, wygladzanie = 2, miekkie = true },
-        new Poziom { nazwa = "najwyższa", cienie = 95, drzewa = 1, trawa = 30, dal = 900, piksele = 2, skala = 1, kaskady = 4, wygladzanie = 4, miekkie = true }
+        new Poziom { nazwa = "średnia", cienie = 42, drzewa = .6f, trawa = 18, dal = 520, piksele = 1, skala = 1, poswiata = true },
+        new Poziom { nazwa = "wysoka", cienie = 60, drzewa = .8f, trawa = 23, dal = 700, piksele = 1.25f, skala = 1, kaskady = 2, wygladzanie = 2, miekkie = true, poswiata = true, zakamarki = true },
+        new Poziom { nazwa = "najwyższa", cienie = 95, drzewa = 1, trawa = 30, dal = 900, piksele = 2, skala = 1, kaskady = 4, wygladzanie = 4, miekkie = true, poswiata = true, zakamarki = true }
     };
     public static Poziom Teraz { get; private set; } = Poziomy[4];
     public static bool Przegladarka => Application.platform == RuntimePlatform.WebGLPlayer;

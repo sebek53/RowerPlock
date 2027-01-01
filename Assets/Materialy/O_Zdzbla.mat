@@ -27,7 +27,7 @@ Material:
     m_Floats:
     - _Zasieg: 26
     m_Colors:
-    - _Dol: {r: 0.09999997, g: 0.16999996, b: 0.04, a: 1}
-    - _Gora: {r: 0.33999997, g: 0.5, b: 0.13999996, a: 1}
+    - _Dol: {r: 0.25, g: 0.29, b: 0.12, a: 1}
+    - _Gora: {r: 0.5, g: 0.55, b: 0.27, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

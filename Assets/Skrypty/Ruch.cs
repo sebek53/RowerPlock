@@ -6,7 +6,7 @@ public class Ruch : MonoBehaviour
 {
     public Vector3[] trasa; public float start, predkosc = 11f, promien = 0.31f, dlugosc = 4.3f;
     public Transform[] kola; public Color lakier = Color.white;
-    int krok; float wolno = 99, postoj, trabi; float[] zwrotKol;
+    int krok; float ustap, odsun, wolno = 99, postoj, trabi; float[] zwrotKol;
     float[] odc; float s, v, obrot; Rigidbody rb;
     // Nadwozie na resorach: nurkuje przy hamowaniu, przysiada przy ruszaniu, kładzie się w zakręcie
     Transform nadwozie; float kolys, kolysV, przechyl, przechylV; Vector3 przodPrzed;
@@ -41,6 +41,9 @@ public class Ruch : MonoBehaviour
         trabi = Time.time + 2; Dzwiek.Graj("klakson", transform.position + Vector3.up, .8f, dlugosc > 8 ? .7f : 1);
     }
 
+    /// <summary>Auto na sygnale: zjedź na bok i poczekaj.</summary>
+    public void Ustap() => ustap = Time.time + 1.2f;
+
     /// <summary>Sprężyna z tłumikiem: dochodzi do celu z lekkim zakołysaniem.</summary>
     static void Resor(ref float x, ref float w, float cel, float dt) { w += ((cel - x) * 70 - w * 7) * dt; x += w * dt; }
 
@@ -54,13 +57,12 @@ public class Ruch : MonoBehaviour
         Vector3 oko = transform.position + Vector3.up * 0.7f + transform.forward * (dlugosc * 0.5f + 0.7f);
         float droga = 3f + v * v / 9f;
         if (++krok % 10 == 0) wolno = Physics.SphereCast(oko, 0.6f, transform.forward, out var h, droga, (1 << 8) | (1 << 9) | (1 << 10), QueryTriggerInteraction.Ignore) && h.rigidbody != rb ? Mathf.Max(0, (h.distance - 2f) * 1.2f) : 99;
-        if ((postoj -= dt) > 0) cel = 0;
+        bool zjezdza = Time.time < ustap; odsun = Mathf.MoveTowards(odsun, zjezdza ? .85f : 0, .9f * dt); if ((postoj -= dt) > 0 || zjezdza && odsun > .7f) cel = 0; else if (zjezdza) cel = Mathf.Min(cel, 3);
         cel = Mathf.Min(cel, wolno);
         float vPrzed = v; v = Mathf.MoveTowards(v, cel, (cel < v ? 7.5f : 2.5f) * dt);
         s += v * dt;
         if (s > odc[odc.Length - 1] - 1) { s = 1; rb.position = Punkt(s); transform.position = rb.position; }
-        rb.MovePosition(Punkt(s));
-        Vector3 przod = (Punkt(s + 1.5f) - Punkt(s - 1.5f)).normalized; rb.MoveRotation(Quaternion.LookRotation(przod));
+        Vector3 przod = (Punkt(s + 1.5f) - Punkt(s - 1.5f)).normalized; rb.MovePosition(Punkt(s) + Vector3.Cross(Vector3.up, przod) * odsun); rb.MoveRotation(Quaternion.LookRotation(przod));
         float skret = przodPrzed == Vector3.zero ? 0 : Vector3.SignedAngle(przodPrzed, przod, Vector3.up) * Mathf.Deg2Rad / dt; przodPrzed = przod;
         Resor(ref kolys, ref kolysV, Mathf.Clamp((vPrzed - v) / dt * .30f, -1.6f, 2.4f), dt); Resor(ref przechyl, ref przechylV, Mathf.Clamp(v * skret * .55f, -3, 3), dt);
         if (nadwozie) nadwozie.localRotation = Quaternion.Euler(kolys, 0, przechyl);
