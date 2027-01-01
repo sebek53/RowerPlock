@@ -21,6 +21,8 @@ from mathutils.geometry import delaunay_2d_cdt, tessellate_polygon
 FOLDER = Path(__file__).resolve().parent
 sys.path.insert(0, str(FOLDER))
 import auta
+import cmentarz
+import ogrodek
 import skatepark
 
 CEL = FOLDER.parent / "Assets" / "Modele"
@@ -106,6 +108,8 @@ WYGLAD = {"rdzen": ("Asfalt", (138, 138, 142)), "asfalt": ("Asfalt", (138, 138, 
           "aleja": ("Plyty", (214, 208, 200)), "rower": ("Asfalt", (178, 112, 100)), "chodnik": ("Kostka", (196, 176, 168)), "kostka": ("Kostka", (184, 170, 164)),
           "zwir": ("Ziemia", (196, 184, 160)), "rabata": ("Ziemia", (150, 120, 90)), "trawa": ("Trawa", (255, 255, 255)), "tlo": ("Trawa", (255, 255, 255)), "woda": ("Szyba", (120, 170, 190))}
 
+ogrodek.przygotuj(D, WAGA, WYGLAD); cmentarz.przygotuj(D, WAGA, WYGLAD)
+
 KADR = [V(p) for p in D["kadr"]]
 SX0, SY0, SX1, SY1 = D["strefa"]
 
@@ -118,10 +122,13 @@ def wewn(p, w):
     return t
 
 
+def w_kadrze(p): return wewn(p, KADR) or cmentarz.w_zachodzie(p)
+
+
 def w_strefie(x, y, m=0): return SX0 - m < x < SX1 + m and SY0 - m < y < SY1 + m
 
 
-MASKA_X0, MASKA_Y0, MASKA_N = -700, -750, 2400            # maska trawnika, 0,5 m na piksel
+MASKA_X0, MASKA_Y0, MASKA_N = -800, -750, 2600            # maska trawnika, 0,5 m na piksel
 maska = np.zeros((MASKA_N, MASKA_N), bool)
 klasa_siatki = {}
 
@@ -137,10 +144,10 @@ def zbuduj_grunt():
         for i in range(int(min(xs) // KAFEL), int(max(xs) // KAFEL) + 1):
             for j in range(int(min(ys) // KAFEL), int(max(ys) // KAFEL) + 1): kosze[i, j].append(nr)
     ile = 0
-    for i in range(-12, 12):
+    for i in range(-14, 12):
         for j in range(-15, 9):
             x0, y0 = i * KAFEL, j * KAFEL; sr = (x0 + KAFEL / 2, y0 + KAFEL / 2)
-            szczeg = wewn(sr, KADR) or any(wewn((x0 + a, y0 + b), KADR) for a in (0, KAFEL) for b in (0, KAFEL))
+            szczeg = w_kadrze(sr) or any(w_kadrze((x0 + a, y0 + b)) for a in (0, KAFEL) for b in (0, KAFEL))
             w, f, kl = [], [], []; n = KAFEL // OCZKO
             for b in range(n + 1):
                 for a in range(n + 1): w.append(V((x0 + a * OCZKO, y0 + b * OCZKO)))
@@ -318,6 +325,20 @@ def wneka(kol, gora=.45):
     return [ciemniej(kol, 1.12), ciemniej(kol, 1.12), ciemniej(kol, gora), ciemniej(kol, gora)]
 
 
+def ozdob_balkon(bl, a, c, s, z, od, r):
+    """Ślady mieszkańców: skrzynki z kwiatami, pranie na sznurku, antena satelitarna albo rower."""
+    co = r.random(); t = (V(c) - V(a)).normalized(); n = V((t.y, -t.x)); kl = (int(a.x // KAWALEK), int(a.y // KAWALEK)); P = lambda u, w, h: (*(a + t * (s + u) + n * w), z + h)
+    if co < .24:
+        for u in ((-.5, .5) if co < .12 else (0,)):
+            bl("Drewno", s + u * od * .45, z - .5, .8, .16, .17, (140, 82, 56), 1.15); bl("Zywoplot", s + u * od * .45, z - .36, .82, .16, .2, (86, 130, 60), 1.14); kol = r.choice(((214, 50, 60), (240, 120, 160), (250, 210, 70), (238, 238, 240), (170, 90, 200)))
+            for i in range(7): bl("Lakier", s + u * od * .45 + r.uniform(-.38, .38), z - .30 + r.uniform(0, .12), .075, .07, .07, ciemniej(kol, r.uniform(.8, 1.1)), 1.13 + r.uniform(0, .16))
+    elif co < .32:
+        S.rura("Metal", P(-od * .42, .85, .75), P(od * .42, .85, .75), .006, .006, (220, 220, 220), 3, ("Metal", *kl))
+        for i in range(4): bl("Elewacja", s - od * .3 + i * od * .2, z + .75 - (q := r.uniform(.4, .7)), .42, q, .015, r.choice(((226, 228, 232), (80, 120, 190), (200, 70, 70), (240, 200, 90), (90, 150, 110))), .84)
+    elif co < .44:
+        q, e = V(P(od * .36, 1.22, -.05)), V(P(od * .36 + .05, 1.28, .0)); S.rura("Metal", tuple(q), tuple(e), .33, .36, (198, 200, 204), 14, ("Metal", *kl)); S.wielokat("Metal", [tuple(e + V((t.x, t.y, 0)) * .35 * math.cos(math.tau * i / 14) + V((0, 0, .35 * math.sin(math.tau * i / 14)))) for i in range(14)], (214, 216, 220), (n.x, n.y, 0), ("Metal", *kl)); S.rura("Metal", tuple(q), P(od * .36, 1.62, .08), .012, .012, (90, 92, 96), 4, ("Metal", *kl))
+
+
 def zbuduj_budynek(b):
     p = [V(q) for q in b["p"]]
     if sum(a.x * c.y - c.x * a.y for a, c in zip(p, p[1:] + p[:1])) < 0: p = p[::-1]
@@ -363,6 +384,14 @@ def zbuduj_budynek(b):
                 for k in range(pi): okno(pl, l * .22, z0 + podm + 1.45 + k * pw, 1.0, 1.4, r, par)
                 continue
             m = max(1, round(l / 3.0)); od = l / m; front = i == dlugie[0]
+            if blisko:
+                # Łączenia płyt: ciemne fugi między piętrami i co drugie okno; rury spustowe przy końcach ściany
+                fuga = ciemniej(tlo, .74)
+                for k in range(1, pi): pl("Elewacja", l / 2, z0 + podm + k * pw, l, .035, .008, fuga)
+                for j in range(2, m, 2): pl("Elewacja", j * od, (z0 + podm + h) / 2, .03, h - z0 - podm - .3, .008, fuga)
+                for s in (.35, l - .35) if l > 12 else ():
+                    bl("Metal", s, z0, .1, h - z0 - .1, .1, (168, 170, 172), .03)
+                    for k in range(pi): bl("Metal", s, z0 + 1 + k * pw, .15, .05, .14, (120, 122, 126), .01)
             for j in range(m):
                 s = (j + .5) * od; klatka = front and j % 6 == 3 and pi < 9 or front and pi >= 9 and j % 9 == 4
                 balkon = not klatka and (j % 2 == 0 if pi >= 9 else j % 3 == 1) and not b["spadzisty"]
@@ -385,6 +414,7 @@ def zbuduj_budynek(b):
                         elif k == 0: przeszkoda(a, c, s, dol, z - .37, od * .9, .3)
                         if blisko:
                             for zn in (-1, 1): bl("Elewacja", s + zn * od * .45, z - 1.32, .05, .95, 1.1, balk)
+                            bl("Metal", s, z - .37, od * .93, .04, .09, (150, 152, 156), 1.065); ozdob_balkon(bl, a, c, s, z, od, r)
                     else: okno(pl, s, z, 1.75, 1.42, r, par)
         else:
             if l < 3 or b["typ"] in ("garages", "garage", "service"):
@@ -476,12 +506,10 @@ RODZAJE = ["hatchback"] * 6 + ["sedan"] * 5 + ["kombi"] * 4 + ["suv"] * 4 + ["do
 
 
 def auto(x, y, kat, kol):
-    """Zaparkowane auto: tutaj tylko kolizja i opis, model pochodzi z auta.py."""
+    """Zaparkowane auto: tutaj tylko opis. Model pochodzi z auta.py, a kolizję dodaje gra, bo autem można odjechać."""
     z = z_terenu(x, y) + (PODN if not niska(x, y) else 0); c, s = math.cos(kat), math.sin(kat)
-    m = max(kol); f = min(1.6, 215 / max(m, 60)) if m > 105 else .8; kol = ciemniej(kol, f); typ = los.choice(RODZAJE); t = auta.TYPY[typ]
+    m = max(kol); f = min(1.6, 215 / max(m, 60)) if m > 105 else .8; kol = ciemniej(kol, f); typ = los.choice(RODZAJE)
     PARKING.append((x, y, z, c, s, list(auta.TYPY).index(typ), *kol))
-    maska_ = t["gora"][3][1]; K.pudlo("Kolizja", (x, y, z + .1), (t["l"] - .1, t["w"] - .04, maska_ - .14), (0, 0, 0), kat)
-    a, b = t["ws"][1], t["rw"][1]; u = (a + b) / 2; K.pudlo("Kolizja", (x + u * c, y + u * s, z + .9), (a - b + .5, 1.4, t["h"] - .9), (0, 0, 0), kat)
 
 
 niskie_kosz = defaultdict(list)
@@ -552,18 +580,18 @@ def zbuduj_szczegoly():
             if dlug < 14: continue
             for q, t in lamana(l["p"], 32 if gl else 27, 9):
                 n = V((t.y, -t.x)) * zn; c = q + n * (l["s"] / 2 + .9); zn = -zn
-                if any((c - s).length < 17 for s in sciezki) or w_budynku(c.x, c.y) or niska(c.x, c.y) or w_strefie(c.x, c.y, 2) or not wewn(c, KADR): continue
+                if any((c - s).length < 17 for s in sciezki) or w_budynku(c.x, c.y) or niska(c.x, c.y) or w_strefie(c.x, c.y, 2) or not w_kadrze(c): continue
                 sciezki.append(c); latarnia(c, -n.normalized(), 8.5 if gl else 4.6 if l["aleja"] else 6)
         if l["aleja"]:                                  # ławki i kosze wzdłuż alei spacerowych
             for q, t in lamana(l["p"], 24, 12):
                 c = q + V((t.y, -t.x)) * (l["s"] / 2 + .6)
-                if w_budynku(c.x, c.y) or niska(c.x, c.y) or not wewn(c, KADR): continue
+                if w_budynku(c.x, c.y) or niska(c.x, c.y) or not w_kadrze(c): continue
                 lawka(c.x, c.y, math.atan2(t.y, t.x) + math.pi); k = c + t * 1.5; S.pudlo("Metal", (k.x, k.y, z_terenu(*k) + PODN), (.4, .4, .85), (70, 96, 74))
     for s in D["slupy"].get("bench", []):
         x, y = s["p"]
-        if wewn((x, y), KADR) and not w_budynku(x, y): lawka(x, y, los.choice((0, math.pi / 2, math.pi)))
+        if w_kadrze((x, y)) and not w_budynku(x, y): lawka(x, y, los.choice((0, math.pi / 2, math.pi)))
     for s in D["slupy"].get("street_lamp", []):
-        if wewn(s["p"], KADR) and all((V(s["p"]) - q).length > 8 for q in sciezki): latarnia(V(s["p"]), V((1, 0)), 5)
+        if w_kadrze(s["p"]) and all((V(s["p"]) - q).length > 8 for q in sciezki): latarnia(V(s["p"]), V((1, 0)), 5)
     drogi = [l for l in D["linie"] if l["rodzaj"] in ("tertiary", "secondary", "construction")]
     def najblizsza(p):
         naj = (1e9, V((0, 1)))
@@ -576,7 +604,7 @@ def zbuduj_szczegoly():
         return naj
     for s in D["slupy"].get("bus_stop", []):
         p = V(s["p"]); o, n = najblizsza(p)
-        if not wewn(p, KADR) or o > 14: continue
+        if not w_kadrze(p) or o > 14: continue
         if niska(*p): p = p - n * 3.2
         if niska(*p) or w_budynku(*p): continue
         c = p - n * 1.4; k = math.atan2(-n.x, n.y); z = z_terenu(*c) + PODN; t = V((-n.y, n.x))
@@ -587,18 +615,18 @@ def zbuduj_szczegoly():
         if s["nazwa"]: q = c + n * .87; napisy.append(dict(t=s["nazwa"], t2="", p=[q.x, q.y, z + 2.45], n=[n.x, n.y], typ=0, s=3.2))
     for s in D["slupy"].get("traffic_signals", []):
         p = V(s["p"]); o, n = najblizsza(p); q = p - V((-n.y, n.x)) * 0 + V((5.2, 0)) * (1 if los.random() < .5 else -1)
-        if not wewn(p, KADR) or niska(*q) or w_budynku(*q): continue
+        if not w_kadrze(p) or niska(*q) or w_budynku(*q): continue
         z = z_terenu(*q); S.rura("Metal", (q.x, q.y, z), (q.x, q.y, z + 3.4), .06, .05, SZARY); S.pudlo("Metal", (q.x, q.y, z + 2.5), (.3, .3, .95), (28, 30, 30)); K.pudlo("Kolizja", (q.x, q.y, z), (.14, .14, 3), (0, 0, 0))
         for i, kk in enumerate(((60, 200, 90), (70, 60, 20), (90, 24, 20))):
             for a, b in ((0, .16), (0, -.16), (.16, 0), (-.16, 0)): S.pudlo("Lampa" if i == 0 else "Metal", (q.x + a, q.y + b, z + 2.58 + i * .3), (.2 if a == 0 else .02, .2 if b == 0 else .02, .2), kk)
     # Kosze na odpady i paczkomaty
     for s in D["slupy"].get("parcel_locker", []):
         x, y = s["p"]
-        if wewn((x, y), KADR) and not w_budynku(x, y): bryla("Lakier", (x, y, z_terenu(x, y)), (3.4, .7, 2.1), (248, 200, 40), 0)
+        if w_kadrze((x, y)) and not w_budynku(x, y): bryla("Lakier", (x, y, z_terenu(x, y)), (3.4, .7, 2.1), (248, 200, 40), 0)
     for l in D["ploty"]:
         for a, b in zip(l["p"], l["p"][1:]):
             a, b = V(a), V(b); d = b - a
-            if d.length < .5 or w_strefie(*a, 2) or not wewn(a, KADR): continue
+            if d.length < .5 or w_strefie(*a, 2) or not w_kadrze(a): continue
             ile = max(1, round(d.length / 2.5)); k = math.atan2(d.y, d.x)
             for i in range(ile):
                 p, q = a.lerp(b, i / ile), a.lerp(b, (i + 1) / ile); c = (p + q) / 2; z = z_terenu(*c)
@@ -611,7 +639,7 @@ def zbuduj_szczegoly():
     for p in D["zywoploty"]:
         for a, b in zip(p, p[1:]):
             a, b = V(a), V(b); c = (a + b) / 2
-            if wewn(c, KADR): bryla("Zywoplot", (c.x, c.y, z_terenu(*c)), ((b - a).length, .8, 1.1), (92, 128, 58), math.atan2((b - a).y, (b - a).x))
+            if w_kadrze(c): bryla("Zywoplot", (c.x, c.y, z_terenu(*c)), ((b - a).length, .8, 1.1), (92, 128, 58), math.atan2((b - a).y, (b - a).x))
     # Place zabaw i boiska
     for k, p in D["sciany"]:
         rodz = k.split("_")[0]
@@ -620,7 +648,7 @@ def zbuduj_szczegoly():
         i = max(range(len(p)), key=lambda q: (V(p[q]) - V(p[q - 1])).length); t = (V(p[i]) - V(p[i - 1])).normalized(); n = V((-t.y, t.x)); kat = math.atan2(t.y, t.x)
         us = [(V(q) - c).dot(t) for q in p]; ws = [(V(q) - c).dot(n) for q in p]; du, dw = max(us) - min(us), max(ws) - min(ws); c = c + t * (max(us) + min(us)) / 2 + n * (max(ws) + min(ws)) / 2
         z = z_terenu(*c) + PODN
-        if not wewn(c, KADR) or w_budynku(*c): continue
+        if not w_kadrze(c) or w_budynku(*c): continue
         if rodz == "boisko" and du > 18 and dw > 9: boisko(c, t, n, du, dw, z)
         elif rodz == "plac":
             f = lambda u, w: c + t * u + n * w; cz, zo, ni = (206, 60, 48), (240, 190, 50), (50, 110, 190)
@@ -629,9 +657,9 @@ def zbuduj_szczegoly():
                 for w in (-.8, .8): a, b = q + t * u + n * w, q + t * u; S.rura("Metal", (a.x, a.y, z), (b.x, b.y, z + 2.3), .05, .05, cz)
             a, b = q - t * 1.6, q + t * 1.6; S.rura("Metal", (a.x, a.y, z + 2.3), (b.x, b.y, z + 2.3), .05, .05, cz)
             for u in (-.7, .7):
-                a = q + t * u; S.pudlo("Metal", (a.x, a.y, z + .5), (.45, .2, .05), CIEMNY, kat, False)
-                for w in (-.2, .2): e = a + t * w; S.rura("Metal", (e.x, e.y, z + .5), (e.x, e.y, z + 2.3), .012, .012, SZARY, 4)
-            K.pudlo("Kolizja", (q.x, q.y, z), (3.4, .3, 1.2), (0, 0, 0), kat)
+                a = q + t * u; ogrodek.RUCHOME.append(dict(rodzaj="hustawka", p=[a.x, a.y, z + 2.3], kat=kat, r=1.78))      # siedzisko zawiesza gra
+            for u in (-1.6, 1.6):
+                for w in (-.7, .7): a = q + t * u + n * w; K.pudlo("Kolizja", (a.x, a.y, z), (.12, .3, 1.4), (0, 0, 0), kat)
             q = f(du * .2, dw * .1)                      # zjeżdżalnia z domkiem
             bryla("Drewno", (q.x, q.y, z + 1.2), (1.4, 1.4, .1), (170, 120, 70), kat)
             for u in (-.65, .65):
@@ -642,9 +670,10 @@ def zbuduj_szczegoly():
             if dw > 8:
                 S.pudlo("Ziemia", (q.x, q.y, z), (2.6, 2.6, .12), (236, 214, 160), kat)
                 for u, w, a, b in ((-1.4, 0, .15, 2.95), (1.4, 0, .15, 2.95), (0, -1.4, 2.95, .15), (0, 1.4, 2.95, .15)): e = q + t * u + n * w; bryla("Drewno", (e.x, e.y, z), (a, b, .28), (170, 120, 70), kat)
+    ogrodek.zbuduj(S, K, bryla, lawka, z_terenu, napisy, PODN); cmentarz.zbuduj(S, K, bryla, lawka, z_terenu, napisy, PODN, D)
     ile = 0
     for x, y, k, *kol in D["auta"]:
-        if w_budynku(x, y) or not wewn((x, y), KADR): continue
+        if w_budynku(x, y) or not w_kadrze((x, y)): continue
         ile += 1; auto(x, y, k + (math.pi if los.random() < .5 else 0), kol)
         if niska(x, y):
             t = V((math.cos(k), math.sin(k))); n = V((-t.y, t.x))
@@ -663,14 +692,14 @@ def zbuduj_szczegoly():
                         if d.length < 4: continue
                         u = min(1 - 2 / d.length, max(2 / d.length, (p - a).dot(d) / d.length_squared)) if d.length > 4 else .5; q = a + d * u; od = (q - p).length
                         if od < 16 and (naj is None or od < naj[0]): t = d.normalized(); naj = (od, q, V((t.y, -t.x)) * (1 if zw else -1))
-        if naj is None or not wewn(p, KADR) or any((naj[1] - q).length < 3.6 for q in zajete): continue
+        if naj is None or not w_kadrze(p) or any((naj[1] - q).length < 3.6 for q in zajete): continue
         zajete.append(naj[1]); q = naj[1] + naj[2] * .14; napisy.append(dict(t=s["nazwa"], t2="", p=[q.x, q.y, z_terenu(*q) + 3.15], n=[naj[2].x, naj[2].y], typ=2 if s["apteka"] else 1, s=3.4))
     # Nazwy ulic na słupkach
     widziane = []
     for l in D["linie"]:
         if not l["nazwa"] or l["rodzaj"] not in ("residential", "living_street", "tertiary", "secondary"): continue
         q, t = next(lamana(l["p"], 1e9, 0.01)); c = q + V((t.y, -t.x)) * (l["s"] / 2 + 1.2) + t * 3
-        if any(a == l["nazwa"] and (b - c).length < 130 for a, b in widziane) or niska(*c) or w_budynku(*c) or not wewn(c, KADR): continue
+        if any(a == l["nazwa"] and (b - c).length < 130 for a, b in widziane) or niska(*c) or w_budynku(*c) or not w_kadrze(c): continue
         widziane.append((l["nazwa"], c)); z = z_terenu(*c); S.rura("Metal", (c.x, c.y, z), (c.x, c.y, z + 2.75), .03, .03, SZARY); K.pudlo("Kolizja", (c.x, c.y, z), (.08, .08, 2.6), (0, 0, 0))
         for zn in (-1, 1): m = V((t.y, -t.x)) * zn; e = c + m * .04; napisy.append(dict(t=l["nazwa"], t2="", p=[e.x, e.y, z + 2.6], n=[m.x, m.y], typ=0, s=1.9))
 
@@ -847,6 +876,8 @@ def main():
     (CEL / "osiedle.json").write_text(json.dumps(dict(
         przesuniecie=[-P[0], D["z_parku"] + PODN + .09, -P[1]], starty=starty, drzewa=drz, trasy=[dict(p=t) for t in trasy], napisy=[dict(t=n["t"], t2=n["t2"], p=U(*n["p"]), n=[-n["n"][0], 0, -n["n"][1]], typ=n["typ"], s=n["s"]) for n in napisy],
         parking=[round(v, 3) for x, y, z, c, s, typ, *kol in PARKING for v in (*U(x, y, z), math.degrees(math.atan2(-c, -s)), typ, *kol)], auta=AUTA,
+        cisza=[c for q in D["cmentarz"]["p"] for c in (round(-q[0], 2), round(-q[1], 2))],
+        ruchome=[dict(rodzaj=q["rodzaj"], p=U(*q["p"]), kat=round(180 - math.degrees(q["kat"]), 1), r=q["r"]) for q in ogrodek.RUCHOME],
         boiska=[dict(noga=b["noga"], p=U(*b["p"]), os=[-b["t"][0], -b["t"][1]], a=b["a"], b=b["b"]) for b in BOISKA],
         wejscia=[c for w in wej for c in w], maskaX=MASKA_X0, maskaY=MASKA_Y0, maskaN=MASKA_N, terenX=T["x0"], terenY=T["y0"], terenKrok=T["krok"], terenNx=T["nx"], terenNy=T["ny"], terenZ=T["z"],
         pojazdy=[dict(nazwa=k, ster=U(*v["ster"]), koloP=U(*v["koloP"]), koloT=U(*v["koloT"]), poklad=v["poklad"], dlon=[v["dlon"][0], v["dlon"][2], -v["dlon"][1]], r=v["r"]) for k, v in POJAZDY.items()]), ensure_ascii=False), encoding="utf-8")

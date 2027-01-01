@@ -63,7 +63,7 @@ public class Siatki : ScriptableObject
     public static Mesh Kepka()
     {
         var los = new System.Random(3); var b = new Budowniczy();
-        for (int i = 0; i < 26; i++) b.Zdzblo(los, new Vector3(L(los, -.23f, .23f), 0, L(los, -.23f, .23f)), L(los, .05f, .18f), L(los, .0035f, .0075f), L(los, .03f, .10f));
+        for (int i = 0; i < 28; i++) b.Zdzblo(los, new Vector3(L(los, -.24f, .24f), 0, L(los, -.24f, .24f)), L(los, .06f, .20f), L(los, .0045f, .0095f), L(los, .03f, .12f));
         return b.Siatka("Kepka");
     }
 
@@ -229,6 +229,116 @@ public class Siatki : ScriptableObject
         return Gotowa("Szczebel", v, k, t);
     }
 
+    // ------------------------------------------------------------ plecak
+
+    /// <summary>Plecak: przód komory w zerze (dotyka pleców), środek w pionie.</summary>
+    public static Mesh PlecakNaPlecy()
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Color32 c = B(206, 74, 34, 20), c2 = B(150, 48, 24, 20), s = B(30, 32, 38, 40), o = B(220, 226, 228, 120);
+        Pudlo(v, k, t, new Vector3(0, 0, -.055f), new Vector3(.25f, .34f, .11f), c); Pudlo(v, k, t, new Vector3(0, .165f, -.06f), new Vector3(.21f, .05f, .09f), c2); Pudlo(v, k, t, new Vector3(0, .02f, -.12f), new Vector3(.20f, .25f, .03f), c); Pudlo(v, k, t, new Vector3(0, -.075f, -.145f), new Vector3(.18f, .13f, .045f), c2); Pudlo(v, k, t, new Vector3(0, -.015f, -.155f), new Vector3(.17f, .014f, .035f), s); Pudlo(v, k, t, new Vector3(0, .075f, -.137f), new Vector3(.16f, .022f, .006f), o);
+        foreach (int z in new[] { -1, 1 }) { Pudlo(v, k, t, new Vector3(z * .14f, -.07f, -.055f), new Vector3(.045f, .15f, .08f), c2); Pudlo(v, k, t, new Vector3(z * .08f, .185f, .03f), new Vector3(.04f, .018f, .16f), s, Quaternion.Euler(-14, 0, 0)); }
+        Obrot(v, k, t, 10, 1, new Vector3(.145f, -.03f, -.055f), (.022f, 0, B(60, 140, 200, 90)), (.022f, .12f, B(60, 140, 200, 90)), (.012f, .14f, B(230, 232, 236, 90)), (.012f, .16f, B(230, 232, 236, 90)), (0, .16f, B(230, 232, 236, 90)));
+        Pudlo(v, k, t, new Vector3(0, .215f, -.05f), new Vector3(.07f, .015f, .015f), s); return Gotowa("Plecak", v, k, t);
+    }
+
+    /// <summary>Latarka wzdłuż osi Z, świeci w przód.</summary>
+    public static Mesh Latarka()
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Color32 c = B(240, 196, 40, 90), s = B(28, 29, 33, 90), sz = B(255, 250, 220, 200); Obrot(v, k, t, 12, 1, Vector3.zero, (0, -.07f, s), (.016f, -.07f, s), (.016f, .05f, c), (.027f, .08f, s), (.027f, .10f, s), (.024f, .10f, s), (0, .098f, sz));
+        var q = Quaternion.Euler(90, 0, 0); for (int i = 0; i < v.Count; i++) v[i] = q * v[i]; Pudlo(v, k, t, new Vector3(0, .017f, .01f), new Vector3(.01f, .006f, .022f), B(200, 50, 40, 90)); return Gotowa("Latarka", v, k, t);
+    }
+
+    /// <summary>Drobne rzeczy do plecaka w kolejności Plecak.Rzecz.</summary>
+    public static Mesh Rzecz(int i)
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Color32 zl = B(226, 178, 62, 200), sr = B(190, 194, 200, 200), rdza = B(150, 84, 46, 70), cz = B(28, 29, 33, 90);
+        void Krag(float r, float g, Vector3 o, Color32 a, Color32 b) { int s = v.Count; Obrot(v, k, t, 18, 1, Vector3.zero, (0, -g, a), (r, -g, a), (r, g, a), (r * .84f, g, a), (r * .84f, g * .6f, b), (0, g * .6f, b)); var q = Quaternion.Euler(-90, 0, 0); for (int j = s; j < v.Count; j++) v[j] = q * v[j] + o; }
+        switch ((Plecak.Rzecz)i)
+        {
+            case Plecak.Rzecz.Bateria: Obrot(v, k, t, 14, 1, Vector3.down * .05f, (0, 0, sr), (.022f, 0, sr), (.022f, .07f, cz), (.022f, .092f, B(216, 140, 50, 150)), (.008f, .092f, sr), (.008f, .102f, sr), (0, .102f, sr)); break;
+            case Plecak.Rzecz.Jablko: Obrot(v, k, t, 14, 1, Vector3.zero, (.012f, -.036f, B(150, 30, 26, 110)), (.034f, -.026f, B(190, 34, 30, 110)), (.044f, .004f, B(206, 40, 34, 110)), (.036f, .032f, B(214, 62, 40, 110)), (.014f, .038f, B(200, 90, 40, 110)), (0, .028f, B(120, 90, 40, 80))); Pudlo(v, k, t, new Vector3(0, .046f, 0), new Vector3(.006f, .03f, .006f), B(90, 62, 36)); Pudlo(v, k, t, new Vector3(.016f, .05f, 0), new Vector3(.028f, .003f, .014f), B(70, 140, 50, 40), Quaternion.Euler(0, 0, 24)); break;
+            case Plecak.Rzecz.Butelka: { Color32 z = B(40, 120, 66, 200); Obrot(v, k, t, 14, 1, Vector3.down * .09f, (0, 0, z), (.030f, 0, z), (.030f, .04f, z), (.031f, .04f, z), (.031f, .09f, B(232, 226, 200, 30)), (.030f, .09f, z), (.030f, .11f, z), (.012f, .145f, z), (.012f, .18f, z), (.015f, .18f, z), (.015f, .19f, z), (0, .19f, zl)); break; }
+            case Plecak.Rzecz.Moneta: Krag(.045f, .006f, Vector3.zero, zl, B(196, 148, 44, 180)); Pudlo(v, k, t, new Vector3(0, 0, -.005f), new Vector3(.012f, .045f, .004f), zl); break;
+            case Plecak.Rzecz.Klucz: Krag(.028f, .006f, Vector3.up * .05f, rdza, B(40, 26, 18)); Pudlo(v, k, t, new Vector3(0, -.015f, 0), new Vector3(.011f, .09f, .011f), rdza); Pudlo(v, k, t, new Vector3(.014f, -.048f, 0), new Vector3(.024f, .012f, .008f), rdza); Pudlo(v, k, t, new Vector3(.012f, -.028f, 0), new Vector3(.018f, .010f, .008f), rdza); break;
+            case Plecak.Rzecz.Kompas: Krag(.05f, .012f, Vector3.zero, zl, B(236, 232, 214, 60)); Pudlo(v, k, t, new Vector3(0, .016f, -.011f), new Vector3(.009f, .032f, .004f), B(210, 40, 34, 90)); Pudlo(v, k, t, new Vector3(0, -.016f, -.011f), new Vector3(.009f, .032f, .004f), B(40, 60, 120, 90)); break;
+            case Plecak.Rzecz.Zegarek: Krag(.036f, .010f, Vector3.zero, sr, B(240, 240, 236, 90)); Pudlo(v, k, t, new Vector3(0, .009f, -.010f), new Vector3(.004f, .022f, .003f), cz); Pudlo(v, k, t, new Vector3(.007f, 0, -.010f), new Vector3(.018f, .004f, .003f), cz); foreach (int z in new[] { -1, 1 }) Pudlo(v, k, t, new Vector3(0, z * .060f, 0), new Vector3(.030f, .055f, .007f), B(92, 54, 32, 50)); break;
+            case Plecak.Rzecz.Resorak: Pudlo(v, k, t, new Vector3(0, -.008f, 0), new Vector3(.045f, .022f, .105f), B(40, 110, 210, 190)); Pudlo(v, k, t, new Vector3(0, .012f, -.006f), new Vector3(.038f, .020f, .054f), B(30, 36, 46, 200)); Pudlo(v, k, t, new Vector3(0, .024f, -.006f), new Vector3(.036f, .005f, .046f), B(40, 110, 210, 190)); foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) Pudlo(v, k, t, new Vector3(a * .022f, -.018f, b * .032f), new Vector3(.010f, .022f, .022f), cz); break;
+            default: foreach (var (x, h, kat) in new[] { (0f, .11f, 0f), (.022f, .07f, -22f), (-.022f, .08f, 18f), (.004f, .06f, 34f) }) { int s = v.Count; Color32 kr = B(120, 200, 240, 230), kg = B(190, 236, 255, 230); Obrot(v, k, t, 6, 1, Vector3.zero, (.010f, 0, kr), (.017f, h * .25f, kr), (.015f, h * .75f, kg), (0, h, kg)); var q = Quaternion.Euler(0, 0, kat); for (int j = s; j < v.Count; j++) v[j] = q * v[j] + new Vector3(x, -.05f, 0); } break;
+        }
+        return Gotowa("Rzecz_" + i, v, k, t);
+    }
+
+    // ------------------------------------------------------------ plac zabaw i skarby
+
+    /// <summary>Siedzisko na łańcuchach; zawieszenie w zerze, długość 1 (skalowana w pionie).</summary>
+    public static Mesh Siedzisko()
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); foreach (int i in new[] { -1, 1 }) for (int j = 0; j < 26; j++) Pudlo(v, k, t, new Vector3(i * .24f, -(j + .5f) / 26, 0), new Vector3(j % 2 == 0 ? .020f : .008f, .030f, j % 2 == 0 ? .008f : .020f), B(150, 154, 160, 120));
+        Pudlo(v, k, t, new Vector3(0, -1, 0), new Vector3(.52f, .022f, .20f), B(36, 38, 42, 60)); return Gotowa("Siedzisko", v, k, t);
+    }
+
+    /// <summary>Karuzela o promieniu 1: talerz w kolorowe kliny, poręcze i ławeczki.</summary>
+    public static Mesh Karuzela()
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); var barwy = new[] { B(206, 60, 48, 100), B(240, 190, 50, 100), B(50, 120, 200, 100), B(70, 160, 90, 100) }; const int n = 32;
+        for (int i = 0; i < n; i++)
+        {
+            float a = i * 2 * Mathf.PI / n, b = (i + 1) * 2 * Mathf.PI / n; Vector3 p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), q = new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)), h = Vector3.up * .22f, d = Vector3.up * .08f; int s = v.Count; var c = barwy[i / 4 % 4];
+            v.AddRange(new[] { h, p + h, q + h, p + h, q + h, p + d, q + d }); for (int j = 0; j < 7; j++) k.Add(j < 3 ? c : B(120, 124, 130, 110)); foreach (int x in new[] { 0, 2, 1, 3, 4, 5, 4, 6, 5 }) t.Add(s + x);
+        }
+        Obrot(v, k, t, 12, 1, Vector3.up * .22f, (0, .78f, B(200, 204, 210, 120)), (.05f, .76f, B(200, 204, 210, 120)), (.05f, 0, B(200, 204, 210, 120)));
+        for (int i = 0; i < 4; i++) { var q = Quaternion.Euler(0, i * 90 + 45, 0); foreach (float y in new[] { .5f, .9f }) Pudlo(v, k, t, q * new Vector3(.48f, 0, 0) + Vector3.up * y, new Vector3(.9f, .035f, .035f), barwy[i], q); Pudlo(v, k, t, q * new Vector3(.92f, 0, 0) + Vector3.up * .56f, new Vector3(.035f, .70f, .035f), barwy[i], q); }
+        return Gotowa("Karuzela", v, k, t);
+    }
+
+    /// <summary>Trampolina w ziemi: czarna mata i niebieski kołnierz, promień 1.</summary>
+    public static Mesh Trampolina()
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Obrot(v, k, t, 36, 1, Vector3.zero, (0, .035f, B(24, 25, 28, 30)), (.80f, .045f, B(30, 31, 35, 30))); Obrot(v, k, t, 36, 1, Vector3.zero, (.80f, .05f, B(40, 110, 200, 70)), (.98f, .06f, B(40, 110, 200, 70)), (1, 0, B(30, 80, 150, 70))); return Gotowa("Trampolina", v, k, t);
+    }
+
+    /// <summary>Skrzynia ze skarbem; wieko osobno, z zawiasem w zerze.</summary>
+    public static Mesh Skrzynia(bool wieko)
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Color32 d = B(122, 74, 38, 30), o = B(214, 168, 60, 130);
+        if (wieko) { Pudlo(v, k, t, new Vector3(0, .07f, .22f), new Vector3(.74f, .14f, .46f), d); Pudlo(v, k, t, new Vector3(0, .15f, .22f), new Vector3(.74f, .05f, .30f), d); foreach (float x in new[] { -.26f, .26f }) Pudlo(v, k, t, new Vector3(x, .09f, .22f), new Vector3(.06f, .20f, .48f), o); Pudlo(v, k, t, new Vector3(0, -.01f, .46f), new Vector3(.11f, .15f, .03f), o); return Gotowa("Skrzynia_wieko", v, k, t); }
+        Pudlo(v, k, t, new Vector3(0, .03f, 0), new Vector3(.74f, .06f, .46f), d); foreach (int z in new[] { -1, 1 }) { Pudlo(v, k, t, new Vector3(0, .19f, z * .215f), new Vector3(.74f, .38f, .03f), d); Pudlo(v, k, t, new Vector3(z * .355f, .19f, 0), new Vector3(.03f, .38f, .46f), d); foreach (float x in new[] { -.26f, .26f }) Pudlo(v, k, t, new Vector3(x, .19f, z * .233f), new Vector3(.06f, .385f, .012f), o); }
+        var los = new System.Random(4); for (int i = 0; i < 40; i++) Pudlo(v, k, t, new Vector3(L(los, -.30f, .30f), .20f + L(los, 0, .05f), L(los, -.17f, .17f)), new Vector3(.055f, .012f, .055f), o, Quaternion.Euler(L(los, -40, 40), L(los, 0, 90), L(los, -40, 40))); return Gotowa("Skrzynia", v, k, t);
+    }
+
+    // ------------------------------------------------------------ wnętrze auta
+
+    /// <summary>Dzieli nadwozie na blachę i szyby. Szyby poznaje po kolorze z Narzedzia/auta.py.</summary>
+    public static (Mesh blacha, Mesh szyby, Mesh wnetrze) Rozdziel(Mesh auto)
+    {
+        var p = auto.vertices; var n = auto.normals; var k = auto.colors32; var t = auto.triangles; bool Szklo(int i) => k[i].a > 100 && k[i].a < 160 && Mathf.Abs(k[i].r - 26) < 4 && Mathf.Abs(k[i].g - 32) < 4 && Mathf.Abs(k[i].b - 38) < 4;
+        Mesh Wez(string nazwa, bool szklo, bool odwrotnie)
+        {
+            var nr = new Dictionary<int, int>(); var v = new List<Vector3>(); var no = new List<Vector3>(); var ko = new List<Color32>(); var tr = new List<int>();
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                if ((Szklo(t[i]) && Szklo(t[i + 1]) && Szklo(t[i + 2])) != szklo) continue; if (odwrotnie && Mathf.Max(p[t[i]].y, p[t[i + 1]].y, p[t[i + 2]].y) < .45f) continue;
+                for (int j = 0; j < 3; j++) { int q = t[i + (odwrotnie ? 2 - j : j)]; if (!nr.TryGetValue(q, out int x)) { x = nr[q] = v.Count; v.Add(p[q] - (odwrotnie ? n[q] * .03f : Vector3.zero)); no.Add(odwrotnie ? -n[q] : n[q]); ko.Add(odwrotnie ? B(46, 47, 50) : k[q]); } tr.Add(x); }
+            }
+            var m = new Mesh { name = auto.name + nazwa, indexFormat = v.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; m.SetVertices(v); m.SetNormals(no); m.SetColors(ko); m.SetTriangles(tr, 0); m.RecalculateBounds(); return m;
+        }
+        return (Wez("_blacha", false, false), Wez("_szyby", true, false), Wez("_wnetrze", false, true));
+    }
+
+    /// <summary>Fotele, podłoga, deska rozdzielcza i kierownica. Siedzenie na wysokości y, przód foteli w z.</summary>
+    public static Mesh Fotele(string nazwa, float y, float z, float x, float tyl, int rzedy)
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Color32 f = B(52, 54, 60), g = B(38, 39, 43), d = B(30, 31, 34, 30);
+        for (int r = 0; r < rzedy; r++) foreach (int s in new[] { -1, 1 })
+        {
+            float zz = z - r * tyl; Pudlo(v, k, t, new Vector3(s * x, y - .09f, zz), new Vector3(.48f, .16f, .48f), f); Pudlo(v, k, t, new Vector3(s * x, y + .25f, zz - .27f), new Vector3(.46f, .56f, .11f), g, Quaternion.Euler(-14, 0, 0)); Pudlo(v, k, t, new Vector3(s * x, y + .60f, zz - .36f), new Vector3(.24f, .15f, .08f), f, Quaternion.Euler(-10, 0, 0));
+        }
+        Pudlo(v, k, t, new Vector3(0, y - .28f, z - .4f), new Vector3(1.5f, .05f, 2.6f), g); Pudlo(v, k, t, new Vector3(0, y + .22f, z + .80f), new Vector3(1.38f, .22f, .30f), d);
+        // Kierownica: obręcz z krótkich odcinków
+        var o = new Vector3(-x, y + .30f, z + .50f); var q = Quaternion.Euler(-62, 0, 0); for (int i = 0; i < 16; i++) { float a = i * Mathf.PI / 8; Pudlo(v, k, t, o + q * new Vector3(Mathf.Cos(a) * .17f, 0, Mathf.Sin(a) * .17f), new Vector3(.07f, .022f, .022f), d, q * Quaternion.Euler(0, 90 - a * Mathf.Rad2Deg, 0)); } Pudlo(v, k, t, o, new Vector3(.32f, .02f, .05f), d, q);
+        return Gotowa(nazwa, v, k, t);
+    }
+
     /// <summary>Policyjna czapka: otok, rozszerzony wierzch, daszek i orzełek. Środek otoku w zerze.</summary>
     public static Mesh Czapka()
     {
@@ -244,10 +354,34 @@ public class Siatki : ScriptableObject
     public static Mesh Belka() { var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Pudlo(v, k, t, new Vector3(0, .03f, 0), new Vector3(1.10f, .05f, .20f), B(28, 29, 32, 80)); Pudlo(v, k, t, new Vector3(0, .085f, 0), new Vector3(.26f, .08f, .19f), B(210, 212, 216, 110)); return Gotowa("Belka", v, k, t); }
     public static Mesh Klosz() { var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Obrot(v, k, t, 14, 1, Vector3.zero, (0, .10f, B(30, 90, 255)), (.07f, .095f, B(30, 90, 255)), (.098f, .055f, B(30, 90, 255)), (.098f, 0, B(30, 90, 255))); for (int i = 0; i < v.Count; i++) v[i] = Vector3.Scale(v[i], new Vector3(2.05f, 1, 1)); return Gotowa("Klosz", v, k, t); }
 
-    /// <summary>Niebieski pas na bokach auta: siatka punktów rzucona z boku na karoserię, więc przylega do blachy.</summary>
-    public static Mesh Pas(Mesh auto, float y0, float y1, float z0, float z1)
+    /// <summary>Pas z wyposażeniem policjanta: środek bioder w zerze, promienie z pomiaru postaci.</summary>
+    public static Mesh PasWyposazenia(float rx, float rz)
     {
-        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); var g = new GameObject("Pomiar"); g.transform.position = new Vector3(0, -500, 0); var c = g.AddComponent<MeshCollider>(); c.sharedMesh = auto; Physics.SyncTransforms(); const int nz = 90, ny = 4; var kol = B(24, 70, 190, 128);
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); var czarny = B(18, 18, 21, 70); const int n = 28;
+        for (int i = 0; i < n; i++)
+        {
+            float a = i * 2 * Mathf.PI / n; var p = new Vector3(Mathf.Sin(a) * rx, 0, Mathf.Cos(a) * rz); Pudlo(v, k, t, p, new Vector3(2 * Mathf.PI * Mathf.Max(rx, rz) / n * 1.1f, .045f, .014f), czarny, Quaternion.LookRotation(new Vector3(Mathf.Sin(a) / rx, 0, Mathf.Cos(a) / rz)));
+        }
+        void Kieszen(float stopnie, Vector3 w, Color32 kol) { float a = stopnie * Mathf.Deg2Rad; var q = Quaternion.LookRotation(new Vector3(Mathf.Sin(a) / rx, 0, Mathf.Cos(a) / rz)); Pudlo(v, k, t, new Vector3(Mathf.Sin(a) * rx, -w.y * .30f, Mathf.Cos(a) * rz) + q * Vector3.forward * (w.z / 2), w, kol, q); }
+        Kieszen(0, new Vector3(.05f, .04f, .018f), B(170, 174, 180, 160)); Kieszen(98, new Vector3(.055f, .15f, .045f), czarny); Kieszen(112, new Vector3(.03f, .05f, .05f), B(40, 41, 46, 90)); Kieszen(-58, new Vector3(.06f, .07f, .03f), czarny); Kieszen(-92, new Vector3(.045f, .12f, .035f), B(30, 31, 36, 90)); Kieszen(150, new Vector3(.07f, .06f, .025f), czarny); Kieszen(-145, new Vector3(.035f, .035f, .035f), B(190, 194, 200, 160));
+        return Gotowa($"Pas_wyposazenia_{rx:0.00}", v, k, t);
+    }
+
+    /// <summary>Radio na ramieniu z antenką.</summary>
+    public static Mesh Radio() { var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Pudlo(v, k, t, Vector3.zero, new Vector3(.04f, .065f, .024f), B(20, 21, 24, 90)); Pudlo(v, k, t, new Vector3(0, -.008f, .013f), new Vector3(.026f, .026f, .004f), B(60, 62, 68, 60)); Pudlo(v, k, t, new Vector3(.013f, .06f, 0), new Vector3(.006f, .07f, .006f), B(14, 14, 16, 60)); return Gotowa("Radio", v, k, t); }
+
+    /// <summary>Dodatki radiowozu: antena, orurowanie z przodu, szyny belki i odblaski na zderzaku; zero na ziemi pod środkiem auta.</summary>
+    public static Mesh Osprzet(float h, float przod, float tyl)
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); var c = B(22, 23, 26, 90); Pudlo(v, k, t, new Vector3(.25f, h + .24f, -1.15f), new Vector3(.012f, .55f, .012f), c, Quaternion.Euler(-18, 0, 0)); Pudlo(v, k, t, new Vector3(.25f, h, -1.07f), new Vector3(.05f, .03f, .08f), c);
+        foreach (int z in new[] { -1, 1 }) { Pudlo(v, k, t, new Vector3(z * .32f, .52f, przod + .05f), new Vector3(.05f, .34f, .05f), c); Pudlo(v, k, t, new Vector3(z * .62f, .50f, tyl - .012f), new Vector3(.34f, .05f, .012f), B(200, 216, 40, 90)); }
+        foreach (float y in new[] { .42f, .66f }) Pudlo(v, k, t, new Vector3(0, y, przod + .07f), new Vector3(.86f, .045f, .045f), c); return Gotowa("Osprzet_radiowozu", v, k, t);
+    }
+
+    /// <summary>Kolorowy pas na bokach auta: siatka punktów rzucona z boku na karoserię, więc przylega do blachy.</summary>
+    public static Mesh Pas(Mesh auto, float y0, float y1, float z0, float z1, Color32 kol)
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); var g = new GameObject("Pomiar"); g.transform.position = new Vector3(0, -500, 0); var c = g.AddComponent<MeshCollider>(); c.sharedMesh = auto; Physics.SyncTransforms(); const int nz = 90, ny = 4;
         foreach (int zn in new[] { -1, 1 })
         {
             var nr = new int[nz + 1, ny + 1]; for (int i = 0; i <= nz; i++) for (int j = 0; j <= ny; j++)
@@ -261,7 +395,7 @@ public class Siatki : ScriptableObject
                 foreach (int x in zn > 0 ? new[] { a, d, b, b, d, e } : new[] { a, b, d, b, e, d }) t.Add(x);
             }
         }
-        Object.DestroyImmediate(g); return Gotowa("Pas_policji", v, k, t);
+        Object.DestroyImmediate(g); return Gotowa($"Pas_policji_{y0:0.00}", v, k, t);
     }
 
     /// <summary>Pęknięta szyba: ciemna dziurka i jasne, nierówne rysy w płaszczyźnie XY.</summary>
@@ -300,8 +434,20 @@ public class Siatki : ScriptableObject
                 // Stopnie na dwóch skośnych belkach
                 float hs = w.y / Bazy.Stopni, ds = w.z / Bazy.Stopni, kat = Mathf.Atan2(w.y, w.z) * Mathf.Rad2Deg; for (int i = 0; i < Bazy.Stopni; i++) Pudlo(v, k, t, new Vector3(0, hs * (i + 1) - .02f, ds * (i + .5f) - w.z / 2), new Vector3(w.x, .04f, ds + .03f), Drewno(los));
                 foreach (float x in new[] { -.44f, .44f }) Pudlo(v, k, t, new Vector3(x, w.y / 2 - .07f, .03f), new Vector3(.05f, .15f, Mathf.Sqrt(w.y * w.y + w.z * w.z) - .2f), Drewno(los), Quaternion.Euler(-kat, 0, 0)); break;
+            case 8:
+                // Mur z pojedynczych cegieł, co drugi rząd przesunięty
+                const int rzedow = 14; float hc = w.y / rzedow; Pudlo(v, k, t, Vector3.up * w.y / 2, new Vector3(w.x - .03f, w.y - .01f, w.z - .03f), B(150, 144, 132));
+                for (int i = 0; i < rzedow; i++) { float x0 = -w.x / 2; bool pol = i % 2 == 1; while (x0 < w.x / 2 - .01f) { float dl = Mathf.Min(pol ? .125f : .25f, w.x / 2 - x0); pol = false; int j = los.Next(-18, 18); Pudlo(v, k, t, new Vector3(x0 + dl / 2, hc * (i + .5f), 0), new Vector3(dl - .012f, hc - .012f, w.z), B(160 + j, 84 + j / 2, 62 + j / 3)); x0 += dl; } } break;
+            case Bazy.Lampa: Lampka(v, k, t); break;
         }
         return Gotowa("Baza_" + typ, v, k, t);
+    }
+
+    /// <summary>Stara latarenka: podstawa, świecący klosz i uchwyt.</summary>
+    static void Lampka(List<Vector3> v, List<Color32> k, List<int> t)
+    {
+        Color32 m = B(58, 64, 60, 60), s = B(255, 214, 140, 255); Obrot(v, k, t, 16, 1, Vector3.zero, (.07f, .29f, m), (.10f, .25f, m), (.085f, .24f, m)); Obrot(v, k, t, 16, 1, Vector3.zero, (.062f, .245f, s), (.078f, .16f, s), (.062f, .07f, s)); Obrot(v, k, t, 16, 1, Vector3.zero, (.07f, .07f, m), (.10f, .05f, m), (.105f, 0, m));
+        foreach (int i in new[] { -1, 1 }) Pudlo(v, k, t, new Vector3(i * .088f, .18f, 0), new Vector3(.01f, .28f, .014f), m); Pudlo(v, k, t, new Vector3(0, .325f, 0), new Vector3(.186f, .012f, .014f), m);
     }
 
     static void Paleta(List<Vector3> v, List<Color32> k, List<int> t, System.Random los, Vector3 o)
@@ -323,8 +469,9 @@ public class Siatki : ScriptableObject
     /// <summary>Surowiec leżący w trawie: stos desek, paleta, skrzynka, opona albo blacha.</summary>
     public static Mesh Znalezisko(int s)
     {
-        if (s == 1) return Przemianuj(ElementBazy(3)); if (s == 2) return Przemianuj(ElementBazy(4)); if (s == 3) return Przemianuj(ElementBazy(5));
+        if (s == 1) return Przemianuj(ElementBazy(3)); if (s == 2) return Przemianuj(ElementBazy(4)); if (s == 3) return Przemianuj(ElementBazy(5)); if (s == 6) return Przemianuj(ElementBazy(Bazy.Lampa));
         var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); var los = new System.Random(50 + s); if (s == 4) { Blacha(v, k, t, new Vector3(1.75f, 1.3f, 0), true); return Gotowa("Znalezisko_4", v, k, t); }
+        if (s == 5) { for (int i = 0; i < 14; i++) { int j = los.Next(-18, 18); Pudlo(v, k, t, new Vector3((i % 3 - 1) * .27f + L(los, -.03f, .03f), .06f + i / 6 * .115f, (i / 3 % 2 - .5f) * .2f + L(los, -.02f, .02f)), new Vector3(.25f, .11f, .12f), B(160 + j, 84 + j / 2, 62 + j / 3), Quaternion.Euler(0, L(los, -14, 14), 0)); } return Gotowa("Znalezisko_5", v, k, t); }
         for (int i = 0; i < 4; i++) Pudlo(v, k, t, new Vector3(L(los, -.06f, .06f), .035f + i / 2 * .045f, (i % 2 - .5f) * .24f + L(los, -.03f, .03f)), new Vector3(1.9f, .04f, .17f), Drewno(los), Quaternion.Euler(0, L(los, -7, 7), 0)); return Gotowa("Znalezisko_0", v, k, t);
         Mesh Przemianuj(Mesh m) { m.name = "Znalezisko_" + s; return m; }
     }

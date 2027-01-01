@@ -17,6 +17,8 @@ public class Trawnik : MonoBehaviour
 
     readonly Dictionary<Vector2Int, Kafel> kafle = new Dictionary<Vector2Int, Kafel>(); readonly Stack<Kafel> wolne = new Stack<Kafel>(); readonly List<Vector2Int> usun = new List<Vector2Int>();
     readonly Vector4[] trawaKafla = new Vector4[Pelny], kwiatyKafla = new Vector4[Pelny];
+    /// <summary>Gdzie stoi albo jedzie gracz: tam trawa się ugina.</summary>
+    public static Vector3 Depcze; static readonly int NrDepcze = Shader.PropertyToID("_Depcze");
     readonly Mesh[] platy = new Mesh[Czesci]; Mesh platKwiatow; float zasieg = -1; Transform kam;
     static readonly int Srodek = Shader.PropertyToID("_SrodekTrawy"), Kepki = Shader.PropertyToID("_Kepki");
 
@@ -47,7 +49,7 @@ public class Trawnik : MonoBehaviour
         if (zasieg <= 0) return;
         // Środek przed kamerą, bo tam trawa jest widoczna
         Vector3 s = kam.position + Vector3.ProjectOnPlane(kam.forward, Vector3.up).normalized * (zasieg * .75f);
-        Shader.SetGlobalVector(Srodek, s);
+        Shader.SetGlobalVector(Srodek, s); Shader.SetGlobalVector(NrDepcze, Depcze);
 
         // Kafle z zapasem poza widoczną trawą: nowe powstają po dwa na klatkę, zanim gracz do nich dojedzie
         float bok = Bok * odstep, blisko = zasieg + bok * .71f, zapas = blisko + 5; int doZrobienia = 2;
@@ -83,7 +85,7 @@ public class Trawnik : MonoBehaviour
                 if (!d.Trawa(x, z)) continue;
                 // Raz wyższa, raz niższa trawa, a kwiaty w skupiskach
                 float y = d.Teren(x, z) + .06f, bujna = Mathf.PerlinNoise(x * .09f + 500, z * .09f + 500); dol = Mathf.Min(dol, y); gora = Mathf.Max(gora, y);
-                trawaKafla[n++] = new Vector4(x, y, z, .45f + .45f * b + .75f * bujna);
+                trawaKafla[n++] = new Vector4(x, y, z, .60f + .55f * b + 1.15f * bujna * bujna);
                 if (nk < IleKwiatow && c < .22f && Mathf.PerlinNoise(x * .07f + 900, z * .07f + 100) > .55f) kwiatyKafla[nk++] = new Vector4(x, y, z, .8f + .4f * b);
             }
         kafel.nr = nr; kafel.ileTrawy = n; kafel.ileKwiatow = nk; if (n == 0) return kafel;

@@ -5,9 +5,11 @@ using UnityEngine;
 public class DaneZycia
 {
     [System.Serializable] public class Wyzwanie { public string nazwa; public float dlugosc; public float[] p; }
-[System.Serializable] public class Siec { public float[] w; public int[] k; }   // punkty x, z i pary połączonych numerów
+[System.Serializable] public class Siec { public float[] w; public int[] k, v; }   // punkty x, z, pary połączonych numerów i dozwolona prędkość na ulicach
+    [System.Serializable] public class Miejsce { public string nazwa; public float x, z, r; }
 #pragma warning disable 649
     public float[] wezly, kapsle, golebie; public int[] krawedzie; public Wyzwanie[] wyzwania;
+    public Miejsce[] miejsca; public float[] mapa, skrzynie;      // miejsca do odkrycia, rogi obrazka mapy i ukryte skrzynie
     public Siec ulice, biegowe; public float[] wlazy; public int[] tunele; public string[] nazwyWlazow;
 #pragma warning restore 649
     static DaneZycia wczytane;

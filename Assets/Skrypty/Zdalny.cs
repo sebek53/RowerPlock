@@ -5,7 +5,7 @@ using UnityEngine;
 public class Zdalny : Jazda
 {
     public struct Stan { public ushort numer; public byte typ, flagi; public Vector3 p, v; public Quaternion q; public float skret, przysiad, korba, czas;
-        public bool pieszo, wLocie, trzyma; public byte akcja; public float postep, chod, katPojazdu; public Vector3 pojazd; public int pilka; }
+        public bool pieszo, wLocie, trzyma, wAucie; public byte akcja; public float postep, chod, katPojazdu; public Vector3 pojazd; public int pilka; }
 
     const float Opoznienie = .22f;
     readonly List<Stan> bufor = new List<Stan>(); Jezdziec jez; float predkosc; Vector3 katowa; Quaternion poprz = Quaternion.identity;
@@ -16,6 +16,7 @@ public class Zdalny : Jazda
     Vector3 liniowa;
 
     [System.NonSerialized] public Boiska boiska; public byte Kamien; public int Pilka { get; private set; } = -1;
+    [System.NonSerialized] public Samochod[] samochody; GameObject auto; int kodAuta = -1; Transform[] kolaAuta; float obrotKol;
     Transform wezel;                                   // miejsce postaci, gdy gracz idzie pieszo
     /// <summary>Punkt, nad którym widać pseudonim.</summary>
     public Vector3 Miejsce => Rozbity ? jez.PozycjaCiala : (Pieszo ? wezel : transform).position + Vector3.up * 1.6f;
@@ -75,7 +76,7 @@ public class Zdalny : Jazda
         if (pieszo == Pieszo) return;
         if (Rozbity) { Rozbity = false; jez.Wstan(); }
         if (!wezel) wezel = new GameObject("Pieszy_zdalny").transform;
-        Pieszo = pieszo; chod = default; Pilka = -1; if (pieszo) jez.Zejdz(wezel); else jez.Wsiadz();
+        PokazAuto(-1); Pieszo = pieszo; chod = default; Pilka = -1; if (pieszo) jez.Zejdz(wezel); else jez.Wsiadz();
     }
 
     /// <summary>Postać idzie, a pojazd stoi tam, gdzie został.</summary>
@@ -84,9 +85,24 @@ public class Zdalny : Jazda
         if ((Typ)a.typ != typ) { typ = (Typ)a.typ; jez.Zmien(typ); }
         wezel.SetPositionAndRotation(p, q); transform.SetPositionAndRotation(a.pojazd, Quaternion.Euler(0, a.katPojazdu, 0)); poprz = transform.rotation;
         we = default; Trik = 0; Pedaluje = false; KatSkretu = Przysiad = predkosc = 0; katowa = Vector3.zero; for (int k = 0; k < 2; k++) kola[k].styk = true;
+        PokazAuto(a.wAucie ? Mathf.RoundToInt(a.postep * 255) : -1); if (auto) JedzAutem(Vector3.Lerp(a.v, b.v, u), p, q);
         Pilka = b.pilka; bool ma = Pilka >= 0 && Pilka < boiska.Pilki.Length;
-        chod = new Chod { predkosc = Mathf.Lerp(a.chod, b.chod, u), postep = a.akcja == b.akcja ? Mathf.Lerp(a.postep, b.postep, u) : a.postep, akcja = (Akcja)a.akcja, wLocie = a.wLocie, trzyma = a.trzyma && ma, pilka = ma ? boiska.Pilki[Pilka].transform.position : default };
+        chod = new Chod { predkosc = Mathf.Lerp(a.chod, b.chod, u), postep = a.akcja == b.akcja ? Mathf.Lerp(a.postep, b.postep, u) : a.postep, akcja = (Akcja)a.akcja, wLocie = a.wLocie, trzyma = a.trzyma && ma, wAucie = a.wAucie, pilka = ma ? boiska.Pilki[Pilka].transform.position : default };
     }
 
-    public void Usun() { if (!this) return; if (Pieszo) jez.Wsiadz(); if (wezel) Destroy(wezel.gameObject); if (Rozbity) { Rozbity = false; jez.Wstan(); } Destroy(gameObject); }
+    /// <summary>Gracz w aucie: zamiast postaci widać samochód tego samego typu i koloru.</summary>
+    void PokazAuto(int kod)
+    {
+        if (kod == kodAuta) return; kodAuta = kod; if (auto) Destroy(auto); auto = null; jez.Ukryj(kod >= 0); if (kod < 0) return;
+        var (typA, lakier) = Samochod.ZKodu(kod / 255f); typA = Mathf.Min(typA, samochody.Length - 1); var g = Instantiate(samochody[typA].gameObject); var s = g.GetComponent<Samochod>(); kolaAuta = s.kola;
+        for (int i = 0; i < s.kierowcy.Length; i++) s.kierowcy[i].SetActive(i == jez.Ktora); DestroyImmediate(s); var rb = g.GetComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None; g.SetActive(true); Kabina.Pomaluj(g, Samochod.Lakiery[lakier]); auto = g;
+    }
+
+    void JedzAutem(Vector3 v, Vector3 p, Quaternion q)
+    {
+        auto.transform.SetPositionAndRotation(p, q); obrotKol = Mathf.Repeat(obrotKol + Vector3.Dot(v, q * Vector3.forward) / .32f * Time.deltaTime * Mathf.Rad2Deg, 360);
+        for (int i = 0; i < 4; i++) { bool prawe = kolaAuta[i].localPosition.x > 0; kolaAuta[i].localRotation = Quaternion.Euler(0, prawe ? 180 : 0, 0) * Quaternion.Euler(prawe ? -obrotKol : obrotKol, 0, 0); }
+    }
+
+    public void Usun() { if (!this) return; if (auto) Destroy(auto); if (Pieszo) jez.Wsiadz(); if (wezel) Destroy(wezel.gameObject); if (Rozbity) { Rozbity = false; jez.Wstan(); } Destroy(gameObject); }
 }

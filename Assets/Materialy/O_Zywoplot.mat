@@ -39,6 +39,7 @@ Material:
     - _Plamy: 0
     - _Sila: 1
     - _Skala: 0.8
+    - _Zacieki: 0
     m_Colors:
     - _Color: {r: 1.3311356, g: 1.3311356, b: 1.3311356, a: 1}
   m_BuildTextureStacks: []

@@ -59,7 +59,7 @@ public class Przechodnie : MonoBehaviour
     /// <summary>Rozpędzony pojazd przewraca człowieka, powolny tylko go potrąca.</summary>
     bool Potracony(Przechodzien p, Vector3 ja)
     {
-        if (rower.Rozbity) return false; Vector3 v = rower.Pieszo ? pieszy.Predkosc : rower.PredkoscLiniowa, d = p.transform.position - ja; float dy = d.y; v.y = d.y = 0; if (Mathf.Abs(dy) > 1.3f || v.sqrMagnitude < 2) return false;
+        if (rower.Rozbity) return false; if (pieszy.Auto) return PodAutem(p); Vector3 v = rower.Pieszo ? pieszy.Predkosc : rower.PredkoscLiniowa, d = p.transform.position - ja; float dy = d.y; v.y = d.y = 0; if (Mathf.Abs(dy) > 1.3f || v.sqrMagnitude < 2) return false;
         Vector3 os = (rower.Pieszo ? pieszy.transform : rower.transform).forward; float wzdluz = Vector3.Dot(d, os), wBok = (d - os * wzdluz).magnitude; if (wBok > .42f || Mathf.Abs(wzdluz) > (rower.Pieszo ? .45f : 1.05f) || Vector3.Dot(d, v) < 0) return false;
         if (rower.Pieszo || v.magnitude < 2.4f) { if (p.Dymek == "") { Krzyk(p, rower.Pieszo ? "Ej, uważaj!" : "Ej! Patrz, jak jedziesz!"); p.postoj = 1.5f; p.gapi = 1.5f; } return false; }
         Potracenia++; Przewroc(p, v * .8f + Vector3.up * 1.3f); Dzwiek.Graj("odbicie", p.transform.position, 1, .55f);
@@ -67,6 +67,14 @@ public class Przechodnie : MonoBehaviour
         policja.Zglos("potrącenie człowieka", p.transform.position); return true;
     }
     public int Potracenia { get; private set; }
+
+    /// <summary>Gracz potrącił kogoś autem: człowiek odlatuje na bok, a auto traci prędkość.</summary>
+    bool PodAutem(Przechodzien p)
+    {
+        var a = pieszy.Auto; Vector3 l = a.transform.InverseTransformPoint(p.transform.position), v = a.Cialo.linearVelocity; if (Mathf.Abs(l.x) > a.szerokosc / 2 + .22f || Mathf.Abs(l.z) > a.dlugosc / 2 + .2f || Mathf.Abs(l.y) > 1.3f) return false;
+        float sz = v.magnitude; if (sz < 1.2f) { p.uskok = Mathf.Sign(l.x) * 1.2f; return false; }
+        Potracenia++; Przewroc(p, Vector3.ClampMagnitude(v * .45f, 5) + a.transform.right * (Mathf.Sign(l.x) * 1.8f) + Vector3.up * 1.6f); Dzwiek.Graj("odbicie", p.transform.position, 1, .55f); a.Cialo.linearVelocity = v * .55f; policja.Zglos("potrącenie człowieka autem", p.transform.position); return true;
+    }
 
     void Przewroc(Przechodzien p, Vector3 v) { Krzyk(p, Jeden(Krzyki), 1.1f); p.chod.predkosc = 0; p.lezy = Random.Range(2.4f, 3.4f); p.jez.Przewroc(v); }
 
@@ -169,18 +177,18 @@ public class Przechodnie : MonoBehaviour
         Vector3 v = rower.Pieszo ? pieszy.Predkosc : rower.PredkoscLiniowa, wzgl = tu - ja; if (Kanaly.Wewnatrz) v = Vector3.zero; v.y = wzgl.y = 0; float szybko = v.magnitude, za = szybko > 1.5f ? Vector3.Dot(wzgl, v) / (szybko * szybko) : -1; bool uwaga = false; if (za < 0 || za > 2) p.ocena = 0;
         if (za > -.15f && za < 1.5f)
         {
-            Vector3 mija = wzgl - v * za; if (mija.magnitude < 1.5f && p.ocena == 0) p.ocena = Random.value < (Vector3.Dot(p.transform.forward, wzgl) < 0 ? .85f : .4f) ? 1 : -1;      // z tyłu nie każdy usłyszy
-            if (mija.magnitude < 1.5f && p.ocena > 0)
+            Vector3 mija = wzgl - v * za; float tor = pieszy.Auto ? 2.1f : 1.5f; if (mija.magnitude < tor && p.ocena == 0) p.ocena = pieszy.Auto ? 1 : Random.value < (Vector3.Dot(p.transform.forward, wzgl) < 0 ? .85f : .4f) ? 1 : -1;      // z tyłu nie każdy usłyszy
+            if (mija.magnitude < tor && p.ocena > 0)
             {
                 uwaga = true; if (Mathf.Abs(p.uskok) < .05f) { Uskoki++; float str = Vector3.Dot(mija, bok); p.uskok = str >= 0 ? .06f : -.06f; }
-                p.uskok = Mathf.MoveTowards(p.uskok, Mathf.Sign(p.uskok) * 1.7f, 3.4f * dt);
+                p.uskok = Mathf.MoveTowards(p.uskok, Mathf.Sign(p.uskok) * (pieszy.Auto ? 2.4f : 1.7f), (pieszy.Auto ? 4.6f : 3.4f) * dt);
             }
         }
         if (!uwaga) p.uskok = Mathf.MoveTowards(p.uskok, 0, .7f * dt);
         p.postoj -= dt; p.strach -= dt; p.gapi -= dt; float tempo = uwaga ? .3f : p.postoj > 0 ? 0 : p.strach > 0 ? 4.4f : p.tempo; bool stoi = Obejdz(tu, k, out Vector3 obok); if (!stoi) p.sciezka += k * (tempo * dt);
         Vector3 nowe = p.sciezka + bok * (p.odsun + p.uskok); nowe.y = tu.y; Vector3 krok = nowe - tu;
         // Wyrównanie do ścieżki jest stopniowe, więc na zakrętach postać nie przeskakuje
-        krok = Vector3.ClampMagnitude(krok, Mathf.Max(tempo * 1.25f, uwaga ? 3.4f : .8f) * dt); if (stoi) krok = Vector3.zero; if (tempo > 0) krok += obok * (2.5f * dt); nowe = tu + krok;
+        krok = Vector3.ClampMagnitude(krok, Mathf.Max(tempo * 1.25f, uwaga ? pieszy.Auto ? 4.6f : 3.4f : .8f) * dt); if (stoi) krok = Vector3.zero; if (tempo > 0) krok += obok * (2.5f * dt); nowe = tu + krok;
         if (Physics.Raycast(nowe + Vector3.up * .8f, Vector3.down, out var h, 2.2f, DaneZycia.Podloze, QueryTriggerInteraction.Ignore) && h.point.y - tu.y < .3f) nowe.y = Mathf.Lerp(tu.y, h.point.y, 1 - Mathf.Exp(-14 * dt));
         krok.y = 0; float szybkosc = krok.magnitude / dt; p.chod.predkosc = Mathf.Lerp(p.chod.predkosc, szybkosc, 1 - Mathf.Exp(-8 * dt));
         Vector3 patrz = uwaga ? -wzgl.normalized + k : p.gapi > 0 ? -wzgl : szybkosc > .3f ? krok : k; p.transform.SetPositionAndRotation(nowe, Quaternion.Slerp(p.transform.rotation, Quaternion.LookRotation(patrz.sqrMagnitude > .001f ? patrz : k), 1 - Mathf.Exp(-5 * dt)));

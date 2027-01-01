@@ -16,7 +16,7 @@ public class Ruch : MonoBehaviour
         krok = transform.GetSiblingIndex(); rb = GetComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.Interpolate;
         // Koła po drugiej stronie są obrócone o 180 stopni, więc kręcą się w przeciwną stronę
         zwrotKol = new float[kola.Length]; for (int i = 0; i < kola.Length; i++) zwrotKol[i] = Vector3.Dot(kola[i].right, transform.right) > 0 ? 1 : -1;
-        var blok = new MaterialPropertyBlock(); blok.SetColor(Parking.Kolor, lakier); foreach (var r in GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(blok);
+        Kabina.Pomaluj(gameObject, lakier); Kabina.Ubierz(gameObject, new System.Random(krok * 31 + 7));
         odc = new float[trasa.Length];
         for (int i = 1; i < trasa.Length; i++) odc[i] = odc[i - 1] + Vector3.Distance(trasa[i - 1], trasa[i]);
         nadwozie = transform.Find("Nadwozie");

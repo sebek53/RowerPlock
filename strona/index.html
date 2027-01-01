@@ -53,7 +53,7 @@
 <header>
   <div class="srodek">
     <h1><small>Płock</small>Osiedle Tysiąclecia</h1>
-    <p>Jeździsz po prawdziwym osiedlu odtworzonym z mapy i zdjęć lotniczych. Rowerem, hulajnogą albo deskorolką, samemu lub ze znajomymi. Możesz też zejść i pograć w piłkę na szkolnym boisku.</p>
+    <p>Jeździsz po prawdziwym osiedlu odtworzonym z mapy i zdjęć lotniczych. Rowerem, hulajnogą albo deskorolką, samemu lub ze znajomymi. Możesz też zejść, pograć w piłkę, wsiąść do auta albo zwiedzać kanały z latarką.</p>
     <div class="guziki"><a class="graj" href="gra/">Zagraj w przeglądarce</a><a class="pobierz" href="https://github.com/sebek53/RowerPlock/releases/latest">Pobierz na Windows</a></div>
   </div>
 </header>
@@ -93,26 +93,47 @@
   <section class="dwa">
     <div>
       <h2>Ludzie i policja</h2>
-      <p>Przechodnie odskakują, krzyczą i uciekają. Gdy kogoś potrącisz, rzucisz w niego kamieniem albo zniszczysz auto, świadek zadzwoni na policję. Patrol przyjedzie na sygnale po kilkunastu sekundach. Kto da się złapać, siedzi minutę w więzieniu.</p>
-      <p>Można uciec: schowaj się w krzakach albo zejdź studzienką do kanału i wyjdź w innym miejscu osiedla.</p>
+      <p>Przechodnie odskakują, krzyczą i uciekają. Gdy kogoś potrącisz, rzucisz w niego kamieniem albo zniszczysz auto, świadek zadzwoni na policję. Patrol przyjedzie na sygnale po kilkunastu sekundach. Kto da się złapać, siedzi 15 sekund w więzieniu, płaci mandat w punktach i dostaje wpis do kartoteki. Z każdym wpisem patrol przyjeżdża szybciej i szuka dłużej. Wpisy znikają, gdy zachowujesz się dobrze.</p>
+      <p>Można uciec: schowaj się w krzakach albo zejdź studzienką do kanału i wyjdź w innym miejscu osiedla. Jeśli policjant to zobaczy, zejdzie za tobą.</p>
     </div>
     <img src="img/policja.jpg" alt="Policjanci stoją nad zatrzymanym graczem obok radiowozu" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/kanal.jpg" alt="Chłopak z plecakiem świeci latarką w ceglanym tunelu" loading="lazy">
+    <div>
+      <h2>Kanały, plecak i latarka</h2>
+      <p>Pod osiedlem są kręte tunele i hale. Jest ciemno, więc pilnuj baterii w latarce. Do plecaka zbierasz baterie, jabłka, butelki i skarby. Lampę spod sufitu możesz zdjąć i postawić w swojej bazie.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Auta</h2>
+      <p>Zielone auta są na minuty, wsiadasz i jedziesz. Każde inne ma właściciela, więc to kradzież. Pilnuj znaku z ograniczeniem prędkości i nie jedź po trawniku, bo ktoś zadzwoni na policję.</p>
+    </div>
+    <img src="img/auto.jpg" alt="Zielone auto na minuty na alei osiedla" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/ogrodek.jpg" alt="Ogródek jordanowski: kolorowe place, wieżyczki i pergola" loading="lazy">
+    <div>
+      <h2>Odkrywanie osiedla</h2>
+      <p>Plan odsłania się tam, gdzie już byłeś. Do odkrycia jest 46 miejsc i 20 skrzyń, między innymi ogródek jordanowski, w którym działają huśtawki, karuzela i trampolina. Przy al. Kobylińskiego jest Cmentarz Stary.</p>
+    </div>
   </section>
   <section class="dwa">
     <img src="img/baza.jpg" alt="Budowanie bazy z desek: ściany i schody na piętro" loading="lazy">
     <div>
       <h2>Baza i petardy</h2>
-      <p>Zbieraj deski i inne znalezione rzeczy, a potem zbuduj z nich bazę: ściany, dach i schody na kolejne piętra.</p>
+      <p>Zbieraj deski i inne znalezione rzeczy, a potem zbuduj z nich bazę: ściany, dach i schody na kolejne piętra. Można budować także pod ziemią. Baza czeka na ciebie przy następnej grze.</p>
       <p>Petardę podpalasz i rzucasz. Po około trzech sekundach wybucha, płoszy gołębie i włącza alarmy w autach. Na trawie uważaj na kretowiska i psie kupy.</p>
     </div>
   </section>
   <section class="dwa">
     <div>
       <h2>Granie ze znajomymi</h2>
-      <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. Działa też między przeglądarką a wersją na Windows.</p>
-      <form id="pokoj"><label for="nazwa">Nazwa pokoju</label><input id="nazwa" maxlength="20" pattern="[A-Za-z0-9\-]+" title="Litery bez polskich znaków, cyfry i myślnik" placeholder="np. blok17" required autocomplete="off"><button>Zrób link</button></form>
+      <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. W menu gry, pod „Pokoje i hasło”, widać, ile osób gra i w których pokojach. Tam też zarezerwujesz pokój hasłem, wtedy nikt obcy nie wejdzie. Pokój <b>plock</b> jest zawsze otwarty dla wszystkich. Działa też między przeglądarką a wersją na Windows.</p>
+      <form id="pokoj"><label for="nazwa">Nazwa pokoju</label><input id="nazwa" maxlength="20" pattern="[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9\-]+" title="Litery, cyfry i myślnik" placeholder="np. blok17" required autocomplete="off"><button>Zrób link</button></form>
       <p id="link" aria-live="polite"></p>
-      <p class="cichy">Gra wysyła do pokoju tylko pseudonim, ruch gracza i pojazdu oraz położenie piłek i rzuconych kamieni, przez publiczne serwery, bez szyfrowania między graczami. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
+      <p class="cichy">Gra wysyła do pokoju tylko pseudonim, ruch gracza i pojazdu oraz położenie piłek i rzuconych kamieni, przez publiczne serwery. W pokoju na hasło te dane są szyfrowane, w otwartym nie. Nazwy pokojów i liczbę graczy widzą wszyscy. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
     </div>
     <img src="img/razem.jpg" alt="Dwoje graczy na skateparku, nad drugim widać pseudonim" loading="lazy">
   </section>
@@ -132,17 +153,20 @@
         <dt><kbd>1</kbd> do <kbd>8</kbd></dt><dd>przeniesienie w inne miejsce, 8 to boiska</dd>
         <dt><kbd>R</kbd></dt><dd>powrót po upadku</dd>
         <dt><kbd>J</kbd></dt><dd>jakość obrazu, gdy gra zwalnia</dd>
+        <dt><kbd>N</kbd></dt><dd>plan osiedla</dd>
         <dt><kbd>M</kbd></dt><dd>menu</dd>
       </dl>
       <h3>Pieszo</h3>
       <dl>
-        <dt><kbd>E</kbd></dt><dd>zejdź, wsiądź, weź albo odłóż piłkę, otwórz studzienkę</dd>
-        <dt><kbd>Shift</kbd></dt><dd>bieg</dd>
+        <dt><kbd>E</kbd></dt><dd>zejdź, wsiądź (też do auta), weź rzecz, otwórz studzienkę</dd>
+        <dt><kbd>Shift</kbd></dt><dd>sprint, po chwili męczy</dd>
+        <dt><kbd>K</kbd></dt><dd>plecak</dd>
+        <dt><kbd>L</kbd></dt><dd>latarka</dd>
         <dt><kbd>Spacja</kbd></dt><dd>skok, przy siatce przejście na drugą stronę</dd>
         <dt><kbd>F</kbd></dt><dd>przytrzymaj i puść: strzał albo rzut piłką</dd>
         <dt><kbd>G</kbd></dt><dd>przytrzymaj i puść: rzut kamieniem</dd>
         <dt><kbd>Z</kbd></dt><dd>przytrzymaj i puść: petarda</dd>
-        <dt><kbd>B</kbd></dt><dd>budowanie: <kbd>1</kbd> do <kbd>8</kbd> element, <kbd>Q</kbd> obrót, <kbd>F</kbd> postaw, <kbd>X</kbd> rozbierz</dd>
+        <dt><kbd>B</kbd></dt><dd>budowanie: <kbd>1</kbd> do <kbd>0</kbd> element, <kbd>Q</kbd> obrót, <kbd>F</kbd> postaw, <kbd>X</kbd> rozbierz</dd>
       </dl>
       <p class="cichy">Potrzebny jest komputer z klawiaturą. Na telefonie gra się nie nada.</p>
     </div>
@@ -165,7 +189,7 @@
   // Link do gry z nazwą pokoju; te same zasady co w grze: małe litery, cyfry, myślnik
   document.getElementById('pokoj').addEventListener('submit', e => {
     e.preventDefault();
-    const p = document.getElementById('nazwa').value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const p = document.getElementById('nazwa').value.toLowerCase().replace(/[ąćęłńóśźż]/g, z => 'acelnoszz'['ąćęłńóśźż'.indexOf(z)]).replace(/[^a-z0-9-]/g, '');
     if (!p) return;
     const adres = new URL('gra/?pokoj=' + p, location.href).href, a = Object.assign(document.createElement('a'), { href: adres, textContent: adres });
     document.getElementById('link').replaceChildren('Wyślij znajomym: ', a);

@@ -45,9 +45,15 @@ public class Petardy : MonoBehaviour
         n.rb.transform.SetPositionAndRotation(p, Random.rotation); n.rb.gameObject.SetActive(true); if (!n.syk.clip) n.syk.clip = Dzwiek.Nagranie("lont"); n.syk.Play(); Dzwiek.Graj("zapalka", p, .6f); return n;
     }
 
+    float zabraneDo = -1;
+    /// <summary>Policja zabiera petardy na podany czas.</summary>
+    public void Zabierz(float ile) => zabraneDo = Time.time + ile;
+    bool WDepozycie() { if (Time.time >= zabraneDo) return false; gra.Komunikat($"Petardy zabrała policja. Wrócą za {zabraneDo - Time.time:0} s"); return true; }
+
     /// <summary>Gracz wyjmuje petardę i podpala lont.</summary>
     public bool WezDoReki(Vector3 reka)
     {
+        if (WDepozycie()) return false;
         if (wRece != null || Time.time - ostatnia < .5f) return false; wRece = Podpal(reka, Lont); if (wRece == null) return false;
         wRece.rb.isKinematic = true; klatkaReki = Time.frameCount; return true;
     }
@@ -63,6 +69,7 @@ public class Petardy : MonoBehaviour
     /// <summary>Petarda upuszczona z pojazdu albo położona na ziemi.</summary>
     public bool Upusc(Vector3 p, Vector3 v, float lont = Lont)
     {
+        if (WDepozycie()) return false;
         if (Time.time - ostatnia < .5f) return false; var n = Podpal(p, lont); if (n == null) return false;
         n.rb.isKinematic = false; n.rb.linearVelocity = v; n.rb.angularVelocity = Random.insideUnitSphere * 8; return true;
     }

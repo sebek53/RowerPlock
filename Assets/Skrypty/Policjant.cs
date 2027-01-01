@@ -13,6 +13,10 @@ public class Policjant : Jazda
     public override Vector3 PredkoscLiniowa => poziom;
     public Vector3 Oko => transform.position + Vector3.up * 1.6f;
     public bool Ogluszony => ogluszony > 0;
+    /// <summary>Policjant zszedł do kanału.</summary>
+    public bool PodZiemia { get; private set; }
+    /// <summary>Od ilu sekund stoi przy włazie.</summary>
+    [System.NonSerialized] public float przyWlazie; public static Kanaly Kanaly;
 
     void Awake()
     {
@@ -20,12 +24,14 @@ public class Policjant : Jazda
         cc = GetComponent<CharacterController>(); float sk = transform.localScale.x; cc.height = 1.72f / sk; cc.radius = .24f / sk; cc.center = new Vector3(0, .88f / sk, 0); cc.stepOffset = .36f; cc.slopeLimit = 55; cc.skinWidth = .02f;
     }
 
-    public void Postaw(Vector3 p, float kat)
+    public void Postaw(Vector3 p, float kat, bool podZiemia = false)
     {
+        PodZiemia = podZiemia; przyWlazie = 0;
         gameObject.SetActive(true); cc.enabled = false; transform.SetPositionAndRotation(p, Quaternion.Euler(0, kat, 0)); cc.enabled = true;
         poziom = Vector3.zero; pion = zablokowany = omija = plan = nowaTrasa = ogluszony = 0; wspina = false; chod = default; punkt = p; trasa.Clear();
     }
 
+    public void Odskocz(Vector3 v) => poziom = v;
     public void Ogluszaj(float s) { ogluszony = s; chod.akcja = Akcja.Brak; }
 
     /// <summary>Czy między policjantem a punktem da się przebiec na wprost.</summary>
@@ -34,7 +40,7 @@ public class Policjant : Jazda
         Vector3 a = transform.position + Vector3.up * .75f, k = c + Vector3.up * .75f - a; float d = k.magnitude; if (d < .6f) return true;
         return d < 45 && Mathf.Abs(k.y) < .6f * d + .4f && !Physics.SphereCast(a, .24f, k / d, out _, d, DaneZycia.Podloze, QueryTriggerInteraction.Ignore);
     }
-    static Vector3 NaMapie(Vector2 p) => new Vector3(p.x, Otoczenie.Dane.Teren(p.x, p.y), p.y);
+    Vector3 NaMapie(Vector2 p) { var q = new Vector3(p.x, 0, p.y); q.y = PodZiemia ? Kanaly.Dno(q) : Otoczenie.Dane.Teren(p.x, p.y); return q; }
 
     void Planuj(Nawigacja siec, Vector3 cel)
     {
@@ -62,10 +68,11 @@ public class Policjant : Jazda
         zablokowany = v > 1 && ruch < v * .3f ? zablokowany + dt : Mathf.Max(0, zablokowany - 2 * dt);
         if (zablokowany > .35f && omija <= 0)
         {
-            if (Pieszy.SzukajPlotu(transform.position, transform.forward, out od, out nad, out za)) { wspina = true; postep = 0; czasPlotu = 1.1f + .5f * (nad.y - transform.position.y); cc.enabled = false; Vector3 w = za - od; w.y = 0; transform.rotation = Quaternion.LookRotation(w); zablokowany = 0; }
+            if (!PodZiemia && Pieszy.SzukajPlotu(transform.position, transform.forward, out od, out nad, out za)) { wspina = true; postep = 0; czasPlotu = 1.1f + .5f * (nad.y - transform.position.y); cc.enabled = false; Vector3 w = za - od; w.y = 0; transform.rotation = Quaternion.LookRotation(w); zablokowany = 0; }
             else if (zablokowany > .7f) { omija = Random.Range(.5f, 1.1f); strona = -strona; zablokowany = 0; }
         }
-        if (transform.position.y < Otoczenie.Dane.Teren(transform.position.x, transform.position.z) - 6) Postaw(DaneZycia.NaZiemi(transform.position), transform.eulerAngles.y);
+        if (PodZiemia) { float y = Kanaly.Dno(transform.position); if (transform.position.y < y - 2) { var q = Kanaly.Siec.Punkty[Kanaly.Siec.Najblizszy(transform.position)]; Postaw(new Vector3(q.x, y + .05f, q.y), transform.eulerAngles.y, true); } }
+        else if (transform.position.y < Otoczenie.Dane.Teren(transform.position.x, transform.position.z) - 4) Postaw(DaneZycia.NaZiemi(transform.position), transform.eulerAngles.y);
         return koniec;
     }
 
@@ -78,7 +85,7 @@ public class Policjant : Jazda
             Transform t = Omijany.transform; Vector3 l = Quaternion.Inverse(t.rotation) * (transform.position - t.position); float z = Mathf.Clamp(l.z, -.8f, .8f); var d = new Vector2(l.x, l.z - z); const float Luz = .52f;
             if (Mathf.Abs(l.y) < 1.1f && d.magnitude < Luz) { Vector2 w = d.magnitude > .02f ? d.normalized : Vector2.right; w *= Luz - d.magnitude; Vector3 s = t.rotation * new Vector3(w.x, 0, w.y); s.y = 0; cc.Move(s); }
         }
-        if (!Omijany || !Omijany.Pieszo || Kanaly.Wewnatrz) return;
+        if (!Omijany || !Omijany.Pieszo || global::Kanaly.Wewnatrz != PodZiemia) return;
         Vector3 k = transform.position - Gracz.transform.position; if (Mathf.Abs(k.y) > 1.5f) return; k.y = 0; float m = k.magnitude; if (m < .5f) cc.Move((m > .02f ? k / m : transform.right) * (.5f - m));
     }
 

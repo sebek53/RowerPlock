@@ -5,12 +5,16 @@ public class DaneOsiedla
 {
     [System.Serializable] public class Napis { public string t, t2; public float[] p, n; public int typ; public float s; }
 
+    /// <summary>Sprzęt na placu zabaw: huśtawka (p to zawieszenie, r długość łańcucha), karuzela albo trampolina (r promień).</summary>
+    [System.Serializable] public class Ruchomy { public string rodzaj; public float[] p; public float kat, r; }
+
     [System.Serializable] public class Boisko { public bool noga; public float[] p, os; public float a, b; }
 
 #pragma warning disable 649
     public float[] drzewa, terenZ, parking;           // parking: x, y, z, kierunek, typ i kolor każdego auta
+    public float[] cisza;                            // obrys cmentarza: x, z kolejnych rogów
     public Boisko[] boiska;
-    public Napis[] napisy;
+    public Napis[] napisy; public Ruchomy[] ruchome;
     public int maskaX, maskaY, maskaN, terenX, terenY, terenKrok, terenNx, terenNy;
 #pragma warning restore 649
     [System.NonSerialized] byte[] maska;
@@ -26,6 +30,13 @@ public class DaneOsiedla
         int i = Mathf.FloorToInt((-x - maskaX) * 2), j = Mathf.FloorToInt((-z - maskaY) * 2);
         if (i < 0 || j < 0 || i >= maskaN || j >= maskaN) return false;
         return (maska[(j * maskaN + i) >> 3] >> (i & 7) & 1) != 0;
+    }
+
+    /// <summary>Cmentarz: nie buduje się tu baz i nie rzuca kamieniami ani petardami.</summary>
+    public bool Cisza(Vector3 p)
+    {
+        bool w = false; int n = cisza.Length / 2; for (int i = 0, j = n - 1; i < n; j = i++) { float ax = cisza[2 * i], az = cisza[2 * i + 1], bx = cisza[2 * j], bz = cisza[2 * j + 1]; if (az > p.z != bz > p.z && p.x < (bx - ax) * (p.z - az) / (bz - az) + ax) w = !w; }
+        return w;
     }
 
     /// <summary>Usuwa trawę z prostokąta.</summary>

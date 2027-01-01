@@ -255,11 +255,24 @@ def sasiedzi(a): return sum(1 for b in auta if b is not a and abs(a[0] - b[0]) <
 auta = [a for a in auta if sasiedzi(a) >= 1]
 ziarna = [round(float(v), 2) for v in np.percentile(naj[yy, xx], (50, 80, 90, 95, 98))] if len(yy) else 0
 
+# ---- Cmentarz Stary: teren leży poza pobranym wycinkiem zdjęcia, więc drzewa i kraniec kwater są odczytane z podglądu
+import cmentarz
+pl_podgladu = lambda x, y: z_pl([[545934 + (x - 269) * 208 / 674, 520828 - y * 280 / 908]])[0]
+OBRYS_C = CMENTARZE[0][:-1] if np.allclose(CMENTARZE[0][0], CMENTARZE[0][-1]) else CMENTARZE[0]
+bramy = [nd[i] for i, t in tn.items() if t.get("barrier") == "gate" and i in nd and abs(cv2.pointPolygonTest(CMENTARZE[0], tuple(map(float, nd[i])), True)) < .5]
+aleja_c = next([nd[i] for i in dr[w]] for w, t in tg.items() if t.get("highway") == "pedestrian" and sum(na_cmentarzu(nd[i]) for i in dr[w] if i in nd) > 8)
+glowna = max(bramy, key=lambda p: p[1]); w_ = np.array(glowna) - np.array(aleja_c[8]); w_ /= np.hypot(*w_)
+CMENTARZ = dict(p=[[round(float(v), 3) for v in q] for q in OBRYS_C], brama=[round(v, 3) for v in glowna], boczne=[[round(v, 3) for v in b] for b in bramy if b != glowna], kierunek=[round(float(v), 5) for v in w_],
+                granica=[[round(float(v), 2) for v in pl_podgladu(*q)] for q in cmentarz.GRANICA_PX])
+barwa = np.random.default_rng(7)
+for x, y, r in cmentarz.DRZEWA_PX:
+    p = pl_podgladu(x, y); m = int(barwa.integers(-14, 15)); drzewa.append([round(float(p[0]), 2), round(float(p[1]), 2), r, 168 + m, 186 + m, 122 + m])
+
 # ---- Teren: NMT wygładzony, zero przy ul. Dąbrówki
 nmt = cv2.GaussianBlur(cv2.imread("dane/nmt.tif", -1), (0, 0), 7)
 def teren(p):
     q = do_pl(p); return cv2.remap(nmt, np.float32(q[:, 0] - 545950)[:, None], np.float32(521380 - q[:, 1])[:, None], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[:, 0]
-z0 = float(teren([[0, 0]])[0]); krok = 10; gx, gy = np.arange(-700, 701, krok), np.arange(-900, 501, krok)
+z0 = float(teren([[0, 0]])[0]); krok = 10; gx, gy = np.arange(-800, 701, krok), np.arange(-900, 501, krok)
 siat = np.stack(np.meshgrid(gx, gy), -1).reshape(-1, 2).astype(float); zz = teren(siat) - z0
 zp = float(teren([BOISKO])[0] - z0)
 d = np.hypot(np.maximum(0, np.maximum(STREFA[0] - siat[:, 0], siat[:, 0] - STREFA[2])), np.maximum(0, np.maximum(STREFA[1] - siat[:, 1], siat[:, 1] - STREFA[3])))
@@ -310,7 +323,7 @@ for kol in (rogi, rogi[::-1]):
 r2 = lambda p: [[round(float(a), 3), round(float(b), 3)] for a, b in p]
 rogi_kadru = r2(z_px([[0, 0], [9600, 0], [9600, 7200], [0, 7200]]))
 opis = dict(przes=PRZES.tolist(), strefa=list(STREFA), z_parku=zp, kadr=rogi_kadru,
-            teren=dict(x0=-700, y0=-900, krok=krok, nx=len(gx), ny=len(gy), z=[round(float(v), 3) for v in zz]),
+            cmentarz=CMENTARZ, teren=dict(x0=-800, y0=-900, krok=krok, nx=len(gx), ny=len(gy), z=[round(float(v), 3) for v in zz]),
             sciany=[(k, r2(p)) for k, p in sciany], barwy=barwy, budynki=[{**b, "p": r2(b["p"])} for b in budynki],
             linie=[{**l, "p": r2(l["p"])} for l in linie], przejscia=[{**l, "p": r2(l["p"])} for l in przejscia],
             ploty=[{**l, "p": r2(l["p"])} for l in ploty], zywoploty=[r2(p) for p in zywoploty], slupy=slupy, drzewa=drzewa, auta=auta, trasy=trasy)

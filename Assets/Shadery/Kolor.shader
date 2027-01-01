@@ -12,6 +12,7 @@ Shader "Rower/Kolor"
         _Metallic ("Metal", Range(0,1)) = 0
         _Emisja ("Emisja", Float) = 0
         _Plamy ("Plamy trawy", Range(0,1)) = 0
+        _Zacieki ("Zacieki na ścianach", Range(0,1)) = 0
     }
     SubShader
     {
@@ -23,7 +24,7 @@ Shader "Rower/Kolor"
         // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
         #pragma instancing_options forcemaxcount:40 nolightprobe nolodfade nolightmap
         #pragma target 3.0
-        sampler2D _MainTex, _Normalna; half _Sila; half _Glossiness, _Metallic, _Emisja, _Plamy; float _Skala; fixed4 _Color;
+        sampler2D _MainTex, _Normalna; half _Sila; half _Glossiness, _Metallic, _Emisja, _Plamy, _Zacieki; float _Skala; fixed4 _Color;
         struct Input { float3 worldPos; float3 nor; fixed4 kol; };
         void vert(inout appdata_full v, out Input o)
         {
@@ -47,6 +48,12 @@ Shader "Rower/Kolor"
                 fixed e = saturate(tex2D(_MainTex, uv * _Skala * 0.021 + 0.37).r * 2.4 - 0.8);
                 t *= lerp(fixed3(1.20, 1.00, 0.85), fixed3(0.85, 1.00, 0.95), e);
             }
+            if (_Zacieki > 0 && a.y < .5)
+            {
+                // Deszcz zostawia pionowe smugi, a tynk ma większe plamy
+                fixed s1 = tex2D(_MainTex, float2(uv.x * .31, uv.y * .012)).r, s2 = tex2D(_MainTex, uv * .043 + .31).r;
+                t *= lerp(1, saturate(.62 + (s1 * .9 + s2 * .55) * .52), _Zacieki);
+            }
             half3 w = UnpackNormal(tex2D(_Normalna, uv * _Skala)); w.xy *= _Sila; o.Normal = normalize(w);
             o.Albedo = t * i.kol.rgb * _Color.rgb; o.Smoothness = _Glossiness; o.Metallic = _Metallic; o.Emission = i.kol.rgb * _Emisja * .62; o.Alpha = 1;
         }
@@ -63,7 +70,7 @@ Shader "Rower/Kolor"
         // Stały rozmiar grupy: inaczej przeglądarka kompiluje osobny shader dla każdej liczby kopii i gra się przycina
         #pragma instancing_options forcemaxcount:40 nolightprobe nolodfade nolightmap
         #pragma target 3.0
-        sampler2D _MainTex; half _Glossiness, _Metallic, _Emisja, _Plamy; float _Skala; fixed4 _Color;
+        sampler2D _MainTex; half _Glossiness, _Metallic, _Emisja, _Plamy, _Zacieki; float _Skala; fixed4 _Color;
         struct Input { float3 worldPos; float3 nor; fixed4 kol; };
         void vert(inout appdata_full v, out Input o)
         {
@@ -82,6 +89,12 @@ Shader "Rower/Kolor"
                 t = lerp(t, t * d * 1.8, _Plamy);
                 fixed e = saturate(tex2D(_MainTex, uv * _Skala * 0.021 + 0.37).r * 2.4 - 0.8);
                 t *= lerp(fixed3(1.20, 1.00, 0.85), fixed3(0.85, 1.00, 0.95), e);
+            }
+            if (_Zacieki > 0 && a.y < .5)
+            {
+                // Deszcz zostawia pionowe smugi, a tynk ma większe plamy
+                fixed s1 = tex2D(_MainTex, float2(uv.x * .31, uv.y * .012)).r, s2 = tex2D(_MainTex, uv * .043 + .31).r;
+                t *= lerp(1, saturate(.62 + (s1 * .9 + s2 * .55) * .52), _Zacieki);
             }
             o.Albedo = t * i.kol.rgb * _Color.rgb; o.Alpha = 1;
             // Szyby i lakier odbijają niebo i słońce, bez kosztu pełnego oświetlenia

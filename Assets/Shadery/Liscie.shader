@@ -18,7 +18,7 @@ Shader "Rower/Liscie"
         // Mały, bo do karty idzie zawsze pełna grupa, nawet dla kilku kopii
         #pragma instancing_options forcemaxcount:40 nolightprobe nolodfade nolightmap
         #pragma target 3.0
-        sampler2D _MainTex; half _Odciecie; float _Wiatr;
+        sampler2D _MainTex; half _Odciecie; float _Wiatr, _Podmuch;
         UNITY_INSTANCING_BUFFER_START(Props)
             UNITY_DEFINE_INSTANCED_PROP(fixed4, _Kolor)
         UNITY_INSTANCING_BUFFER_END(Props)
@@ -28,7 +28,9 @@ Shader "Rower/Liscie"
             UNITY_INITIALIZE_OUTPUT(Input, o);
             float3 w = mul(unity_ObjectToWorld, v.vertex).xyz;
             float f = _Time.y * 1.6 + w.x * 0.35 + w.z * 0.27;
-            v.vertex.xyz += float3(sin(f), sin(f * 1.7 + w.y) * 0.4, cos(f * 0.8)) * _Wiatr * saturate(v.vertex.y * 0.25);
+            v.vertex.xyz += float3(sin(f), sin(f * 1.7 + w.y) * 0.4, cos(f * 0.8)) * _Wiatr * (1 + 2.2 * _Podmuch) * saturate(v.vertex.y * 0.25);
+            // Przy podmuchu cała korona wychyla się razem
+            float fala = sin(w.x * .05 + w.z * .04 - _Time.y * 1.3) * .5 + .5; v.vertex.xz += float2(.84, .54) * (.22 * _Podmuch * fala * saturate(v.vertex.y * .12));
             o.kol = v.color;
         }
         // Światło przechodzi przez liście, więc strona zacieniona nie jest czarna

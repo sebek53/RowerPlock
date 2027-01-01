@@ -13,6 +13,8 @@ Shader "Rower/Kanal"
             #include "UnityCG.cginc"
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 sw : TEXCOORD1; fixed4 kol : COLOR; };
             v2f vert(appdata_full v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; o.sw = mul(unity_ObjectToWorld, v.vertex).xyz; o.kol = v.color; return o; }
+            float4 _Lampki[8];       // lampki postawione w bazach: miejsce i siła
+            float4 _Latarka, _LatarkaKier;       // latarka gracza: miejsce i moc, kierunek
             float los(float2 p) { return frac(sin(dot(p, float2(12.99, 78.23))) * 43758.5); }
             float szum(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(los(i), los(i + float2(1, 0)), f.x), lerp(los(i + float2(0, 1)), los(i + 1), f.x), f.y); }
             fixed4 frag(v2f i) : SV_Target
@@ -29,7 +31,11 @@ Shader "Rower/Kanal"
                 {
                     float f = szum(i.uv * 3 + float2(0, _Time.y * .7)) * .6 + szum(i.uv * 7 - float2(_Time.y * .4, _Time.y * .9)) * .4; k = float3(.07, .10, .075) + float3(.55, .52, .40) * smoothstep(.62, .80, f) * .55;
                 }
-                k *= i.kol.rgb * 2.1; k = lerp(float3(.006, .008, .007), k, exp(-d * .035)); return fixed4(k, 1);
+                float3 lampy = 0; for (int n = 0; n < 8; n++) { float3 r = _Lampki[n].xyz - i.sw; lampy += float3(1.0, .74, .42) * (_Lampki[n].w / (1 + .8 * dot(r, r))); }
+                // Snop latarki: jasny środek, miękki brzeg i słaba poświata dookoła
+                float3 l = i.sw - _Latarka.xyz; float odl = length(l), c = dot(l / max(.01, odl), _LatarkaKier.xyz);
+                float snop = smoothstep(.80, .97, c) * .75 + smoothstep(.955, .992, c) * .55; lampy += float3(1, .93, .78) * (_Latarka.w * (snop * 1.5 / (1 + .012 * odl * odl) + .15 / (1 + .5 * odl * odl)));
+                k *= (i.kol.rgb * .33 + lampy) * 2.1; k = lerp(float3(.002, .003, .003), k, exp(-d * .045)); return fixed4(k, 1);
             }
             ENDCG
         }

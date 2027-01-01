@@ -78,6 +78,9 @@ public class Jezdziec : MonoBehaviour
         p.t.rotation = obrot * Quaternion.Inverse(d.obr) * Quaternion.AngleAxis((s == "L" ? 1 : -1) * Mathf.Lerp(8, 62, scisk), osPalcow[s]) * p.obr;
     }
 
+    /// <summary>Gracz siedzi w aucie: zamiast niego widać kierowcę za szybą.</summary>
+    public void Ukryj(bool tak) => postac.gameObject.SetActive(!tak);
+
     public void SkalaGlowy(float s) { foreach (var k in szkielety) k["Glowa"].t.localScale *= s; }
 
     /// <summary>Kolor koszulki; bez koloru zostaje oryginalna.</summary>

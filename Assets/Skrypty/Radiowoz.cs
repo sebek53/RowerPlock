@@ -6,7 +6,8 @@ using UnityEngine;
 public class Radiowoz : MonoBehaviour
 {
     public Transform[] kola; public Renderer[] lampy; public Transform nadwozie; public float promien = .32f, dlugosc = 4.66f, rozstaw = 2.8f; public Shader napisy;
-    const float MaxV = 14.5f, Hamowanie = 7; static readonly int Emisja = Shader.PropertyToID("_Emisja");
+    public GameObject[] ludzie; public Light[] swiatla; [System.NonSerialized] public bool szybko;      // szybko: gracz ucieka autem
+    float MaxV => szybko ? 21 : 14.5f; const float Hamowanie = 7; static readonly int Emisja = Shader.PropertyToID("_Emisja");
     readonly List<Vector2> trasa = new List<Vector2>(); readonly List<float> odc = new List<float>();
     Rigidbody rb; AudioSource syrena; MaterialPropertyBlock blok; float[] zwrotKol; float s, v, kat, y, pochyl, obrot, kolys, kolysV, przeszkoda = 99; int krok; Ruch[] ruch;
 
@@ -28,11 +29,15 @@ public class Radiowoz : MonoBehaviour
         rower = FindAnyObjectByType<Rower>();
         rb = GetComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.Interpolate; blok = new MaterialPropertyBlock(); ruch = FindObjectsByType<Ruch>();
         zwrotKol = new float[kola.Length]; for (int i = 0; i < kola.Length; i++) zwrotKol[i] = Vector3.Dot(kola[i].right, transform.right) > 0 ? 1 : -1;
-        var lakier = new MaterialPropertyBlock(); lakier.SetColor(Parking.Kolor, new Color(.80f, .82f, .85f)); foreach (var r in nadwozie.GetComponents<Renderer>()) r.SetPropertyBlock(lakier);
+        Kabina.Pomaluj(gameObject, new Color(.74f, .76f, .79f));
         // Napis na drzwiach
         var cz = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); var mat = new Material(napisy) { mainTexture = cz.material.mainTexture }; var granat = new Color(.02f, .07f, .30f);
-        foreach (int zn in new[] { -1, 1 }) Napis(new Vector3(zn * .925f, .60f, -.05f), Quaternion.Euler(0, zn * -90, 0), 1.15f, cz, mat, granat);
+        foreach (int zn in new[] { -1, 1 }) Napis(new Vector3(zn * .935f, .70f, -.05f), Quaternion.Euler(0, zn * -90, 0), 1.35f, cz, mat, Color.white);
+        Napis(new Vector3(0, .80f, -2.36f), Quaternion.identity, .9f, cz, mat, granat); Napis(new Vector3(0, 1.49f, -.95f), Quaternion.Euler(90, 0, 0), 1, cz, mat, granat); Napis(new Vector3(0, 1.03f, 1.45f), Quaternion.Euler(80, 180, 0), .85f, cz, mat, granat);
     }
+
+    /// <summary>Ludzie w środku widoczni tylko, gdy policjanci siedzą w aucie.</summary>
+    public void Zaloga(bool tak) { foreach (var g in ludzie) g.SetActive(tak); }
 
     void Napis(Vector3 p, Quaternion q, float szer, Font cz, Material mat, Color k)
     {
@@ -122,6 +127,6 @@ public class Radiowoz : MonoBehaviour
     {
         // Dwa niebieskie światła błyskają na zmianę podwójnymi impulsami
         float f = Mathf.Repeat(Time.time * 2.1f, 1);
-        for (int i = 0; i < lampy.Length; i++) { float g = Mathf.Repeat(f + i * .5f, 1); blok.SetFloat(Emisja, Sygnal && (g < .14f || g > .22f && g < .36f) ? 2.6f : .12f); lampy[i].SetPropertyBlock(blok); }
+        for (int i = 0; i < lampy.Length; i++) { float g = Mathf.Repeat(f + i * .5f, 1); blok.SetFloat(Emisja, Sygnal && (g < .14f || g > .22f && g < .36f) ? 2.6f : .12f); lampy[i].SetPropertyBlock(blok); if (i < swiatla.Length) swiatla[i].enabled = Sygnal && (g < .14f || g > .22f && g < .36f); }
     }
 }

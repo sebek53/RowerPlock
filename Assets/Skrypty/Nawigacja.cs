@@ -4,15 +4,24 @@ using UnityEngine;
 /// <summary>Sieć punktów na mapie i najkrótsza droga między nimi (algorytm A*).</summary>
 public class Nawigacja
 {
-    public readonly Vector2[] Punkty; readonly int[][] sasiedzi;
+    public readonly Vector2[] Punkty; readonly int[] limity; readonly int[][] sasiedzi;
     readonly float[] koszt, ocena; readonly int[] skad, runda; readonly List<int> kopiec = new List<int>(); int nr;
 
     public Nawigacja(DaneZycia.Siec d)
     {
-        int n = d.w.Length / 2; Punkty = new Vector2[n]; sasiedzi = new int[n][]; koszt = new float[n]; ocena = new float[n]; skad = new int[n]; runda = new int[n];
+        limity = d.v; int n = d.w.Length / 2; Punkty = new Vector2[n]; sasiedzi = new int[n][]; koszt = new float[n]; ocena = new float[n]; skad = new int[n]; runda = new int[n];
         var s = new List<int>[n]; for (int i = 0; i < n; i++) { Punkty[i] = new Vector2(d.w[2 * i], d.w[2 * i + 1]); s[i] = new List<int>(3); }
         for (int i = 0; i < d.k.Length; i += 2) { s[d.k[i]].Add(d.k[i + 1]); s[d.k[i + 1]].Add(d.k[i]); }
         for (int i = 0; i < n; i++) sasiedzi[i] = s[i].ToArray();
+    }
+
+    /// <summary>Dozwolona prędkość na ulicy w km/h.</summary>
+    public int Limit(int i) => limity != null && i < limity.Length ? limity[i] : 50;
+
+    /// <summary>Odległość punktu od odcinków wychodzących z węzła i.</summary>
+    public float Odleglosc(int i, Vector2 p)
+    {
+        float naj = (Punkty[i] - p).magnitude; foreach (int j in sasiedzi[i]) { Vector2 k = Punkty[j] - Punkty[i]; naj = Mathf.Min(naj, (Punkty[i] + k * Mathf.Clamp01(Vector2.Dot(p - Punkty[i], k) / Mathf.Max(.01f, k.sqrMagnitude)) - p).magnitude); } return naj;
     }
 
     public static Vector2 Plasko(Vector3 p) => new Vector2(p.x, p.z);
