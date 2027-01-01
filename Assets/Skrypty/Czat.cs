@@ -4,13 +4,13 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 
 /// <summary>
-/// Rozmowy graczy z jednego pokoju. W pokoju otwartym, do którego może wejść każdy, są tylko gotowe zdania.
-/// Własny tekst działa w pokoju na hasło, czyli między znajomymi. Odbiorca sprawdza to samo co nadawca.
+/// Rozmowy graczy z jednego pokoju: Enter, pisanie, Enter. Do pokoju otwartego może wejść każdy,
+/// dlatego gra zakrywa adresy i telefony. Odbiorca sprawdza to samo co nadawca.
 /// Wiadomość z wulgaryzmem nie wychodzi, a za kolejne czat blokuje się sam na coraz dłużej.
 /// </summary>
 public class Czat
 {
-    /// <summary>W sieci idzie numer zdania, więc nowe zdania wolno tylko dopisywać na końcu.</summary>
+    /// <summary>Wersja 1.8 w otwartych pokojach wysyła numer zdania zamiast tekstu. Ta lista pozwala ją zrozumieć.</summary>
     public static readonly string[] Gotowe = { "Cześć!", "Jeździmy razem?", "Chodź za mną", "Gdzie jesteś?", "Ścigamy się?", "Gramy w piłkę?", "Uwaga, policja!", "Tak", "Nie", "Pa!" };
     public const int MaxZnakow = 80; const int MaxLinii = 40, Widoczne = 7; const float Swieze = 14, Dymek = 7;
 
@@ -71,25 +71,19 @@ public class Czat
 
     // ------------------------------------------------------------ wysyłanie i odbiór
 
-    public void Powiedz(int nr) { if (nr >= 0 && nr < Gotowe.Length) Wyslij(nr, Gotowe[nr]); }
-
-    /// <summary>Własny tekst. Zwraca false, gdy wiadomość nie poszła i warto zostawić ją w polu.</summary>
+    /// <summary>Zwraca false, gdy wiadomość nie poszła i warto zostawić ją w polu.</summary>
     public bool Napisz(string s)
     {
-        s = Czysty(s); if (s == "") return true; if (!siec.Zamkniety || Blokada > 0) return false;
-        if (Wulgaryzmy.Zawiera(s)) { tekst = ""; Ukaraj("Bez wulgaryzmów"); return false; } return Wyslij(-1, s);
+        s = Czysty(s); if (s == "") return true; if (Blokada > 0) return false;
+        if (Wulgaryzmy.Zawiera(s)) { tekst = ""; Ukaraj("Bez wulgaryzmów"); return false; }
+        if (Wylaczony) return false; if (!siec.Polaczona) { uwaga = "Jeszcze łączę z pokojem"; return false; } if (!Wolno(ja)) { uwaga = "Za szybko, chwilę poczekaj"; if (++zaSzybko >= ProbZalewu) Ukaraj("Nie zasypuj innych"); return false; } zaSzybko = 0;
+        siec.WyslijWiadomosc(-1, s); Dodaj(null, "", siec.Nick, s); uwaga = ""; return true;
     }
 
-    bool Wyslij(int nr, string tresc)
-    {
-        if (Wylaczony || Blokada > 0) return false; if (!siec.Polaczona) { uwaga = "Jeszcze łączę z pokojem"; return false; } if (!Wolno(ja)) { uwaga = "Za szybko, chwilę poczekaj"; if (++zaSzybko >= ProbZalewu) Ukaraj("Nie zasypuj innych"); return false; } zaSzybko = 0;
-        siec.WyslijWiadomosc(nr, tresc); Dodaj(null, "", siec.Nick, tresc); uwaga = ""; return true;
-    }
-
-    /// <summary>Wiadomość od gracza, którego widać w pokoju. Nr gotowego zdania albo -1 i tekst.</summary>
+    /// <summary>Wiadomość od gracza, którego widać w pokoju. Nr gotowego zdania z wersji 1.8 albo -1 i tekst.</summary>
     public void Odebrano(Zdalny kto, string id, int numer, int nr, string tresc)
     {
-        if (Wylaczony || wyciszeni.Contains(id) || nr >= Gotowe.Length || nr < 0 && !siec.Zamkniety) return;
+        if (Wylaczony || wyciszeni.Contains(id) || nr >= Gotowe.Length) return;
         if (!nadawcy.TryGetValue(id, out var n)) nadawcy[id] = n = new Nadawca(); if (n.numery.Contains(numer) || n.numery.Count > 5000) return;      // ta sama z drugiego serwera
         n.numery.Add(numer); if (!Wolno(n)) return; tresc = nr < 0 ? Czysty(tresc) : Gotowe[nr]; if (tresc == "") return;
         // Zwykła gra takiej wiadomości nie wyśle, więc to przerobiona: od razu wycisz nadawcę
@@ -126,24 +120,16 @@ public class Czat
 
     float RysujPisanie(float x, float dol, GUIStyle ramka, GUIStyle maly, GUIStyle przycisk, GUIStyle pole)
     {
-        bool tekstem = siec.Zamkniety && !Wylaczony; var e = Event.current; const float w = 760;
+        var e = Event.current; const float w = 760;
         if (e.type == EventType.KeyDown && Time.frameCount > klatka + 1)
         {
-            int cyfra = e.keyCode >= KeyCode.Alpha0 && e.keyCode <= KeyCode.Alpha9 ? e.keyCode - KeyCode.Alpha0 : -1;
             if (e.keyCode == KeyCode.Escape) { e.Use(); Zamknij(); return dol; }
-            if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { e.Use(); if (!tekstem || Napisz(tekst)) { Zamknij(); return dol; } }
-            else if (!tekstem && !Wylaczony && cyfra >= 0) { e.Use(); Powiedz((cyfra + 9) % 10); if (uwaga == "") { Zamknij(); return dol; } }
+            if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { e.Use(); if (Wylaczony || Napisz(tekst)) { Zamknij(); return dol; } }
         }
-        float h = tekstem ? 100 : 250, y = dol - h; GUI.Box(new Rect(x, y, w, h), GUIContent.none, ramka); GUI.Box(new Rect(x, y, w, h), GUIContent.none, ramka);
-        string opis = Wylaczony ? "Czat jest wyłączony" : Blokada > 0 ? $"<color=#ffb0a5><b>{OpisBlokady}</b></color>" : uwaga != "" ? $"<color=#ffb0a5>{uwaga}</color>" : siec.Ilu == 0 ? "Nikogo więcej nie ma teraz w pokoju" : tekstem ? "Enter: wyślij     Esc: zamknij" : "Klawisz z cyfrą: powiedz     Esc: zamknij"; GUI.Label(new Rect(x + 16, y + 8, 560, 32), $"<size=22>{opis}</size>", maly);
+        const float h = 100; float y = dol - h; GUI.Box(new Rect(x, y, w, h), GUIContent.none, ramka); GUI.Box(new Rect(x, y, w, h), GUIContent.none, ramka);
+        string opis = Wylaczony ? "Czat jest wyłączony" : Blokada > 0 ? $"<color=#ffb0a5><b>{OpisBlokady}</b></color>" : uwaga != "" ? $"<color=#ffb0a5>{uwaga}</color>" : siec.Ilu == 0 ? "Nikogo więcej nie ma teraz w pokoju" : "Enter: wyślij     Esc: zamknij"; GUI.Label(new Rect(x + 16, y + 8, 560, 32), $"<size=22>{opis}</size>", maly);
         if (GUI.Button(new Rect(x + w - 176, y + 8, 160, 34), GUIContent.none, przycisk)) { Wylaczony = !Wylaczony; uwaga = ""; PlayerPrefs.SetInt("bezCzatu", Wylaczony ? 1 : 0); PlayerPrefs.Save(); }
         GUI.Label(new Rect(x + w - 160, y + 11, 150, 30), $"<size=20>{(Wylaczony ? "włącz czat" : "wyłącz czat")}</size>", maly); if (Wylaczony) return y - 8;
-        for (int i = 0; i < (tekstem ? 0 : Gotowe.Length); i++)
-        {
-            var r = new Rect(x + 16 + i % 4 * 183, y + 50 + i / 4 * 46, 177, 40); if (GUI.Button(r, GUIContent.none, przycisk)) { Powiedz(i); if (uwaga == "") { Zamknij(); return dol; } }
-            GUI.Label(new Rect(r.x + 8, r.y + 7, 172, 30), $"<size=18><b>{(i + 1) % 10}</b> {Gotowe[i]}</size>", maly);
-        }
-        if (!tekstem) { GUI.Label(new Rect(x + 16, y + 204, 730, 34), "<size=19>Własny tekst możesz pisać w pokoju na hasło (M: menu, Pokoje i hasło).</size>", maly); return y - 8; }
         GUI.SetNextControlName("czat"); tekst = GUI.TextField(new Rect(x + 16, y + 48, w - 32, 42), tekst, MaxZnakow, pole).Replace("\n", "");
         // Pole samo pilnuje kursora, więc nie trzeba w nie klikać. Po powrocie nic nie jest zaznaczone
         if (GUI.GetNameOfFocusedControl() != "czat") { GUI.FocusControl("czat"); naKoniec = true; } else if (naKoniec && e.type == EventType.Repaint) { naKoniec = false; var ed = (TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), GUIUtility.keyboardControl); ed.cursorIndex = ed.selectIndex = tekst.Length; }

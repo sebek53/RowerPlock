@@ -45,6 +45,7 @@ public class Test
             "osiedle" => (20f, new[] { 1f, 5f, 9f, 13f, 17f }),
             "widoki" => (Widoki.Length * 1.5f + 1, Enumerable.Range(0, Widoki.Length).Select(i => i * 1.5f + 1.2f).ToArray()),
             "pokoje" => (14f, new[] { 10f, 13f }),
+            "kamera" => (16f, new[] { 4f, 8.3f, 10f }),
             "jazda" => (16f, new[] { 3f, 5f }),
             "mysz" => (22f, new[] { 6f, 12f, 19f }),
             "czat" => (26f, new[] { 9f, 12f, 15.5f, 20f }),
@@ -76,6 +77,7 @@ public class Test
             case "siec": g.Teleport(4); g.siec.Dolacz(Arg("-nick", "Test"), Arg("-pokoj", "test-lokalny"), Arg("-haslo", "")); break;
             case "mysz": g.Teleport(Arg("-boisko", "") != "" ? 7 : 0); break;
             case "jazda": g.Teleport(7); break;
+            case "kamera": g.Teleport(7); break;
             case "czat": g.Teleport(4); SprawdzFiltr(); break;
             case "pokoje": SprawdzSzyfr(); g.OtworzMenu(true); g.WybierzPokoj("blok17"); g.siec.Nasluchuj(true); break;
             case "menu": g.OtworzMenu(true); break;
@@ -351,6 +353,7 @@ public class Test
             case "czat": Rozmowa(ref w); break;
             case "mysz": Myszka(ref w); break;
             case "jazda": Zwrotnosc(ref w); break;
+            case "kamera": KlawiszeIMysz(ref w); break;
             case "cmentarz": Cmentarz(); break;
             case "lampy": Lampy(); break;
             case "podziemie": Podziemie(); break;
@@ -832,13 +835,26 @@ public class Test
     }
     float wcisk, pierwsze, droga2; bool lezal;
 
+    /// <summary>Jazda klawiszami z ręką na myszy: najpierw mysz tylko drga, potem gracz spogląda w bok i puszcza ją.</summary>
+    void KlawiszeIMysz(ref Polecenia w)
+    {
+        if (!naBoisku && t > .5f) { naBoisku = true; NaSrodekBoiska(); } if (t < 1.5f) return;
+        float dt = Time.deltaTime, od = Mathf.Abs(Mathf.DeltaAngle(r.transform.eulerAngles.y, g.kamera.Kat)); bool drga = t < 7, patrzy = t > 8 && t < 8.3f;
+        g.Mysz.Udawana = (drga ? new Vector2(Mathf.Sin(t * 23) * 9, Mathf.Cos(t * 17) * 5) * dt : patrzy ? new Vector2(200 * dt, 0) : Vector2.zero, false, false);
+        w.gaz = r.Predkosc < 5 ? 1 : 0; w.skret = drga && t > 3 ? .8f : 0; g.StyrujMysza(ref w);
+        if (drga && t > 3) { najdalej = Mathf.Max(najdalej, od); suma += od * dt; } if (t > 8 && t < 8.6f) spojrzal = Mathf.Max(spojrzal, od); if (t > 8.3f && od > 8) wrocil = t - 8.3f;
+        if (etap == 0 && t > 7) { etap = 1; Debug.Log($"[TEST kamera] META zakręt z ręką na myszy: widok obok kierunku jazdy średnio {suma / 4:0} st., najwyżej {najdalej:0} st."); }
+        if (etap == 1 && t > 12) { etap = 2; Debug.Log($"[TEST kamera] META spojrzenie w bok o {spojrzal:0} st., pojazd dokręcił po {wrocil:0.0} s, v={r.Predkosc:0.0}, upadki={upadki}"); Koniec(); }
+    }
+    float najdalej, suma, spojrzal, wrocil;
+
     /// <summary>Jazda samą myszą: prosto, skręt w prawo, hamowanie, a potem rozglądanie się na piechotę.</summary>
     void Myszka(ref Polecenia w)
     {
         if (!naBoisku && t > .5f && Arg("-boisko", "") != "") { naBoisku = true; NaSrodekBoiska(); }
         if (t > 4.8f && t < 10 && (int)(t * 4) != cwiartka) { cwiartka = (int)(t * 4); Debug.Log($"[TEST mysz] TOR t={t:0.0} od widoku {Mathf.DeltaAngle(r.transform.eulerAngles.y, g.kamera.Kat):0} st. v={r.Predkosc:0.0} ster={r.KatSkretu:0} ziemia={r.NaZiemi} poz={r.transform.position}"); }
         var m = g.Mysz; float skret = t > 5 && t < 6 ? 40 * Time.deltaTime : 0, kat = r.transform.eulerAngles.y; bool lewy = t > 2 && t < 10, prawy = t > 10 && t < 11.5f; m.Udawana = (new Vector2(skret, 0), lewy, prawy); if (t < 2) celPoz = kat;
-        if (lewy) { w.gaz = 1; if (r.NaZiemi) w.skret = g.SkretMyszy(r.transform, r.Cialo); wychylenie = Mathf.Max(wychylenie, t > 7.5f ? Mathf.Abs(Mathf.DeltaAngle(kat, g.kamera.Kat)) : 0); } else if (prawy) w.hamulec = 1;
+        g.StyrujMysza(ref w); if (lewy) { wychylenie = Mathf.Max(wychylenie, t > 7.5f ? Mathf.Abs(Mathf.DeltaAngle(kat, g.kamera.Kat)) : 0); }
         if (etap == 0 && t > 4.9f) { etap = 1; Debug.Log($"[TEST mysz] META prosto: odchyłka {Mathf.DeltaAngle(celPoz, kat):0.0} st., v={r.Predkosc:0.0}"); }
         if (etap == 1 && t > 9.9f) { etap = 2; Debug.Log($"[TEST mysz] META skręt o {Mathf.DeltaAngle(celPoz, kat):0.0} z 40 st., potem najwyżej {wychylenie:0.0} st. od widoku, v={r.Predkosc:0.0}"); }
         if (etap == 2 && t > 11.4f) { etap = 3; Debug.Log($"[TEST mysz] META po hamowaniu v={r.Predkosc:0.0}"); } if (etap == 3 && t > 13) { etap = 4; g.Zejdz(); }
@@ -861,10 +877,10 @@ public class Test
     void Rozmowa(ref Polecenia w)
     {
         var c = g.siec.Czat; w.hamulec = 1; if (Arg("-nick", "") == "Bartek" && t > 1 && t < 3) { w.hamulec = 0; w.gaz = 1; } bool Raz(int nr, float kiedy) { if (etap != nr || t < kiedy) return false; etap++; return true; }
-        if (Raz(0, 8)) c.Powiedz(0); if (Raz(1, 10)) Debug.Log($"[TEST czat] META własny tekst poszedł={c.Napisz("Jedziemy na skatepark?")}"); if (Raz(2, 11)) c.Otworz(); if (Raz(3, 14)) { c.Zamknij(); c.Powiedz(6); Debug.Log($"[TEST czat] META wulgaryzm poszedł={c.Napisz("ty ch*ju")} blokada={c.Blokada}"); }
+        if (Raz(0, 8)) c.Napisz("Cześć!"); if (Raz(1, 10)) Debug.Log($"[TEST czat] META własny tekst poszedł={c.Napisz("Jedziemy na skatepark?")}"); if (Raz(2, 11)) c.Otworz(); if (Raz(3, 14)) { c.Zamknij(); c.Napisz("Uwaga, policja!"); Debug.Log($"[TEST czat] META wulgaryzm poszedł={c.Napisz("ty ch*ju")} blokada={c.Blokada}"); }
         if (Raz(4, 15)) { c.Otworz(); Debug.Log($"[TEST czat] META drugi poszedł={c.Napisz("kurrwa")} blokada={c.Blokada}"); }
         if (Raz(5, 16)) { if (Arg("-nick", "") == "Bartek") g.siec.WyslijWiadomosc(-1, "kurwa"); }      // udaje przerobioną grę
-        if (Raz(6, 18)) { int n = 0; for (int i = 0; i < 20; i++) { c.Powiedz(7); n++; } Debug.Log($"[TEST czat] META zalew {n} prób"); }
+        if (Raz(6, 18)) { int n = 0; for (int i = 0; i < 20; i++) { c.Napisz("Tak"); n++; } Debug.Log($"[TEST czat] META zalew {n} prób"); }
     }
 
     /// <summary>Zamek pokoju: ten sam klucz czyta, inne hasło, podmieniony nadawca i zepsuty pakiet nie.</summary>

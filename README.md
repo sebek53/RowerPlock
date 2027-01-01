@@ -130,11 +130,11 @@ Nie ma własnego serwera. Gracze w tym samym pokoju wymieniają dane przez publi
 
 Pokój `plock` jest dla wszystkich i nie da się go zamknąć. Inny pokój można zarezerwować hasłem. Z nazwy i hasła gra liczy klucz (PBKDF2, 20 000 powtórzeń), a pakiety szyfruje (AES-256) i podpisuje (HMAC-SHA256). Bez hasła nie da się wejść ani podejrzeć, kto i gdzie jeździ. Rezerwacja trwa, dopóki ktoś jest w pokoju.
 
-Widok obraca mysz. Lewy przycisk jedzie tam, gdzie patrzy gracz, prawy hamuje. Na piechotę przyciski służą do piłki i kamieni. Klawisz Y wyłącza mysz. Test: `mysz`.
+Widok obraca mysz, a pojazd jedzie tam, gdzie patrzy gracz, tak samo jak przy chodzeniu. Gaz to W albo lewy przycisk, prawy hamuje. Gdy gracz skręca klawiszami A i D, widok idzie za pojazdem. Na piechotę przyciski służą do piłki i kamieni. Klawisz Y wyłącza mysz. Testy: `mysz` i `kamera` (klawisze z ręką na myszy).
 
 Wrażenie z jazdy mierzy test `jazda:0` do `jazda:3`: rozpęd, czas reakcji na skręt, promień, dokręcanie po puszczeniu klawisza i hamowanie. Warto go puścić przed zmianą liczb w `Jazda.cs` albo `Rower.cs` i po niej.
 
-Czat otwiera Enter. W pokoju otwartym są tylko gotowe zdania, bo może tam wejść każdy, a w grę grają dzieci. Własny tekst działa w pokoju na hasło. Gra zakrywa adresy stron, maile i numery telefonów. Wiadomość z wulgaryzmem nie wychodzi: za pierwszym razem jest ostrzeżenie, potem blokada czatu na 1, 5 i 30 minut. Po dobie bez przewinień liczy się od początku. Blokada jest też za zasypywanie innych. Każdego gracza można wyciszyć, a cały czat wyłączyć. Rozmowy nie są nigdzie zapisywane. Blokadę pamięta komputer gracza, więc da się ją obejść, czyszcząc dane przeglądarki. Filtr nie złapie każdego słowa.
+Czat otwiera Enter. Wysyła się też Enterem, w każdym pokoju. Rozmowa w pokoju otwartym nie jest szyfrowana i może ją czytać każdy, w pokoju na hasło tylko gracze z hasłem. Gra zakrywa adresy stron, maile i numery telefonów. Wiadomość z wulgaryzmem nie wychodzi: za pierwszym razem jest ostrzeżenie, potem blokada czatu na 1, 5 i 30 minut. Po dobie bez przewinień liczy się od początku. Blokada jest też za zasypywanie innych. Każdego gracza można wyciszyć, a cały czat wyłączyć. Rozmowy nie są nigdzie zapisywane. Blokadę pamięta komputer gracza, więc da się ją obejść, czyszcząc dane przeglądarki. Filtr nie złapie każdego słowa.
 
 Każda gra co 4 sekundy ogłasza nazwę swojego pokoju i to, czy jest na hasło. Z tego powstaje lista pokojów i liczba graczy. Nazwa pokoju jest więc publiczna, hasło nie jest wysyłane. Krótkie hasło można zgadnąć, dlatego lepiej nie używać takiego jak do innych kont.
 
