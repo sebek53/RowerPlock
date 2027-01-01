@@ -31,7 +31,7 @@ public class Pieszy : MonoBehaviour
     const int Teren = ~((1 << 8) | (1 << 9) | (1 << 11) | (1 << 12) | (1 << 2));
     enum Rodzaj { Brak, Pilka, Kamien, Petarda }
 
-    const float Chod = 3.1f, Bieg = 5.3f, Sprint = 7, CzasSprintu = 6, CzasOddechu = 5, NiskiPlot = 1.3f;
+    const float Chod = 3.8f, Bieg = 5.8f, Sprint = 7.4f, CzasSprintu = 6, CzasOddechu = 5, NiskiPlot = 1.3f;
     CharacterController cc; int nrAuta; float krokStop; Vector3 poziom; float pion, czasSkoku, czasAkcji, kozlowanie, krokPlotu; Rodzaj zamach; bool poprzAkcja, poprzKamien, poprzPetarda, poprzSkok;
     // Przechodzenie przez ogrodzenie
     bool wspina; float pedPoPlocie, postep, czasWspinania; Vector3 od, nad, za;

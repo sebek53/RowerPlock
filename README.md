@@ -95,7 +95,7 @@ Unity w trybie bez okna wymaga zalogowanego i uruchomionego Unity Huba.
 
 `bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`, `prosto`, `trik:3`, `plot:1` (siatka i kosze), `noga:3` (bramka, kamień), `auta` (modele), `wyzwanie` (trasa z `OPCJE="-trasa 0"`), `kapsle`, `ludzie`, `golebie`, `potracenie`, `szkody`, `swiadek` (od telefonu do kary, krócej z `OPCJE="-kara 4 -dojazd 8"`), `policja`, `ucieczka` (kanałem), `krzaki`, `baza`, `petarda`, `balkony` (czy da się przez nie przejść), `trawnik2` (kupy i kretowiska), `prowadz` (auto, przepisy, kradzież), `podziemie`, `lampy`, `plecak`, `plac` (ogródek), `cmentarz`, `przeszkody` (bieg i przeskakiwanie). Dziewczyna: `OPCJE="-postac 1"`. Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
 
-Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj proba" SUFIKS=A bash Narzedzia/test.sh siec:1`. Piłki i chodzenie: jedna kopia z `noga:3`, druga z `patrz:0`, obie z `OPCJE="-siec proba"`. Pokój na hasło: dwie kopie z `-haslo kot` mają się widzieć, a trzecia, uruchomiona kilka sekund później bez hasła albo ze złym, ma dostać odmowę. Test `pokoje` sprawdza szyfrowanie i pokazuje listę pokojów.
+Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj proba" SUFIKS=A bash Narzedzia/test.sh siec:1`. Piłki i chodzenie: jedna kopia z `noga:3`, druga z `patrz:0`, obie z `OPCJE="-siec proba"`. Pokój na hasło: dwie kopie z `-haslo kot` mają się widzieć, a trzecia, uruchomiona kilka sekund później bez hasła albo ze złym, ma dostać odmowę. Test `pokoje` sprawdza szyfrowanie i pokazuje listę pokojów. Test `czat` (dwie kopie, `-siec proba`, z hasłem i bez) sprawdza rozmowę, filtr i blokady.
 
 ## Co jest w kodzie
 
@@ -118,6 +118,8 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Gra.cs` | sterowanie, menu, punkty, ekran |
 | `Assets/Skrypty/Siec.cs`, `Mqtt.cs`, `Gniazdo.cs`, `Zdalny.cs` | gra wspólna |
 | `Assets/Skrypty/Pokoje.cs`, `Szyfr.cs` | lista pokojów z liczbą graczy, pokój na hasło |
+| `Assets/Skrypty/Mysz.cs` | sterowanie myszą |
+| `Assets/Skrypty/Czat.cs`, `Wulgaryzmy.cs` | rozmowy graczy, filtr słów i automatyczne blokady |
 | `Assets/Skrypty/Las.cs`, `Trawnik.cs`, `Napisy.cs` | drzewa, trawa, tabliczki |
 | `Assets/Skrypty/Jakosc.cs`, `Ekran.cs` | poziomy jakości z automatem, wygładzanie obrazu, cieniowanie zakamarków i poświata |
 | `Assets/Editor/Budowa.cs`, `Siatki.cs` | składanie sceny i budowanie |
@@ -127,6 +129,12 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 Nie ma własnego serwera. Gracze w tym samym pokoju wymieniają dane przez publiczne brokery MQTT (`broker.emqx.io`, `broker.hivemq.com`). W pokoju otwartym każdy, kto zna jego nazwę, widzi pseudonimy, ruch graczy i pojazdów, piłki i rzucone kamienie. Nic więcej nie jest wysyłane.
 
 Pokój `plock` jest dla wszystkich i nie da się go zamknąć. Inny pokój można zarezerwować hasłem. Z nazwy i hasła gra liczy klucz (PBKDF2, 20 000 powtórzeń), a pakiety szyfruje (AES-256) i podpisuje (HMAC-SHA256). Bez hasła nie da się wejść ani podejrzeć, kto i gdzie jeździ. Rezerwacja trwa, dopóki ktoś jest w pokoju.
+
+Widok obraca mysz. Lewy przycisk jedzie tam, gdzie patrzy gracz, prawy hamuje. Na piechotę przyciski służą do piłki i kamieni. Klawisz Y wyłącza mysz. Test: `mysz`.
+
+Wrażenie z jazdy mierzy test `jazda:0` do `jazda:3`: rozpęd, czas reakcji na skręt, promień, dokręcanie po puszczeniu klawisza i hamowanie. Warto go puścić przed zmianą liczb w `Jazda.cs` albo `Rower.cs` i po niej.
+
+Czat otwiera Enter. W pokoju otwartym są tylko gotowe zdania, bo może tam wejść każdy, a w grę grają dzieci. Własny tekst działa w pokoju na hasło. Gra zakrywa adresy stron, maile i numery telefonów. Wiadomość z wulgaryzmem nie wychodzi: za pierwszym razem jest ostrzeżenie, potem blokada czatu na 1, 5 i 30 minut. Po dobie bez przewinień liczy się od początku. Blokada jest też za zasypywanie innych. Każdego gracza można wyciszyć, a cały czat wyłączyć. Rozmowy nie są nigdzie zapisywane. Blokadę pamięta komputer gracza, więc da się ją obejść, czyszcząc dane przeglądarki. Filtr nie złapie każdego słowa.
 
 Każda gra co 4 sekundy ogłasza nazwę swojego pokoju i to, czy jest na hasło. Z tego powstaje lista pokojów i liczba graczy. Nazwa pokoju jest więc publiczna, hasło nie jest wysyłane. Krótkie hasło można zgadnąć, dlatego lepiej nie używać takiego jak do innych kont.
 

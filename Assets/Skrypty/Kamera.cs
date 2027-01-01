@@ -5,7 +5,10 @@ using UnityEngine;
 public class Kamera : MonoBehaviour
 {
     public Rower rower; public Jezdziec jezdziec; public Pieszy pieszy; [System.NonSerialized] public bool podglad;   // menu: kamera krąży wokół gracza
-    const float Sztywnosc = 16; float kat; int tryb; Vector3 cel, poprz; Camera kam;
+    const float Sztywnosc = 16; float kat, pochylenie; int tryb; [System.NonSerialized] public Mysz mysz;
+    /// <summary>Kierunek patrzenia w poziomie.</summary>
+    public float Kat => kat;
+    Vector3 cel, poprz; Camera kam;
     static readonly Vector3[] Tryby = { new Vector3(0, 1.75f, 3.9f), new Vector3(0, 2.7f, 6.5f), new Vector3(0, 0.75f, 2.6f) }, ZaAutem = { new Vector3(0, 2.5f, 6.6f), new Vector3(0, 3.6f, 10), new Vector3(0, 1.45f, 4.6f) };
 
     /// <summary>Pojazd albo idący gracz.</summary>
@@ -16,7 +19,7 @@ public class Kamera : MonoBehaviour
 
     public void Przeskocz()
     {
-        var t = Gracz; kat = t.eulerAngles.y; cel = poprz = t.position + Vector3.up;
+        var t = Gracz; kat = t.eulerAngles.y; pochylenie = 0; cel = poprz = t.position + Vector3.up;
         Ustaw(1);
     }
 
@@ -45,25 +48,29 @@ public class Kamera : MonoBehaviour
         bool auto = pieszy.Auto, pieszo = rower.Pieszo; Vector3 v = pieszo ? pieszy.Predkosc : rower.Cialo.linearVelocity; float szybkosc = v.magnitude; v.y = 0;
         Vector3 przod = Gracz.forward; przod.y = 0;
         Vector3 kier = rower.Rozbity ? Vector3.zero : pieszo || rower.NaZiemi ? (przod.magnitude > 0.35f ? przod : v) : (v.magnitude > 2.5f ? v : Vector3.zero);
-        if (pieszo && !auto)
+        // Mysz ma pierwszeństwo: kamera wraca za gracza dopiero, gdy przez chwilę nikt nią nie rusza
+        bool mysza = mysz != null && !rower.Rozbity && (mysz.Ruszana(pieszo && !auto ? 3 : 1.3f) || (!pieszo || auto) && mysz.Jazda(0));
+        if (mysz != null && dt < .5f) { kat += mysz.Ruch.x; pochylenie = mysza ? Mathf.Clamp(pochylenie - mysz.Ruch.y, -18, 50) : pochylenie * Mathf.Exp(-2 * dt); }
+        if (mysza) { }
+        else if (pieszo && !auto)
         {
             // Za idącym kamera skręca tym mocniej, im bardziej on idzie w bok; gdy biegnie w stronę kamery, widać go z przodu
             float cel0 = Mathf.Atan2(przod.x, przod.z) * Mathf.Rad2Deg, r = Mathf.DeltaAngle(kat, cel0), tempo = pieszy.we.kier.sqrMagnitude > .01f ? Mathf.Lerp(1.1f, 2.1f, szybkosc / 7) : pieszy.we.ruch != 0 || pieszy.we.obrot != 0 ? 6 : 1.2f;
             kat += (tempo > 5 ? r : Mathf.Sin(r * Mathf.Deg2Rad) * Mathf.Rad2Deg) * (1 - Mathf.Exp(-tempo * dt));
         }
         else if (auto && v.magnitude < 1 && Mathf.Abs(pieszy.Auto.Predkosc) < 1 && dt < .5f) { }      // na postoju kamera zostaje tam, gdzie była
-        else if (kier.sqrMagnitude > 0.05f) kat = Mathf.LerpAngle(kat, Mathf.Atan2(kier.x, kier.z) * Mathf.Rad2Deg, 1 - Mathf.Exp(-(auto ? 3.4f : rower.NaZiemi ? 4.2f : 1.6f) * dt));
+        else if (kier.sqrMagnitude > 0.05f) kat = Mathf.LerpAngle(kat, Mathf.Atan2(kier.x, kier.z) * Mathf.Rad2Deg, 1 - Mathf.Exp(-(auto ? 3.6f : rower.NaZiemi ? 5.5f : 1.6f) * dt));
         Vector3 p = rower.Rozbity ? jezdziec.PozycjaCiala + Vector3.up * 0.3f : Gracz.position + Vector3.up * (pieszo ? 1.05f : 0.95f);
         // Dokładne rozwiązanie dla celu w ruchu: odległość od gracza nie zależy od długości klatki, więc gracz nie skacze w kadrze
         if (dt > 1e-5f) { Vector3 zostaje = (p - poprz) / dt / Sztywnosc; cel = p - zostaje + (cel - poprz + zostaje) * Mathf.Exp(-Sztywnosc * dt); }
         poprz = p;
         Vector3 o = (auto ? ZaAutem : Tryby)[tryb]; int maska = auto ? Maska & ~(1 << 10) : Maska;
-        Vector3 poz = cel + Quaternion.Euler(0, kat, 0) * new Vector3(0, o.y - 0.75f, -o.z);
+        Vector3 poz = cel + Quaternion.Euler(pochylenie, kat, 0) * new Vector3(0, o.y - 0.75f, -o.z);
         Vector3 d = poz - cel;
         if (Physics.SphereCast(cel, 0.22f, d.normalized, out var h, d.magnitude, maska, QueryTriggerInteraction.Ignore))
             poz = cel + d.normalized * Mathf.Max(0.6f, h.distance);
         transform.position = poz;
-        transform.rotation = Quaternion.LookRotation(cel + Quaternion.Euler(0, kat, 0) * Vector3.forward * 1.2f - poz);
+        transform.rotation = Quaternion.LookRotation(cel + Quaternion.Euler(pochylenie, kat, 0) * Vector3.forward * 1.2f - poz);
         kam.fieldOfView = Mathf.Lerp(kam.fieldOfView, Mathf.Lerp(58, 78, szybkosc / (auto ? 24f : 16f)), 1 - Mathf.Exp(-3 * dt));
     }
 }

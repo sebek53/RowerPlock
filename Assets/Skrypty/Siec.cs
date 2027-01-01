@@ -24,6 +24,8 @@ public class Siec : MonoBehaviour
     public bool Zamkniety => szyfr != null;
     /// <summary>Powód wyproszenia z pokoju, gdy dopiero po wejściu okazało się, że jest zajęty.</summary>
     [NonSerialized] public string Odrzucony;
+    Czat czat; public Czat Czat => czat ??= new Czat(this);
+    byte[] powtorka; float czasPowtorki; ushort numerCzatu;
     Pokoje wykaz; public Pokoje Wykaz => wykaz ??= new Pokoje(Test.Uruchomiony);
 
     /// <summary>Wykaz pokojów działa już w menu, zanim gracz gdzieś wejdzie.</summary>
@@ -36,6 +38,7 @@ public class Siec : MonoBehaviour
         if (Wlaczona && nick == Nick && pokoj == Pokoj && haslo == this.haslo) return;
         Opusc();
         Nick = nick; Pokoj = pokoj; this.haslo = haslo; Odrzucony = null; czasWejscia = Time.realtimeSinceStartup; id = Guid.NewGuid().ToString("N").Substring(0, 12);
+        Czat.Wyczysc(); powtorka = null; numerCzatu = (ushort)UnityEngine.Random.Range(0, 60000);
         szyfr = Szyfr.Dla(pokoj, haslo); przedrostek = $"rowerplock/v{Wersja}/{pokoj}{(szyfr == null ? "" : "~" + szyfr.Znak)}/"; byte[] koniec = { Wersja, 2 }; if (szyfr != null) koniec = szyfr.Zamknij(id, koniec);
         foreach (var s in Serwery) lacza.Add(new Mqtt(s, przedrostek + "+", przedrostek + id, koniec, Odebrano));
         Nasluchuj(true); Wykaz.Jestem(pokoj, szyfr?.Znak);
@@ -44,7 +47,7 @@ public class Siec : MonoBehaviour
     public void Opusc()
     {
         foreach (var l in lacza) l.Dispose(); lacza.Clear(); if (wykaz != null) wykaz.Jestem(null, null);
-        foreach (var z in gracze.Values) Usun(z); gracze.Clear();
+        foreach (var z in gracze.Values) Usun(z); gracze.Clear(); czat?.Wyczysc();
     }
 
     void OnDestroy() { Opusc(); wykaz?.Wylacz(); }
@@ -54,7 +57,7 @@ public class Siec : MonoBehaviour
     public static string CzystyNick(string s)
     {
         var b = new StringBuilder(); foreach (char c in s ?? "") if ((char.IsLetterOrDigit(c) || " _-.".IndexOf(c) >= 0) && b.Length < 16) b.Append(c);
-        string w = b.ToString().Trim(); return w.Length > 0 ? w : "Gracz";
+        string w = b.ToString().Trim(); return w.Length > 0 && !Wulgaryzmy.Zawiera(w.Replace('_', ' ')) ? w : "Gracz";
     }
 
     public static string CzystyPokoj(string s)
@@ -70,10 +73,29 @@ public class Siec : MonoBehaviour
         // Wykaz mógł się jeszcze nie wczytać przy wejściu, dlatego przez chwilę sprawdzamy jeszcze raz
         if (t - czasWejscia < 15 && Wykaz.Odmowa(Pokoj, szyfr?.Znak, czasWejscia - 1) is string powod) { Opusc(); Odrzucony = powod; Debug.Log("[SIEC] odmowa: " + powod.Replace('\n', ' ')); return; }
         foreach (var l in lacza) l.Krok(t);
-        if (t - czasWysylki > .1f && Polaczona) { czasWysylki = t; var d = Zapisz(); if (szyfr != null) d = szyfr.Zamknij(id, d); foreach (var l in lacza) l.Opublikuj(d); }
+        if (t - czasWysylki > .1f && Polaczona) { czasWysylki = t; Nadaj(Zapisz()); }
+        if (powtorka != null && t > czasPowtorki) { Nadaj(powtorka); powtorka = null; }
         foreach (var p in gracze) if (t - p.Value.OstatniPakiet > Milczenie) doUsuniecia.Add(p.Key);
-        foreach (var k in doUsuniecia) { Usun(gracze[k]); gracze.Remove(k); }
+        foreach (var k in doUsuniecia) { Usun(gracze[k]); gracze.Remove(k); Czat.Zapomnij(k); }
         doUsuniecia.Clear();
+    }
+
+    void Nadaj(byte[] d) { if (szyfr != null) d = szyfr.Zamknij(id, d); foreach (var l in lacza) l.Opublikuj(d); }
+
+    // ------------------------------------------------------------ czat
+
+    /// <summary>Wiadomość idzie dwa razy, bo serwer nie potwierdza dostarczenia. Odbiorca pozna powtórkę po numerze.</summary>
+    public void WyslijWiadomosc(int nr, string tresc)
+    {
+        numerCzatu++; var b = new List<byte> { Wersja, 3, (byte)(numerCzatu >> 8), (byte)numerCzatu, (byte)(nr < 0 ? 255 : nr) };
+        if (nr < 0) { var n = Encoding.UTF8.GetBytes(tresc); b.AddRange(BitConverter.GetBytes((short)n.Length)); b.AddRange(n); }
+        powtorka = b.ToArray(); czasPowtorki = Time.realtimeSinceStartup + .8f; Nadaj(powtorka);
+    }
+
+    void Wiadomosc(string kto, Czytnik c)
+    {
+        int numer = c.Bajt() << 8 | c.Bajt(), nr = c.Bajt(); string tresc = ""; if (nr == 255) { nr = -1; int dl = c.Krotka(); if (dl < 1 || dl > Czat.MaxZnakow * 4) return; tresc = c.Napis(dl); }
+        if (!c.Zle && c.Koniec && gracze.TryGetValue(kto, out var z)) Czat.Odebrano(z, kto, numer, nr, tresc);
     }
 
     // ------------------------------------------------------------ pakiet stanu
@@ -141,7 +163,8 @@ public class Siec : MonoBehaviour
         if (kto == id || kto.Length != 12) return;
         if (szyfr != null) { d = szyfr.Otworz(kto, d, od, ile); if (d == null) return; od = 0; ile = d.Length; }
         if (ile < 2 || d[od] != Wersja) return;
-        if (d[od + 1] == 2) { if (gracze.TryGetValue(kto, out var x)) { Usun(x); gracze.Remove(kto); } return; }
+        if (d[od + 1] == 2) { if (gracze.TryGetValue(kto, out var x)) { Usun(x); gracze.Remove(kto); Czat.Zapomnij(kto); } return; }
+        if (d[od + 1] == 3) { Wiadomosc(kto, new Czytnik(d, od + 2, ile - 2)); return; }
         if (d[od + 1] != 1) return;
         var c = new Czytnik(d, od + 2, ile - 2); var s = new Zdalny.Stan { numer = (ushort)(c.Bajt() << 8 | c.Bajt()), typ = c.Bajt(), flagi = c.Bajt(), p = c.Wektor(), pilka = -1 };
         if (s.typ >= Pojazd.Wszystkie.Length) return;

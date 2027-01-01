@@ -130,10 +130,12 @@
   <section class="dwa">
     <div>
       <h2>Granie ze znajomymi</h2>
-      <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. W menu gry, pod „Pokoje i hasło”, widać, ile osób gra i w których pokojach. Tam też zarezerwujesz pokój hasłem, wtedy nikt obcy nie wejdzie. Pokój <b>plock</b> jest zawsze otwarty dla wszystkich. Działa też między przeglądarką a wersją na Windows.</p>
+      <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. W menu gry, pod „Pokoje i hasło”, widać, ile osób gra i w których pokojach. Tam też zarezerwujesz pokój hasłem, wtedy nikt obcy nie wejdzie. Pokój <b>plock</b> jest zawsze otwarty dla wszystkich.</p>
+      <p>Rozmowy otwiera <b>Enter</b>. W otwartym pokoju są gotowe zdania, a własny tekst można pisać w pokoju na hasło. Wulgaryzmy są zablokowane: najpierw ostrzeżenie, potem czat wyłącza się sam na 1, 5 i 30 minut. Każdego gracza można wyciszyć.</p>
+      <p>Można grać razem także wtedy, gdy jedni grają w przeglądarce, a inni w wersji na Windows.</p>
       <form id="pokoj"><label for="nazwa">Nazwa pokoju</label><input id="nazwa" maxlength="20" pattern="[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9\-]+" title="Litery, cyfry i myślnik" placeholder="np. blok17" required autocomplete="off"><button>Zrób link</button></form>
       <p id="link" aria-live="polite"></p>
-      <p class="cichy">Gra wysyła do pokoju tylko pseudonim, ruch gracza i pojazdu oraz położenie piłek i rzuconych kamieni, przez publiczne serwery. W pokoju na hasło te dane są szyfrowane, w otwartym nie. Nazwy pokojów i liczbę graczy widzą wszyscy. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
+      <p class="cichy">Gra wysyła do pokoju tylko pseudonim, wiadomości z czatu, ruch gracza i pojazdu oraz położenie piłek i rzuconych kamieni, przez publiczne serwery. W pokoju na hasło te dane są szyfrowane, w otwartym nie. Nazwy pokojów i liczbę graczy widzą wszyscy. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
     </div>
     <img src="img/razem.jpg" alt="Dwoje graczy na skateparku, nad drugim widać pseudonim" loading="lazy">
   </section>
@@ -154,6 +156,8 @@
         <dt><kbd>R</kbd></dt><dd>powrót po upadku</dd>
         <dt><kbd>J</kbd></dt><dd>jakość obrazu, gdy gra zwalnia</dd>
         <dt><kbd>N</kbd></dt><dd>plan osiedla</dd>
+        <dt>Mysz</dt><dd>lewy przycisk: jedź tam, gdzie patrzysz, prawy: hamuj, <kbd>Y</kbd> wyłącza</dd>
+        <dt><kbd>Enter</kbd></dt><dd>czat</dd>
         <dt><kbd>M</kbd></dt><dd>menu</dd>
       </dl>
       <h3>Pieszo</h3>
@@ -163,7 +167,7 @@
         <dt><kbd>K</kbd></dt><dd>plecak</dd>
         <dt><kbd>L</kbd></dt><dd>latarka</dd>
         <dt><kbd>Spacja</kbd></dt><dd>skok, przy siatce przejście na drugą stronę</dd>
-        <dt><kbd>F</kbd></dt><dd>przytrzymaj i puść: strzał albo rzut piłką</dd>
+        <dt><kbd>F</kbd> albo lewy przycisk myszy</dt><dd>przytrzymaj i puść: strzał albo rzut piłką</dd>
         <dt><kbd>G</kbd></dt><dd>przytrzymaj i puść: rzut kamieniem</dd>
         <dt><kbd>Z</kbd></dt><dd>przytrzymaj i puść: petarda</dd>
         <dt><kbd>B</kbd></dt><dd>budowanie: <kbd>1</kbd> do <kbd>0</kbd> element, <kbd>Q</kbd> obrót, <kbd>F</kbd> postaw, <kbd>X</kbd> rozbierz</dd>

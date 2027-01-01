@@ -9,7 +9,7 @@ public class Samochod : MonoBehaviour
 
     public Transform[] kola; public Transform nadwozie; public GameObject[] kierowcy; public int typ; public float promien = .32f, dlugosc = 4.4f, szerokosc = 1.8f;
     public Gra gra; public Kamera kamera; public Parking parking;
-    const float Skok = .35f, Ugiecie = .08f, Masa = 1150, Sprezyna = 36000, Tlumik = 4200, MaxV = 24, MaxWstecz = 6, Sila = 5600, Hamulec = 10500;
+    const float Skok = .35f, Ugiecie = .08f, Masa = 1150, Sprezyna = 36000, Tlumik = 4200, MaxV = 24, MaxWstecz = 6, Sila = 7600, Hamulec = 10500;
     /// <summary>Lakiery możliwe do przesłania innym graczom jednym numerem.</summary>
     public static readonly Color[] Lakiery =
     {
@@ -60,9 +60,9 @@ public class Samochod : MonoBehaviour
     {
         if (sasiedzi.Count > 0 && (transform.position - start).sqrMagnitude > 49) Puszczaj(false);
         float dt = Time.fixedDeltaTime, v = Predkosc, szybko = Mathf.Abs(v); styk = false; float naKolo = Masa * 9.81f / 4; poslizg = 0;
-        float cel = we.skret * Mathf.Lerp(34, 6.5f, Mathf.Clamp01(szybko / 22)); skret = Mathf.MoveTowards(skret, cel, (Mathf.Abs(cel) < Mathf.Abs(skret) ? 130 : 80) * dt);
+        float cel = we.skret * Mathf.Lerp(34, 6.5f, Mathf.Clamp01(szybko / 22)); skret = Mathf.MoveTowards(skret, cel, (Mathf.Abs(cel) < Mathf.Abs(skret) ? 230 : 130) * dt);
         // Gaz wstecz najpierw hamuje, a dopiero na postoju włącza wsteczny
-        float naped = 0, hamuje = 0; if (we.gaz > .05f) { if (v < -.5f) hamuje = we.gaz; else naped = we.gaz * Mathf.Min(Sila, 62000 / Mathf.Max(5, szybko)) * Mathf.Clamp01((MaxV - v) / 2); }
+        float naped = 0, hamuje = 0; if (we.gaz > .05f) { if (v < -.5f) hamuje = we.gaz; else naped = we.gaz * Mathf.Min(Sila, 85000 / Mathf.Max(5, szybko)) * Mathf.Clamp01((MaxV - v) / 2); }
         else if (we.gaz < -.05f) { if (v > .5f) hamuje = -we.gaz; else naped = we.gaz * 3600 * Mathf.Clamp01((MaxWstecz + v) / 2); }
         else if (szybko < 1) hamuje = .5f;                 // na luzie auto stoi, także na pochyłości
         for (int i = 0; i < 4; i++)

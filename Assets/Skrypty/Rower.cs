@@ -24,7 +24,7 @@ public class Rower : Jazda
 
     [Header("Opony i zawieszenie")]
     public float sprezyna = 10500f, progresja = 42000f, tlumienie = 820f;
-    public float sztywnoscBoczna = 420f, silaHamulca = 330f;
+    public float sztywnoscBoczna = 700f, silaHamulca = 400f;
     [Header("Powietrze")]
     public bool asysta = true;
 
@@ -122,10 +122,13 @@ public class Rower : Jazda
         }
 
         // Skręt kierownicy ograniczony tak, by nie przekroczyć przyczepności
-        const float rozstaw = 1.02f;
-        float maxKat = Mathf.Min(Dane.katMax, Mathf.Atan(0.72f * 9.81f * rozstaw / Mathf.Max(0.5f, pr * pr)) * Mathf.Rad2Deg);
+        // i żeby pojazd nie kręcił się szybciej, niż da się to opanować
+        const float rozstaw = 1.02f, przeciazenie = .92f * 9.81f, najszybszyObrot = 1.9f;
+        float maxKat = Mathf.Min(Dane.katMax, Mathf.Atan(rozstaw * Mathf.Min(przeciazenie / Mathf.Max(.5f, pr * pr), najszybszyObrot / Mathf.Max(.5f, Mathf.Abs(pr)))) * Mathf.Rad2Deg);
         float korekta = TrzymajKierunek(pr, rozstaw, dt);
-        KatSkretu = Mathf.MoveTowards(KatSkretu, ziemia ? Mathf.Clamp(we.skret * maxKat + korekta, -maxKat, maxKat) : we.skret * 12f, (ziemia ? 130f : 200f) * dt);
+        // Kierownica wraca na wprost szybciej, niż skręca: po puszczeniu klawisza pojazd ma od razu jechać prosto
+        bool powrot = Mathf.Abs(we.skret) < .05f || we.skret * KatSkretu < 0;
+        KatSkretu = Mathf.MoveTowards(KatSkretu, ziemia ? Mathf.Clamp(we.skret * maxKat + korekta, -maxKat, maxKat) : we.skret * 12f, (ziemia && !powrot ? 190f : 340f) * dt);
 
         SilyKol(dt, pr);
         if (ziemia) Rownowaga(pr, v); else SterowanieWPowietrzu();
@@ -154,7 +157,7 @@ public class Rower : Jazda
         float kat = Mathf.Atan2(transform.forward.x, transform.forward.z) * Mathf.Rad2Deg;
         float obrot = Vector3.Dot(Cialo.angularVelocity, transform.up);
         // Po puszczeniu skrętu kierunek ustala się dopiero, gdy zakręt wygaśnie
-        bool zakretTrwa = !maKierunek && czasProsto < 0.4f && Mathf.Abs(obrot) > 0.15f;
+        bool zakretTrwa = !maKierunek && czasProsto < 0.25f && Mathf.Abs(obrot) > 0.4f;
         if (zakretTrwa) return 0;
         float blad = Mathf.DeltaAngle(kat, kierunek);
         // Duża odchyłka to odbicie od przeszkody: nowy kierunek zamiast wracania na siłę
@@ -216,13 +219,15 @@ public class Rower : Jazda
 
             // Trawnik hamuje, najmocniej małe twarde kółka, i słabiej trzyma w zakręcie
             bool trawa = NaTrawniku(k.punkt); miekko = Mathf.MoveTowards(miekko, trawa ? 1 : 0, 2 * dt);
-            float toczenie = trawa ? Mathf.Min(Dane.toczenie * 2.5f, .075f) + .012f * Mathf.InverseLerp(R, .03f, Dane.promienKola) : Dane.toczenie;
+            float toczenie = trawa ? Mathf.Min(Dane.toczenie * 2.2f, .05f) + .008f * Mathf.InverseLerp(R, .03f, Dane.promienKola) : Dane.toczenie;
             float wzdl = -toczenie * n * Mathf.Clamp(vWzdl, -1, 1);          // opór toczenia
             if (i == 1 && we.gaz > 0.05f)
             {
                 float p = we.sprint ? Dane.mocSprint : Dane.moc, vm = we.sprint ? Dane.vSprint : Dane.vMax;
                 float kadencja = Mathf.InverseLerp(vm, vm * 0.77f, vWzdl);  // powyżej tej prędkości napęd już nie pomaga
-                wzdl += we.gaz * Mathf.Min(Dane.silaMax * (we.sprint ? 1.2f : 1f), p / Mathf.Max(1f, vWzdl)) * kadencja;
+                // Gdy przód robi się lekki, jeździec odpuszcza, żeby pojazd nie stanął dęba. Na tylnym kole jedzie się tylko celowo
+                float przyczepnie = we.manual ? 1 : Mathf.Lerp(.35f, 1, Mathf.InverseLerp(10, 75, kola[0].nacisk));
+                wzdl += przyczepnie * we.gaz * Mathf.Min(Dane.silaMax * (we.sprint ? 1.2f : 1f), p / Mathf.Max(1f, vWzdl)) * kadencja;
                 Pedaluje = kadencja > 0.02f && !Dane.naped;
             }
             if (i == 1 && cofanie) wzdl -= vWzdl > -1.4f ? 70f : 0;
@@ -260,7 +265,7 @@ public class Rower : Jazda
         Vector3 przod = transform.forward;
         float stromo = Vector3.Angle(NormalnaPodloza, Vector3.up);
         float przysp = pr * Mathf.Abs(pr) * Mathf.Tan(KatSkretu * Mathf.Deg2Rad) / 1.02f;
-        float pochyl = Mathf.Clamp(Mathf.Atan(przysp / 9.81f) * Mathf.Rad2Deg, -42f, 42f);
+        float pochyl = Mathf.Clamp(Mathf.Atan(przysp / 9.81f) * Mathf.Rad2Deg, -46f, 46f);
         // Równowaga w zakręcie zależy od pionu, nie od kąta bandy; dopiero na ścianie rampy ciało ustawia się do niej prostopadle
         Vector3 wZakrecie = Quaternion.AngleAxis(-pochyl, przod) * Vector3.ProjectOnPlane(Vector3.up, przod).normalized;
         Vector3 doRampy = Vector3.ProjectOnPlane(NormalnaPodloza, przod).normalized;
@@ -269,7 +274,11 @@ public class Rower : Jazda
         float w = Vector3.Dot(Cialo.angularVelocity, przod);
         // Wzmocnienie musi przewyższać moment wywracający m*g*h = 431 Nm/rad; siła zależy od docisku kół
         float docisk = Mathf.Clamp01((kola[0].nacisk + kola[1].nacisk) / 260f);
-        Cialo.AddTorque(przod * (docisk * Mathf.Clamp(blad * 1500f - w * 260f, -1000f, 1000f)));
+        Cialo.AddTorque(przod * (docisk * Mathf.Clamp(blad * 2100f - w * 300f, -1500f, 1500f)));
+
+        // Jeździec dokręca biodrami: pojazd od razu słucha kierownicy i nie obraca się w poślizgu
+        float zadany = pr * Mathf.Tan(KatSkretu * Mathf.Deg2Rad) / 1.02f, obrot = Vector3.Dot(Cialo.angularVelocity, NormalnaPodloza);
+        if (stromo < 35 && kola[0].styk && kola[1].styk) Cialo.AddTorque(NormalnaPodloza * (docisk * Mathf.Clamp((zadany - obrot) * 75, -150, 150)));
 
         // Manual: odchylenie do tyłu z balansem na tylnym kole
         Vector3 prawo = transform.right;
@@ -279,7 +288,11 @@ public class Rower : Jazda
             float kat = 90f - Vector3.Angle(przod, NormalnaPodloza);        // uniesienie przodu
             Cialo.AddTorque(prawo * Mathf.Clamp(-(24f - kat) * 26f - wx * 75f, -330f, 200f));
         }
-        else if (kola[0].styk != kola[1].styk) Cialo.AddTorque(-prawo * wx * 14f);
+        else if (kola[0].styk != kola[1].styk)
+        {
+            Cialo.AddTorque(-prawo * wx * 14f); float uniesiony = 90f - Vector3.Angle(przod, NormalnaPodloza);
+            if (kola[1].styk && uniesiony > 8 && uniesiony < 80) Cialo.AddTorque(prawo * Mathf.Clamp((uniesiony - 8) * 14 - wx * 45, 0, 330));
+        }
 
         if (Vector3.Angle(transform.up, NormalnaPodloza) > 68f && czasStyku > 0.1f) Rozbij(v);
     }
@@ -333,13 +346,13 @@ public class Rower : Jazda
 
     void Skok(float dt)
     {
-        if (we.skok) Ladowanie = Mathf.MoveTowards(Ladowanie, 1, dt / 0.35f);
+        if (we.skok) Ladowanie = Mathf.MoveTowards(Ladowanie, 1, dt / 0.25f);
         else
         {
             if (poprzSkok && Ladowanie > 0 && czasStyku > 0.03f)
             {
                 Vector3 kier = (NormalnaPodloza * 0.6f + Vector3.up * 0.4f).normalized;
-                Cialo.AddForce(kier * ((1.9f + 1.9f * Ladowanie) * Dane.skok), ForceMode.VelocityChange);
+                Cialo.AddForce(kier * ((2.5f + 1.7f * Ladowanie) * Dane.skok), ForceMode.VelocityChange);
             }
             Ladowanie = Mathf.MoveTowards(Ladowanie, 0, dt / 0.12f);
         }
@@ -355,7 +368,7 @@ public class Rower : Jazda
         if (nowy && ziemia && czekaNaLot <= 0 && czasStyku > .03f)
         {
             Vector3 kier = (NormalnaPodloza * .6f + Vector3.up * .4f).normalized; zamowiony = k; czekaNaLot = .3f; Ladowanie = 0;
-            Cialo.AddForce(kier * (3.8f * Mathf.Max(.95f, Dane.skok)), ForceMode.VelocityChange); return;
+            Cialo.AddForce(kier * (4.1f * Mathf.Max(.95f, Dane.skok)), ForceMode.VelocityChange); return;
         }
         if (ziemia) { if (czekaNaLot <= 0) zamowiony = 0; return; }
         if (Trik == 0 && (nowy || zamowiony > 0) && CzasLotu > .02f) { Trik = nowy ? k : zamowiony; PostepTriku = 0; zamowiony = 0; }
@@ -380,9 +393,9 @@ public class Rower : Jazda
         float przechyl = Vector3.Angle(Vector3.ProjectOnPlane(transform.up, transform.forward), Vector3.ProjectOnPlane(NormalnaPodloza, transform.forward));
         float bokiem = Vector3.Angle(Vector3.ProjectOnPlane(transform.forward, NormalnaPodloza), po);
         float uderzenie = -Vector3.Dot(v, NormalnaPodloza);
-        bool zle = przechyl > 48f || Vector3.Angle(transform.up, NormalnaPodloza) > 62f || uderzenie > 11.5f
-                   || (po.magnitude > 4.5f && bokiem > 52f && bokiem < 128f)
-                   || Trik > 0 && PostepTriku < .7f;                       // deska albo podest jeszcze w obrocie
+        bool zle = przechyl > 58f || Vector3.Angle(transform.up, NormalnaPodloza) > 70f || uderzenie > 13.5f
+                   || (po.magnitude > 4.5f && bokiem > 63f && bokiem < 117f)
+                   || Trik > 0 && PostepTriku < .6f;                       // deska albo podest jeszcze w obrocie
         if (zle) Rozbij(v);
         return zle;
     }
@@ -392,7 +405,7 @@ public class Rower : Jazda
         if (Rozbity || Pieszo || c.gameObject.layer >= 11) return;     // piłka i kamień nie przewracają
         float sila = c.impulse.magnitude / Masa;
         bool wTulow = c.GetContact(0).thisCollider == tulow;
-        if (sila > (wTulow ? 2.0f : 4.2f)) Rozbij(predkoscPrzed);
+        if (sila > (wTulow ? 3.6f : 5.5f)) Rozbij(predkoscPrzed);
     }
 
     public void Rozbij(Vector3 v)

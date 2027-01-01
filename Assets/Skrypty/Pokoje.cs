@@ -52,7 +52,7 @@ public class Pokoje
         if (!temat.StartsWith(przedrostek)) return; string kto = temat.Substring(przedrostek.Length); if (kto == id || kto.Length != 12 || ile < 2 || d[od] != Wersja) return;
         if (d[od + 1] == 2) { wpisy.Remove(kto); policzone = -99; return; }
         if (d[od + 1] != 1 || ile < 11 || d[od + 9] > 20 || ile != 10 + d[od + 9]) return;
-        string nazwa = Encoding.ASCII.GetString(d, od + 10, d[od + 9]); if (nazwa != Siec.CzystyPokoj(nazwa)) return; bool zamek = d[od + 4] == 1 && nazwa != Ogolny;
+        string nazwa = Encoding.ASCII.GetString(d, od + 10, d[od + 9]); if (nazwa != Siec.CzystyPokoj(nazwa) || Wulgaryzmy.Zawiera(nazwa)) return; bool zamek = d[od + 4] == 1 && nazwa != Ogolny;
         if (!wpisy.TryGetValue(kto, out var w)) { if (wpisy.Count >= MaxOsob) return; wpisy[kto] = w = new Wpis(); policzone = -99; }
         w.nazwa = nazwa; w.znak = zamek ? BitConverter.ToString(d, od + 5, 4).Replace("-", "").ToLowerInvariant() : null; w.slyszany = teraz; w.od = teraz - (d[od + 2] << 8 | d[od + 3]);
     }
@@ -72,7 +72,7 @@ public class Pokoje
     /// <summary>Dlaczego nie można wejść do pokoju. Null, gdy można. Pierwszeństwo ma ten, kto wszedł wcześniej.</summary>
     public string Odmowa(string pokoj, string znak, float odKiedy)
     {
-        if (pokoj == Ogolny) return null; bool otwarty = false, inny = false;
+        if (pokoj == Ogolny) return null; if (Wulgaryzmy.Zawiera(pokoj)) return "Taka nazwa pokoju\nnie przejdzie. Zmień ją."; bool otwarty = false, inny = false;
         foreach (var w in wpisy.Values)
         {
             if (w.nazwa != pokoj || w.od > odKiedy) continue;

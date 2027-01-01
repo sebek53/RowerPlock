@@ -52,6 +52,7 @@ public class Gra : MonoBehaviour
 
     void Update()
     {
+        if (Mysz.Krok(!Menu && !jakosc.Rozgrzewka && !policja.Trzyma && policja.Teraz != Policja.Stan.Wiezienie && !siec.Czat.Otwarty && !plecak.Otwarty && !odkrycia.Otwarta)) OtworzMenu(true);
         if (test != null) { var p = test.Krok(); if (test.Reczny) Wejscie(); else rower.we = p; } else Wejscie();
         if (policja.Trzyma) { rower.we = new Polecenia { hamulec = rower.Predkosc > .3f ? 1 : 0 }; pieszy.we = default; }
         float dt = Time.deltaTime;
@@ -62,7 +63,7 @@ public class Gra : MonoBehaviour
         if (rower.Rozbity)
         {
             upadekCzas += dt;
-            if (upadekCzas > 3.2f && !policja.Trzyma) Wroc();
+            if (upadekCzas > 2.1f && !policja.Trzyma) Wroc();
             return;
         }
         if (rower.transform.position.y < Otoczenie.Dane.Teren(rower.transform.position.x, rower.transform.position.z) - 25) Teleport(1);   // wypadł poza mapę
@@ -105,7 +106,14 @@ public class Gra : MonoBehaviour
     void Wejscie()
     {
         if (Menu || jakosc.Rozgrzewka) { rower.we = default; pieszy.we = default; return; }
-        if (policja.Trzyma) { odkrycia.Zamknij(); plecak.Zamknij(); return; }
+        if (policja.Trzyma) { odkrycia.Zamknij(); plecak.Zamknij(); siec.Czat.Zamknij(); return; }
+        // Przy pisaniu klawisze należą do czatu, a nie do jazdy
+        if (siec.Czat.Otwarty) { rower.we = default; pieszy.we = default; return; }
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
+            if (!siec.Wlaczona) { Komunikat("Czat działa w grze wspólnej. Włącz ją w menu (M)", 4); return; }
+            plecak.Zamknij(); odkrycia.Zamknij(); siec.Czat.Otworz(); rower.we = default; pieszy.we = default; return;
+        }
         if (Input.GetKeyDown(KeyCode.N)) { odkrycia.Przelacz(); plecak.Zamknij(); }
         if (pieszy.Aktywny && !pieszy.Auto) { if (Input.GetKeyDown(KeyCode.K)) { plecak.Przelacz(); odkrycia.Zamknij(); } if (Input.GetKeyDown(KeyCode.L)) plecak.Latarka(); }
         if (plecak.Otwarty) { pieszy.we = default; if (Input.GetKeyDown(KeyCode.Escape)) plecak.Zamknij(); return; }
@@ -115,6 +123,7 @@ public class Gra : MonoBehaviour
         if (bazy.Buduje) WejscieBudowy(); else for (int i = 0; i < starty.Length; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i) && !Scigany()) Teleport(i);
         if (Input.GetKeyDown(KeyCode.J)) Komunikat("Jakość obrazu: " + jakosc.Nastepny());
         if (Input.GetKeyDown(KeyCode.C)) kamera.Zmien();
+        if (Input.GetKeyDown(KeyCode.Y)) { Mysz.Przelacz(); Komunikat(Mysz.Wlaczona ? "Sterowanie myszą włączone" : "Sterowanie myszą wyłączone"); }
         if (Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.Tab)) pomoc = !pomoc;
         if (Input.GetKeyDown(KeyCode.F11) && !Przegladarka) Screen.fullScreen = !Screen.fullScreen;
         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.M)) OtworzMenu(true);
@@ -127,7 +136,7 @@ public class Gra : MonoBehaviour
     {
         for (int i = 0; i < Bazy.Elementy.Length; i++) if (Input.GetKeyDown(i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i)) bazy.Wybierz(i);
         float k = Input.mouseScrollDelta.y; if (k != 0) bazy.Wybierz((bazy.Wybrany + (k < 0 ? 1 : Bazy.Elementy.Length - 1)) % Bazy.Elementy.Length);
-        if (Input.GetKeyDown(KeyCode.Q)) bazy.Obroc(); if (Input.GetKeyDown(KeyCode.F) || Input.GetMouseButtonDown(0)) bazy.Postaw(); if (Input.GetKeyDown(KeyCode.X)) bazy.Rozbierz();
+        if (Input.GetKeyDown(KeyCode.Q)) bazy.Obroc(); if (Input.GetKeyDown(KeyCode.F) || Mysz.Klikniety(0)) bazy.Postaw(); if (Input.GetKeyDown(KeyCode.X)) bazy.Rozbierz();
     }
 
     /// <summary>Policjant złapał gracza: koniec wyzwania i sterowania.</summary>
@@ -139,14 +148,16 @@ public class Gra : MonoBehaviour
         bool wez = Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.JoystickButton4); float pion = Input.GetAxis("Vertical"), bok = Input.GetAxis("Horizontal");
         if (pieszy.Auto)
         {
+            if (Mysz.Jazda(0)) { pion = 1; if (Mathf.Abs(bok) < .1f) bok = SkretMyszy(pieszy.Auto.transform, pieszy.Auto.Cialo); } else if (Mysz.Jazda(1)) pion = -1;
             pieszy.we = new PoleceniaPieszego { uzyj = wez, auto = new Samochod.Ster { gaz = pion, skret = bok, reczny = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0), klakson = Input.GetKey(KeyCode.F) || Input.GetKey(KeyCode.JoystickButton2) } }; return;
         }
         if (Input.GetKeyDown(KeyCode.B)) bazy.Przelacz(); bool buduje = bazy.Buduje, celuje = buduje || pieszy.Zamach > 0;      // przy celowaniu i budowaniu A/D obraca w miejscu
+        if (celuje && Mysz.Ruszana(3) && Mathf.Abs(bok) < .1f) pieszy.transform.rotation = Quaternion.Euler(0, Mathf.MoveTowardsAngle(pieszy.transform.eulerAngles.y, kamera.Kat, 540 * Time.deltaTime), 0);
         pieszy.we = new PoleceniaPieszego
         {
             ruch = celuje ? pion : 0, obrot = celuje ? bok : 0, kier = celuje ? Vector2.zero : Vector2.ClampMagnitude(new Vector2(bok, pion), 1), bieg = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton1),
-            skok = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0), akcja = !buduje && (Input.GetKey(KeyCode.F) || Input.GetMouseButton(0) || Input.GetKey(KeyCode.JoystickButton2)),
-            kamien = !buduje && (Input.GetKey(KeyCode.G) || Input.GetMouseButton(1) || Input.GetKey(KeyCode.JoystickButton5)), petarda = !buduje && Input.GetKey(KeyCode.Z), uzyj = wez
+            skok = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0), akcja = !buduje && (Input.GetKey(KeyCode.F) || Mysz.Przycisk(0) || Input.GetKey(KeyCode.JoystickButton2)),
+            kamien = !buduje && (Input.GetKey(KeyCode.G) || Mysz.Przycisk(1) || Input.GetKey(KeyCode.JoystickButton5)), petarda = !buduje && Input.GetKey(KeyCode.Z), uzyj = wez
         };
     }
 
@@ -162,6 +173,7 @@ public class Gra : MonoBehaviour
             skok = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0),
             manual = Input.GetKey(KeyCode.F) || !Przegladarka && Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.JoystickButton2)
         };
+        if (Mysz.Jazda(0)) { w.gaz = 1; if (rower.NaZiemi && Mathf.Abs(w.skret) < .1f) w.skret = SkretMyszy(rower.transform, rower.Cialo); } else if (Mysz.Jazda(1)) w.hamulec = 1;
         OdblokujTriki(ref w, Input.GetAxisRaw("Vertical"), Input.GetAxisRaw("Horizontal"));
         rower.we = w;
         for (int i = 0; i < KlawiszeTrikow.Length; i++) if (Input.GetKey(KlawiszeTrikow[i])) rower.we.trik = i + 1;
@@ -292,9 +304,10 @@ public class Gra : MonoBehaviour
             GUI.DrawTexture(new Rect(sz / 2 - 128, 1002, 256 * rower.Ladowanie, 12), pasek);
         }
         Tabliczki(s);
-        if (siec.Wlaczona) GUI.Label(new Rect(sz - 560, 60, 540, 40), siec.Polaczona ? $"Pokój <b>{siec.Pokoj}</b>, graczy: {siec.Ilu + 1}{(siec.Zamkniety ? ", na hasło" : "")}. W całej grze: {Mathf.Max(siec.Wykaz.Razem, siec.Ilu + 1)}" : "Łączenie z pokojem...", prawy);
+        if (siec.Wlaczona) GUI.Label(new Rect(sz - 920, 60, 900, 40), siec.Polaczona ? $"Pokój <b>{siec.Pokoj}</b>, graczy: {siec.Ilu + 1}{(siec.Zamkniety ? ", na hasło" : "")}. W całej grze: {Mathf.Max(siec.Wykaz.Razem, siec.Ilu + 1)}" : "Łączenie z pokojem...", prawy);
         GUI.Label(new Rect(sz - 860, 20, 840, 40), "Mapa: © OpenStreetMap contributors (ODbL), ortofoto i teren: GUGiK", prawy);
-        if (!pomoc) { GUI.Label(new Rect(35, 1030, 700, 40), pieszy.Auto ? "H: sterowanie   E: wysiądź   F: klakson   M: menu" : pieszy.Aktywny ? "H: sterowanie   E: wsiądź, weź   B: buduj   K: plecak   L: latarka   N: plan   M: menu" : "H: sterowanie   E: zejdź   V: zmień pojazd   N: plan   M: menu", maly); return; }
+        if (siec.Wlaczona) siec.Czat.Rysuj(pomoc ? 790 : 35, bazy.Buduje ? 800 : 920, ramka, maly, przycisk, pole);
+        if (!pomoc) { GUI.Label(new Rect(35, 1030, 1100, 40), (pieszy.Auto ? "H: sterowanie   E: wysiądź   F: klakson   M: menu" : pieszy.Aktywny ? "H: sterowanie   E: wsiądź, weź   B: buduj   K: plecak   L: latarka   N: plan   M: menu" : "H: sterowanie   E: zejdź   V: zmień pojazd   N: plan   M: menu") + (siec.Wlaczona ? "   Enter: czat" : ""), maly); return; }
         GUI.Box(new Rect(30, 330, 740, 720), GUIContent.none, ramka); GUI.Label(new Rect(55, 340, 710, 710), pieszy.Auto ? PomocAuta : pieszy.Aktywny ? PomocPieszo : PomocJazdy, maly);
     }
 
@@ -375,7 +388,7 @@ public class Gra : MonoBehaviour
     }
 
     const string PomocMiejsca = "\n\n<b>MIEJSCA</b>\n<b>1</b> aleja spacerowa     <b>2</b> skwer z fontanną     <b>3</b> wieżowce\n<b>4</b> ul. Hermana     <b>5</b> skatepark     <b>6</b> wieża startowa\n<b>7</b> góra, zjazd na czas     <b>8</b> boiska przy szkole\n<b>Niebieska bramka</b>: wyzwanie na czas\n\n";
-    static string PomocKoniec => "<b>C</b> kamera     <b>J</b> jakość obrazu     <b>N</b> plan     <b>H</b> ukryj     <b>M</b> menu" + (Przegladarka ? "" : "     <b>F11</b> pełny ekran");
+    static string PomocKoniec => "<b>C</b> kamera     <b>J</b> jakość     <b>N</b> plan     <b>H</b> ukryj     <b>M</b> menu\n<b>Enter</b> czat     <b>Y</b> mysz: tak / nie" + (Przegladarka ? "" : "     <b>F11</b> pełny ekran");
 
     string PomocJazdy
     {
@@ -384,13 +397,13 @@ public class Gra : MonoBehaviour
             string[] t = rower.Dane.triki; string wTriki = t.Length == 0 ? "" : $"\n<b>TRIKI</b> (z ziemi albo w locie)\n<b>U</b> {t[0]}     <b>I</b> {t[1]}     <b>O</b> {t[2]}     <b>P</b> {t[3]}\n";
             return $"<b>{rower.Dane.nazwa.ToUpper()}</b>\n<b>W</b> {(rower.Dane.naped ? "gaz" : rower.typ == Typ.Rower ? "pedałuj" : "odpychaj się")}     <b>Shift</b> szybciej     <b>S</b> hamuj, potem cofaj\n<b>A / D</b> skręt     <b>{KlawiszManual}</b> jazda na tylnym kole\n" +
                 "<b>Spacja</b> przytrzymaj i puść: skok\n<b>E</b> zejdź i idź pieszo\n" + wTriki + "\n<b>W POWIETRZU</b>\n<b>S</b> salto w tył     <b>W</b> salto w przód (wciśnij w locie)\n<b>A / D</b> obrót     <b>Q / E</b> beczka\n" +
-                "Puść klawisze przed lądowaniem, pojazd się wyrówna." + PomocMiejsca + "<b>V</b> pojazd     <b>R</b> powrót     <b>Z</b> petarda     <b>T</b> pomoc w locie\n" + PomocKoniec;
+                "Puść klawisze przed lądowaniem, pojazd się wyrówna.\n\n<b>MYSZ</b>\n<b>Lewy przycisk</b> jedź tam, gdzie patrzysz     <b>prawy</b> hamuj" + PomocMiejsca + "<b>V</b> pojazd     <b>R</b> powrót     <b>Z</b> petarda     <b>T</b> pomoc w locie\n" + PomocKoniec;
         }
     }
 
-    static string PomocAuta => "<b>AUTO</b>\n<b>W</b> gaz     <b>S</b> hamulec, potem wsteczny     <b>A / D</b> skręt\n<b>Spacja</b> hamulec ręczny     <b>F</b> klakson     <b>E</b> wysiądź\n\nZielone auta są na minuty i wolno je brać.\nKażde inne ma właściciela, więc to kradzież.\n\n<b>PRZEPISY</b>\nJedź najwyżej tyle, ile pokazuje znak. Policja przyjedzie też\nza jazdę po trawniku i chodniku, stłuczkę i potrącenie.\n\n" + PomocKoniec;
-    static string PomocPieszo => "<b>PIESZO</b>\n<b>W S A D</b> idź w tę stronę     <b>Shift</b> sprint (męczy)\n<b>Spacja</b> skok, a przy siatce: przejście na drugą stronę\n<b>E</b> wsiądź (też do auta), weź rzecz, otwórz studzienkę\n" +
-        "<b>PIŁKA</b>  <b>F</b> przytrzymaj i puść: strzał albo rzut.\nDo kosza puść <b>F</b> na zielonym znaczniku.\n<b>KAMIENIE</b>  <b>G</b>     <b>PETARDY</b>  <b>Z</b>  przytrzymaj i puść\n<b>BAZA</b>  zbieraj graty (<b>E</b>), potem <b>B</b>: buduj. Także w kanałach!\n<b>PLECAK</b>  <b>K</b>     <b>LATARKA</b>  <b>L</b>     Drobne rzeczy zbierasz, podchodząc.\n<b>POLICJA</b>  Chowaj się w krzakach, w bazie albo w kanałach.\nGdy widzi, jak schodzisz do studzienki, pójdzie za tobą.\n\n" +
+    static string PomocAuta => "<b>AUTO</b>\n<b>W</b> gaz     <b>S</b> hamulec, potem wsteczny     <b>A / D</b> skręt\n<b>Spacja</b> hamulec ręczny     <b>F</b> klakson     <b>E</b> wysiądź\n<b>Lewy przycisk myszy</b> jedź tam, gdzie patrzysz\n<b>Prawy przycisk</b> hamuj, potem cofaj\n\nZielone auta są na minuty i wolno je brać.\nKażde inne ma właściciela, więc to kradzież.\n\n<b>PRZEPISY</b>\nJedź najwyżej tyle, ile pokazuje znak. Policja przyjedzie też\nza jazdę po trawniku i chodniku, stłuczkę i potrącenie.\n\n" + PomocKoniec;
+    static string PomocPieszo => "<b>PIESZO</b>\n<b>W S A D</b> idź     <b>mysz</b> rozglądaj się     <b>Shift</b> sprint (męczy)\n<b>Spacja</b> skok, a przy siatce: przejście na drugą stronę\n<b>E</b> wsiądź (też do auta), weź rzecz, otwórz studzienkę\n" +
+        "<b>PIŁKA</b>  <b>F</b> albo lewy przycisk, przytrzymaj: strzał, rzut.\nDo kosza puść <b>F</b> na zielonym znaczniku.\n<b>KAMIENIE</b>  <b>G</b>     <b>PETARDY</b>  <b>Z</b>  przytrzymaj i puść\n<b>BAZA</b>  zbieraj graty (<b>E</b>), potem <b>B</b>: buduj. Także w kanałach!\n<b>PLECAK</b>  <b>K</b>     <b>LATARKA</b>  <b>L</b>     Podejdź, żeby zebrać.\n<b>POLICJA</b>  Chowaj się w krzakach, w bazie albo w kanałach.\nGdy widzi, jak schodzisz do studzienki, pójdzie za tobą.\n\n" +
         "<b>R</b> wróć na pojazd" + PomocMiejsca + PomocKoniec;
 
     Texture2D znacznik; Texture2D Znacznik => znacznik ? znacznik : znacznik = Kolor(new Color(.35f, .95f, .45f, .65f));
@@ -407,6 +420,11 @@ public class Gra : MonoBehaviour
     public bool Menu { get; private set; }
     string nick, pokoj, haslo = "", uwagaPokoju; bool wspolna, pokazPokoje; int miejsce = 1;
 
+    Mysz mysz; public Mysz Mysz => mysz ??= kamera.mysz = new Mysz();
+
+    /// <summary>Skręt w stronę, w którą patrzy gracz. Im szybciej pojazd już się obraca, tym słabszy.</summary>
+    public float SkretMyszy(Transform t, Rigidbody cialo) => Mathf.Clamp((Mathf.DeltaAngle(t.eulerAngles.y, kamera.Kat) - cialo.angularVelocity.y * Mathf.Rad2Deg * .22f) / 26, -1, 1);
+
     public void WybierzPokoj(string nazwa) { pokoj = nazwa; pokazPokoje = true; }
 
     /// <summary>Sprawdza, czy wybrany pokój wpuści gracza. Gdy nie, otwiera listę pokojów z powodem.</summary>
@@ -417,6 +435,7 @@ public class Gra : MonoBehaviour
 
     public void OtworzMenu(bool tak)
     {
+        siec.Czat.Zamknij();
         Menu = tak; kamera.podglad = tak;
         if (tak) return;
         nick = Siec.CzystyNick(nick); pokoj = Siec.CzystyPokoj(pokoj);
@@ -534,6 +553,8 @@ public class Gra : MonoBehaviour
             Vector3 e = kam.WorldToViewportPoint(z.Miejsce + Vector3.up * .35f);
             if (e.z < 1 || e.z > 160) continue;
             Cien(new Rect(e.x * Screen.width / s - 200, (1 - e.y) * Screen.height / s - 40, 400, 40), z.Nick, tabliczka, Color.white);
+            if (e.z > 60 || siec.Czat.Mowi(z) is not string mowi) continue;
+            float w = tabliczka.CalcSize(new GUIContent(mowi)).x + 28, dx = e.x * Screen.width / s - w / 2, dy = (1 - e.y) * Screen.height / s - 86; GUI.Box(new Rect(dx, dy, w, 42), GUIContent.none, ramka); Cien(new Rect(dx, dy, w, 42), mowi, tabliczka, new Color(.8f, 1, .82f));
         }
     }
 

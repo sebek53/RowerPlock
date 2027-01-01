@@ -21,7 +21,7 @@ public class Test
         (koniec, zrzuty) = n switch
         {
             "trzymaj" => (7f, new[] { 4f }),
-            "prosto" => (OdcinekProsto * g.starty.Length, new[] { 4f }),
+            "prosto" => (OdcinekProsto * g.starty.Length, new[] { 4f, 13.2f, 13.7f, 16.9f, 17.2f, 44f, 55.6f }),
             "trik" => (14f, new[] { 2.75f, 2.88f, 3.0f, 5.75f, 5.88f, 6.0f, 8.75f, 8.88f, 9.0f, 11.75f, 11.88f, 12.0f }),
             "patrz" => (44f, new[] { 6f, 9f, 11f, 12.5f, 14f, 16f }), "kamien" => (9f, new[] { 3.2f, 5.5f }), "plot" => (48f, new[] { 1.2f }), "noga" => (42f, new[] { 1.2f }),
             "auta" => (AutaZblizenia.Length * 1.2f + 1, Enumerable.Range(0, AutaZblizenia.Length).Select(i => i * 1.2f + 1).ToArray()),
@@ -45,6 +45,9 @@ public class Test
             "osiedle" => (20f, new[] { 1f, 5f, 9f, 13f, 17f }),
             "widoki" => (Widoki.Length * 1.5f + 1, Enumerable.Range(0, Widoki.Length).Select(i => i * 1.5f + 1.2f).ToArray()),
             "pokoje" => (14f, new[] { 10f, 13f }),
+            "jazda" => (16f, new[] { 3f, 5f }),
+            "mysz" => (22f, new[] { 6f, 12f, 19f }),
+            "czat" => (26f, new[] { 9f, 12f, 15.5f, 20f }),
             "siec" => (24f, new[] { 8f, 11f, 14f, 17f, 20f }),
             "menu" => (4f, new[] { 3f }),
             "bok" => (8f, new[] { 1.0f, 3f, 3.25f, 3.5f, 5.9f, 6.35f }),
@@ -71,6 +74,9 @@ public class Test
             case "gora": g.Teleport(6); break;
             case "auto": ruch = Object.FindObjectsByType<Ruch>(); var au = ruch[0]; g.Postaw(au.Punkt(au.S + 60), 90); break;
             case "siec": g.Teleport(4); g.siec.Dolacz(Arg("-nick", "Test"), Arg("-pokoj", "test-lokalny"), Arg("-haslo", "")); break;
+            case "mysz": g.Teleport(Arg("-boisko", "") != "" ? 7 : 0); break;
+            case "jazda": g.Teleport(7); break;
+            case "czat": g.Teleport(4); SprawdzFiltr(); break;
             case "pokoje": SprawdzSzyfr(); g.OtworzMenu(true); g.WybierzPokoj("blok17"); g.siec.Nasluchuj(true); break;
             case "menu": g.OtworzMenu(true); break;
             case "bok": g.Postaw(P(-10, 90), 0); break;
@@ -342,6 +348,9 @@ public class Test
             case "prowadz": Prowadz(); break;
             case "plac": Plac(); break;
             case "plecak": SprawdzPlecak(); break;
+            case "czat": Rozmowa(ref w); break;
+            case "mysz": Myszka(ref w); break;
+            case "jazda": Zwrotnosc(ref w); break;
             case "cmentarz": Cmentarz(); break;
             case "lampy": Lampy(); break;
             case "podziemie": Podziemie(); break;
@@ -799,6 +808,64 @@ public class Test
         return w;
     }
     static float Plaska(Vector3 a) { a.y = 0; return a.magnitude; }
+
+    /// <summary>Stawia pojazd na boisku tak, żeby przed nim było jak najwięcej wolnego miejsca.</summary>
+    void NaSrodekBoiska()
+    {
+        Vector3 c = g.boiska.Pilki.First(x => !x.doKosza).transform.position + Vector3.up * .6f; float Wolne(Vector3 d) => Physics.SphereCast(c, .4f, d, out var h, 60, ~(1 << 11), QueryTriggerInteraction.Ignore) ? h.distance : 60;
+        var kat = Enumerable.Range(0, 36).Select(i => i * 10f).OrderByDescending(a => { var d = Quaternion.Euler(0, a, 0) * Vector3.forward; return Mathf.Min(Wolne(d), 40) + Mathf.Min(Wolne(-d), 25); }).First(); var k = Quaternion.Euler(0, kat, 0); float tyl = Mathf.Max(0, Mathf.Min(Wolne(k * Vector3.back) - 3, 25));
+        r.Ustaw(c + k * Vector3.back * tyl + k * Vector3.left * 3 - Vector3.up * .5f, k); g.kamera.Przeskocz();
+    }
+
+    /// <summary>Liczby o wrażeniu z jazdy: rozpęd, reakcja na skręt, promień, powrót na wprost i hamowanie. Klawisz narasta tak jak w grze.</summary>
+    void Zwrotnosc(ref Polecenia w)
+    {
+        float dt = Time.deltaTime, kat = r.transform.eulerAngles.y, v = r.Predkosc, tempo = float.Parse(Arg("-os", "7")), te = t - czasEtapu; void Dalej(string s) { etap++; czasEtapu = t; katStartu = kat; startProsto = r.transform.position; Debug.Log("[TEST jazda] META " + s); }
+        if (etap == 0) { if (t > .5f) { NaSrodekBoiska(); etap = -1; } return; } if (etap < 0) { if (t > 1.5f) { etap = 1; czasEtapu = t; } return; }
+        wcisk = Mathf.MoveTowards(wcisk, etap == 3 ? 1 : 0, tempo * dt); w.gaz = etap < 5 ? 1 : 0; w.skret = wcisk; float skrecil = Mathf.Abs(Mathf.DeltaAngle(katStartu, kat)); droga2 += v * dt;
+        if (r.Rozbity && !lezal) { lezal = true; Debug.Log($"[TEST jazda] META UPADEK etap={etap} v={v:0.0} poz={r.transform.position}"); }
+        if (etap == 1 && (v > 4 || te > 6)) { float od = czasEtapu; Dalej($"do 14 km/h: {te:0.00} s"); czasEtapu = od; }
+        else if (etap == 2 && te > 2.5f) { Dalej($"po 2,5 s: {v * 3.6f:0} km/h"); droga2 = 0; }
+        else if (etap == 3) { if (pierwsze == 0 && skrecil > 10) pierwsze = te; if (skrecil > 88 || te > 4) Dalej($"skręt: 10 st. po {pierwsze:0.00} s, {skrecil:0} st. po {te:0.00} s, promień {droga2 / Mathf.Max(.1f, skrecil * Mathf.Deg2Rad):0.0} m, v={v * 3.6f:0} km/h"); }
+        else if (etap == 4 && te > .1f && Mathf.Abs(r.Cialo.angularVelocity.y) < .1f || etap == 4 && te > 2) Dalej($"na wprost po {te:0.00} s, dokręcił {skrecil:0} st., v={v * 3.6f:0} km/h");
+        else if (etap == 5) { w.hamulec = 1; if (v < .3f || te > 4) { Dalej($"hamowanie {te:0.00} s, {(r.transform.position - startProsto).magnitude:0.0} m, upadki={upadki}"); Koniec(); } }
+    }
+    float wcisk, pierwsze, droga2; bool lezal;
+
+    /// <summary>Jazda samą myszą: prosto, skręt w prawo, hamowanie, a potem rozglądanie się na piechotę.</summary>
+    void Myszka(ref Polecenia w)
+    {
+        if (!naBoisku && t > .5f && Arg("-boisko", "") != "") { naBoisku = true; NaSrodekBoiska(); }
+        if (t > 4.8f && t < 10 && (int)(t * 4) != cwiartka) { cwiartka = (int)(t * 4); Debug.Log($"[TEST mysz] TOR t={t:0.0} od widoku {Mathf.DeltaAngle(r.transform.eulerAngles.y, g.kamera.Kat):0} st. v={r.Predkosc:0.0} ster={r.KatSkretu:0} ziemia={r.NaZiemi} poz={r.transform.position}"); }
+        var m = g.Mysz; float skret = t > 5 && t < 6 ? 40 * Time.deltaTime : 0, kat = r.transform.eulerAngles.y; bool lewy = t > 2 && t < 10, prawy = t > 10 && t < 11.5f; m.Udawana = (new Vector2(skret, 0), lewy, prawy); if (t < 2) celPoz = kat;
+        if (lewy) { w.gaz = 1; if (r.NaZiemi) w.skret = g.SkretMyszy(r.transform, r.Cialo); wychylenie = Mathf.Max(wychylenie, t > 7.5f ? Mathf.Abs(Mathf.DeltaAngle(kat, g.kamera.Kat)) : 0); } else if (prawy) w.hamulec = 1;
+        if (etap == 0 && t > 4.9f) { etap = 1; Debug.Log($"[TEST mysz] META prosto: odchyłka {Mathf.DeltaAngle(celPoz, kat):0.0} st., v={r.Predkosc:0.0}"); }
+        if (etap == 1 && t > 9.9f) { etap = 2; Debug.Log($"[TEST mysz] META skręt o {Mathf.DeltaAngle(celPoz, kat):0.0} z 40 st., potem najwyżej {wychylenie:0.0} st. od widoku, v={r.Predkosc:0.0}"); }
+        if (etap == 2 && t > 11.4f) { etap = 3; Debug.Log($"[TEST mysz] META po hamowaniu v={r.Predkosc:0.0}"); } if (etap == 3 && t > 13) { etap = 4; g.Zejdz(); }
+        if (etap >= 4) { m.Udawana = (new Vector2(t < 15 ? 45 * Time.deltaTime : 0, t < 15 ? -10 * Time.deltaTime : 0), false, false); g.pieszy.we = new PoleceniaPieszego { kier = t > 15 ? Vector2.up : Vector2.zero }; if (etap == 4 && t > 17.5f) { etap = 5; Debug.Log($"[TEST mysz] META pieszo={g.pieszy.Aktywny}, idzie {Mathf.DeltaAngle(g.kamera.Kat, g.pieszy.transform.eulerAngles.y):0.0} st. od widoku, v={g.pieszy.Predkosc.magnitude:0.0}"); } }
+    }
+    float celPoz, wychylenie; bool naBoisku; int cwiartka;
+
+    static void SprawdzFiltr()
+    {
+        var zle = new List<string>(); void Ma(string s, string w) { string c = Czat.Czysty(s); if (c != w) zle.Add($"{s} > {c}"); }
+        Ma("Hej, jedziemy na 2 boisko o 15:30?", "Hej, jedziemy na 2 boisko o 15:30?"); Ma("dzwoń 600 700-800", "dzwoń ***"); Ma("wejdź na www.cos.pl/a b", "wejdź na *** b"); Ma("pisz ja@cos.pl", "pisz ***"); Ma("<size=90>x</size>", "‹size=90›x‹/size›"); Ma("a\nb", "a b"); Ma("😀 ok", "ok"); Ma(new string('x', 200), new string('x', 80)); Ma("Zażółć gęślą jaźń", "Zażółć gęślą jaźń");
+        foreach (var s in new[] { "o KURWA no", "k u r w a", "kurrrwa", "k.u.r.w.a", "ku*wa", "k***a ch*j", "spierd4laj", "ale j3b", "Chuj!", "wypierdalaj", "pojebało cię", "dupa", "FUCK you", "sh1t", "ty suko", "pizda", "zasrany" }) if (!Wulgaryzmy.Zawiera(s)) zle.Add("przepuszcza " + s);
+        foreach (var s in new[] { "złamał mi się pedał", "krwawy kolor", "jadę do Chojnic", "kurczak i kurtka", "ruchome schody", "ruch uliczny", "on je bo lubi", "super droga", "kupa psia", "a i o w z u", "4x4 o 15:30", "chojrak", "sukces", "sucha trawa", "2*3*4", "Zażółć gęślą jaźń", "cicho", "shift i spacja", "ubierz kask", "obejrzyj" }) if (Wulgaryzmy.Zawiera(s)) zle.Add("karze za " + s);
+        foreach (var s in Czat.Gotowe) if (Wulgaryzmy.Zawiera(s)) zle.Add("karze za " + s);
+        if (global::Siec.CzystyNick("kurwa_1") != "Gracz" || global::Siec.CzystyNick("Ola 7") != "Ola 7") zle.Add("nick");
+        Debug.Log($"[TEST czat] META filtr={(zle.Count == 0 ? "ok" : string.Join(" | ", zle))}");
+    }
+
+    /// <summary>Mówi gotowe zdanie, pisze własny tekst i próbuje zasypać innych wiadomościami.</summary>
+    void Rozmowa(ref Polecenia w)
+    {
+        var c = g.siec.Czat; w.hamulec = 1; if (Arg("-nick", "") == "Bartek" && t > 1 && t < 3) { w.hamulec = 0; w.gaz = 1; } bool Raz(int nr, float kiedy) { if (etap != nr || t < kiedy) return false; etap++; return true; }
+        if (Raz(0, 8)) c.Powiedz(0); if (Raz(1, 10)) Debug.Log($"[TEST czat] META własny tekst poszedł={c.Napisz("Jedziemy na skatepark?")}"); if (Raz(2, 11)) c.Otworz(); if (Raz(3, 14)) { c.Zamknij(); c.Powiedz(6); Debug.Log($"[TEST czat] META wulgaryzm poszedł={c.Napisz("ty ch*ju")} blokada={c.Blokada}"); }
+        if (Raz(4, 15)) { c.Otworz(); Debug.Log($"[TEST czat] META drugi poszedł={c.Napisz("kurrwa")} blokada={c.Blokada}"); }
+        if (Raz(5, 16)) { if (Arg("-nick", "") == "Bartek") g.siec.WyslijWiadomosc(-1, "kurwa"); }      // udaje przerobioną grę
+        if (Raz(6, 18)) { int n = 0; for (int i = 0; i < 20; i++) { c.Powiedz(7); n++; } Debug.Log($"[TEST czat] META zalew {n} prób"); }
+    }
 
     /// <summary>Zamek pokoju: ten sam klucz czyta, inne hasło, podmieniony nadawca i zepsuty pakiet nie.</summary>
     static void SprawdzSzyfr()

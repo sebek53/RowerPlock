@@ -31,7 +31,7 @@ public class Jakosc : MonoBehaviour
 #endif
 
     float hz = 60; int rytm = 1, rytmStart = 1, spokojne, powroty;     // gra rysuje co rytm-te odświeżenie ekranu
-    int nr; float okno; bool auto = true; readonly List<float> klatki = new List<float>();
+    int nr; float okno; bool auto = true, bylMenu; Gra gra; readonly List<float> klatki = new List<float>();
     /// <summary>Trwa przygotowanie obrazu: ekran jest zasłonięty.</summary>
     public bool Rozgrzewka { get; private set; }
     public int Postep { get; private set; }
@@ -144,13 +144,15 @@ public class Jakosc : MonoBehaviour
     void Update()
     {
         if (!Przegladarka && (!auto || nr == 0) || Rozgrzewka) return;
+        // Menu rysuje postać z bliska i jest cięższe od jazdy, więc jego klatki nie mogą spowalniać późniejszej jazdy
+        if (!gra) gra = FindAnyObjectByType<Gra>(); if (gra.Menu != bylMenu) { bylMenu = gra.Menu; klatki.Clear(); okno = 0; return; }
         float dt = Time.unscaledDeltaTime; if (dt > .8f) { klatki.Clear(); okno = 0; return; }        // karta przeglądarki była w tle
         klatki.Add(dt); if ((okno += dt) < 2) return;
         // Mediana: pojedyncze przycięcie nie obniża jakości, stałe spowolnienie tak
         klatki.Sort(); float typowa = klatki[klatki.Count / 2]; int spoznione = 0; foreach (float k in klatki) if (k > 1.5f * rytm / hz) spoznione++;
         float czescSpoznionych = (float)spoznione / klatki.Count; klatki.Clear(); okno = 0;
         if (Przegladarka && ZmierzEkran()) { UstawRytm(rytmStart); return; }
-        if (Przegladarka) PilnujRytmu(czescSpoznionych);
+        if (Przegladarka && !gra.Menu) PilnujRytmu(czescSpoznionych);
         if (auto && nr > 0 && typowa > 1 / 32f) { Ustaw(nr - (typowa > 1 / 20f && nr > 1 ? 2 : 1)); Debug.Log($"[JAKOSC] {1 / typowa:0} kl./s, poziom {nr}"); }
     }
 }
