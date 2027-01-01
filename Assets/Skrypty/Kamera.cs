@@ -75,7 +75,7 @@ public class Kamera : MonoBehaviour
         }
         else kat += ruch.x;
         if (idzie) { zaPojazdem = kat; spojrzenie = 0; }
-        Vector3 p = rower.Rozbity ? jezdziec.PozycjaCiala + Vector3.up * 0.3f : Gracz.position + Vector3.up * (pieszo ? 1.05f : 0.95f);
+        Vector3 p = rower.Rozbity ? jezdziec.PozycjaCiala + Vector3.up * 0.3f : Gracz.position + Vector3.up * (pieszo ? pieszy.Kuca ? .72f : 1.05f : 0.95f);
         // Dokładne rozwiązanie dla celu w ruchu: odległość od gracza nie zależy od długości klatki, więc gracz nie skacze w kadrze
         if (dt > 1e-5f) { Vector3 zostaje = (p - poprz) / dt / Sztywnosc; cel = p - zostaje + (cel - poprz + zostaje) * Mathf.Exp(-Sztywnosc * dt); }
         poprz = p;

@@ -45,6 +45,9 @@ public class Test
             "osiedle" => (20f, new[] { 1f, 5f, 9f, 13f, 17f }),
             "widoki" => (Widoki.Length * 1.5f + 1, Enumerable.Range(0, Widoki.Length).Select(i => i * 1.5f + 1.2f).ToArray()),
             "pokoje" => (14f, new[] { 10f, 13f }),
+            "drzewo" => (30f, new[] { 4f, 7f, 10f, 15f, 17f, 20f }),
+            "klatka" => (75f, new float[0]),
+            "patrol" => (85f, new float[0]),
             "kamera" => (16f, new[] { 4f, 8.3f, 10f }),
             "jazda" => (16f, new[] { 3f, 5f }),
             "mysz" => (22f, new[] { 6f, 12f, 19f }),
@@ -78,6 +81,7 @@ public class Test
             case "mysz": g.Teleport(Arg("-boisko", "") != "" ? 7 : 0); break;
             case "jazda": g.Teleport(7); break;
             case "kamera": g.Teleport(7); break;
+            case "drzewo": case "patrol": case "klatka": g.Teleport(0); break;
             case "czat": g.Teleport(4); SprawdzFiltr(); break;
             case "pokoje": SprawdzSzyfr(); g.OtworzMenu(true); g.WybierzPokoj("blok17"); g.siec.Nasluchuj(true); break;
             case "menu": g.OtworzMenu(true); break;
@@ -265,7 +269,10 @@ public class Test
     }
 
     public static string Opcja(string n, string d) => Arg(n, d);
-    static string Arg(string n, string inaczej) { string[] a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, n); return i < 0 || i + 1 >= a.Length ? inaczej : a[i + 1]; }
+    /// <summary>Opcje z wiersza poleceń, a w przeglądarce z adresu: ?arg=-test,klatka. Tylko na własnym komputerze, nie na stronie gry.</summary>
+    static string[] Argumenty => argumenty ??= Application.platform != RuntimePlatform.WebGLPlayer ? System.Environment.GetCommandLineArgs() : Application.absoluteURL is var u && u.StartsWith("http://localhost:") && u.IndexOf("arg=") is var i && i > 0 ? u.Substring(i + 4).Split('&', '#')[0].Split(',') : new string[0];
+    static string[] argumenty;
+    static string Arg(string n, string inaczej) { string[] a = Argumenty; int i = System.Array.IndexOf(a, n); return i < 0 || i + 1 >= a.Length ? inaczej : a[i + 1]; }
 
     // Miejsca do zdjęć: x, wysokość nad terenem, z, obrót, nachylenie
     static readonly float[][] Widoki =
@@ -276,7 +283,7 @@ public class Test
 
     public static Test ZArgumentow(Gra g)
     {
-        string[] a = System.Environment.GetCommandLineArgs();
+        string[] a = Argumenty;
         int i = System.Array.IndexOf(a, "-test"), j = System.Array.IndexOf(a, "-zrzuty");
         return i < 0 ? null : new Test(g, a[i + 1], j < 0 ? "." : a[j + 1]);
     }
@@ -354,6 +361,9 @@ public class Test
             case "mysz": Myszka(ref w); break;
             case "jazda": Zwrotnosc(ref w); break;
             case "kamera": KlawiszeIMysz(ref w); break;
+            case "drzewo": NaDrzewo(); break;
+            case "patrol": Patrol(); break;
+            case "klatka": WKlatce(); break;
             case "cmentarz": Cmentarz(); break;
             case "lampy": Lampy(); break;
             case "podziemie": Podziemie(); break;
@@ -739,11 +749,14 @@ public class Test
     }
 
     // Zbliżenia aut: numer na parkingu, kąt kamery
-    static readonly float[][] AutaZblizenia = { new[] { 0f, 30 }, new[] { 1f, 150 }, new[] { 2f, 40 }, new[] { 3f, 210 }, new[] { 4f, 320 }, new[] { -1f, 30 }, new[] { -2f, 150 }, new[] { -2f, 320 } };
+    static readonly float[][] AutaZblizenia = { new[] { 0f, 30 }, new[] { 1f, 150 }, new[] { 2f, 40 }, new[] { 3f, 210 }, new[] { 4f, 320 }, new[] { 5f, 35 }, new[] { 5f, 205 }, new[] { 6f, 30 }, new[] { 7f, 35 }, new[] { 7f, 210 }, new[] { 8f, 150 }, new[] { 8f, 30 }, new[] { 9f, 30 }, new[] { 10f, 30 }, new[] { 11f, 40 }, new[] { -1f, 30 }, new[] { -2f, 150 }, new[] { -2f, 320 } };
     void PokazAuta()
     {
         g.kamera.enabled = false; var z = AutaZblizenia[Mathf.Min(AutaZblizenia.Length - 1, (int)(t / 1.2f))]; Vector3 p; float kat, od = 5.2f; var kam = Camera.main;
-        if (z[0] >= 0) { var d = Otoczenie.Dane.parking; int i = 0; while (d[i + 4] != z[0] || new Vector2(d[i] - 342, d[i + 2] - 88).magnitude > 260) i += 8; p = new Vector3(d[i], d[i + 1], d[i + 2]); kat = d[i + 3]; }
+        if (z[0] >= 0) { var d = Otoczenie.Dane.parking; int i = 0; float luz = 0;
+            // Auto danego typu, wokół którego jest najwięcej miejsca
+            for (int j = 0; j < d.Length; j += 8) { if (d[j + 4] != z[0]) continue; float m = 99; for (int n = 0; n < d.Length; n += 8) if (n != j) m = Mathf.Min(m, new Vector2(d[n] - d[j], d[n + 2] - d[j + 2]).magnitude); if (m > luz && !Physics.CheckSphere(new Vector3(d[j], d[j + 1] + 3, d[j + 2]), .5f)) { luz = m; i = j; } }
+            p = new Vector3(d[i], d[i + 1], d[i + 2]); kat = d[i + 3]; }
         else { var a = Object.FindObjectsByType<Ruch>().First(x => x.dlugosc > 8 == z[0] < -1.5f); p = a.transform.position; kat = a.transform.eulerAngles.y; if (z[0] < -1.5f) od = 11; }
         Vector3 cel = p + Vector3.up * (od > 8 ? 1.4f : .7f); kam.transform.position = cel + Quaternion.Euler(0, kat + z[1], 0) * new Vector3(0, .17f, 1) * od; kam.transform.LookAt(cel); kam.fieldOfView = 50;
     }
@@ -834,6 +847,61 @@ public class Test
         else if (etap == 5) { w.hamulec = 1; if (v < .3f || te > 4) { Dalej($"hamowanie {te:0.00} s, {(r.transform.position - startProsto).magnitude:0.0} m, upadki={upadki}"); Koniec(); } }
     }
     float wcisk, pierwsze, droga2; bool lezal;
+
+    /// <summary>Wejście na drzewo, obejście pnia, zeskok, a potem kucanie i skradanie się.</summary>
+    void NaDrzewo()
+    {
+        var p = g.pieszy; var we = new PoleceniaPieszego(); bool Raz(int nr, float kiedy) { if (etap != nr || t < kiedy) return false; etap++; return true; } float h = p.transform.position.y - celDrzewa.y;
+        if (Raz(0, 1)) g.Zejdz(); if (Raz(1, 2)) { celDrzewa = p.las.Duze(p.transform.position); p.Przenies(DaneZycia.NaZiemi(celDrzewa + Vector3.back * .75f) + Vector3.up * .05f, 0); }
+        if (Raz(2, 3)) { Debug.Log($"[TEST drzewo] META podpowiedź: {p.Podpowiedz}"); we.uzyj = true; }
+        if (t > 3.2f && t < 9) we.kier = Vector2.up; if (t > 9 && t < 11) we.kier = Vector2.right;
+        if (Raz(3, 11)) Debug.Log($"[TEST drzewo] META na drzewie={p.NaDrzewie}, w koronie={p.WKoronie}, stopy {h:0.0} m nad ziemią, od pnia {Vector3.ProjectOnPlane(p.transform.position - celDrzewa, Vector3.up).magnitude:0.00} m");
+        if (Raz(4, 11.3f)) we.skok = true; if (Raz(5, 13.5f)) { Debug.Log($"[TEST drzewo] META po zeskoku: na drzewie={p.NaDrzewie}, wysokość {p.transform.position.y - DaneZycia.NaZiemi(p.transform.position).y:0.00} m"); we.kucnij = true; }
+        if (t > 14 && t < 18) we.kier = Vector2.up; if (Raz(6, 16)) Debug.Log($"[TEST drzewo] META kuca={p.Kuca}, v={p.Predkosc.magnitude:0.0}, wysokość postaci {p.GetComponent<CharacterController>().height:0.00}"); if (Raz(7, 18.5f)) we.kucnij = true;
+        if (Raz(8, 21)) { Debug.Log($"[TEST drzewo] META wstał={!p.Kuca}"); Koniec(); } p.we = we;
+    }
+    Vector3 celDrzewa;
+
+    /// <summary>Wejście do bloku, droga schodami na górę, dach i powrót; w wieżowcu (-pieter 9) także winda, a z -scigaj 1 policja idzie za graczem.</summary>
+    void WKlatce()
+    {
+        var p = g.pieszy; var k = p.klatka; var we = new PoleceniaPieszego(); float te = t - czasEtapu; void Dalej(string s) { ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/k{etap}.png"); Debug.Log($"[TEST klatka] META {etap}: {s}; {Klatka.Gdzie}, wysokość {p.transform.position.y - celDrzewa.y:0.0} m, t={t:0.0}"); etap++; czasEtapu = t; }
+        bool Do(Vector3 c, float blisko) { Vector3 d = c - p.transform.position; d.y = 0; if (d.magnitude < blisko) return true; p.transform.rotation = Quaternion.LookRotation(d); we.ruch = 1; we.bieg = true; return false; }
+        bool wiezowiec = Arg("-pieter", "") == "9", scigaja = Arg("-scigaj", "") != "";
+        switch (etap)
+        {
+            case 0: if (t > 1) { g.Zejdz(); celDrzewa = k.Najblizsza(p.transform.position, wiezowiec ? 9 : 3, out float kat, wiezowiec ? 99 : 8); p.Przenies(celDrzewa + Vector3.up * .1f, kat); g.kamera.Przeskocz(); if (scigaja) g.policja.Scigaj("rzucanie kamieniami", p.transform.position); etap = 1; czasEtapu = t; } break;
+            case 1: if (scigaja ? g.policja.Widzi && g.policja.DoPolicjanta < 25 : te > 1.5f) { Dalej("przed drzwiami: " + p.Podpowiedz + ", płot=" + Pieszy.SzukajPlotu(p.transform.position, p.transform.forward, out _, out _, out _)); if (Physics.Raycast(p.transform.position + Vector3.up * .4f, p.transform.forward, out var hh, 2)) { Vector3 ss = hh.point + p.transform.forward * .05f + Vector3.up * 2; Physics.Raycast(ss, Vector3.down, out var gg, 4); Debug.Log($"[TEST klatka] META ściana {hh.collider.name} {hh.distance:0.00}, za nią {(gg.collider ? gg.collider.name : "-")} {gg.point.y - p.transform.position.y:0.00}"); } we.uzyj = true; } break;
+            case 2: if (te > 1) Dalej("w środku: " + p.Podpowiedz); break;
+            case 3: if (Do(k.Dalej(p.transform.position, k.Drabina), .25f) && Mathf.Abs(p.transform.position.y - k.Drabina.y) < .5f || te > 50) Dalej("na górze: " + p.Podpowiedz); else if (te > 2.2f && te - Time.deltaTime <= 2.2f || te > 4 && te - Time.deltaTime <= 4) ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/schody{te:0}.png"); break;
+            case 4: if (te > .5f && te - Time.deltaTime <= .5f) we.uzyj = true; if (te > 2) Dalej("na dachu: " + p.Podpowiedz); break;
+            case 5: p.transform.rotation = Quaternion.Euler(0, 40 + 100 * te, 0); if (scigaja ? g.policja.Teraz != global::Policja.Stan.Poscig || te > 45 : te > 2) Dalej("dach, policja " + g.policja.Teraz); break;
+            case 6: if (scigaja) { Koniec(); break; } if (te > .1f && te < 4) { we.ruch = 1; we.bieg = true; } if (te > 4) Dalej("barierka zatrzymała"); break;
+            // Powrót: właz, w wieżowcu winda, w niskim bloku schody, na końcu drzwi
+            case 7: if (k.Podpowiedz(p.transform.position) != "" && te > .2f) { Dalej("przy włazie: " + p.Podpowiedz); we.uzyj = true; } else if (te > 8) { Dalej("BŁĄD: nie doszedł do włazu"); Koniec(); } else Do(k.PrzyWlazie, .3f); break;
+            case 8: if (te > 1.2f) Dalej("z powrotem na schodach: " + p.Podpowiedz); break;
+            case 9: if (!wiezowiec) { etap++; czasEtapu = t; } else if (Do(k.PrzedWinda, .3f) || te > 8) { Dalej("przy windzie: " + p.Podpowiedz); we.uzyj = true; } break;
+            case 10: if (wiezowiec && te < 1.2f) break; if (Do(k.Dalej(p.transform.position, k.ZaDrzwiami), .3f) && Mathf.Abs(p.transform.position.y - k.ZaDrzwiami.y) < .5f || te > 30) { Dalej("przy drzwiach: " + p.Podpowiedz); we.uzyj = true; } break;
+            case 11: if (te > 1.2f) { Dalej("wyszedł, do wejścia " + (p.transform.position - celDrzewa).magnitude.ToString("0.0") + " m"); Koniec(); } break;
+        }
+        p.we = we;
+    }
+
+    /// <summary>Czeka na patrol, pokazuje go, a gdy policjanci są blisko, rzuca petardę. Z opcją -schowaj ucieka i siada.</summary>
+    void Patrol()
+    {
+        var pol = g.policja; var p = g.pieszy; if (etap == 0 && t > 1) { etap = 1; g.Zejdz(); } p.we = default; if (ostatniStan != pol.Teraz) { Debug.Log($"[TEST patrol] META {ostatniStan} > {pol.Teraz} t={t:0.0} do policji {pol.DoPolicjanta:0} m"); ostatniStan = pol.Teraz; }
+        if (etap == 1 && pol.DoPolicjanta < 900) { etap = 2; czasEtapu = t; Debug.Log($"[TEST patrol] META patrol {(pol.ludzie[0].gameObject.activeSelf ? "pieszy" : "autem")} po {t:0} s, {pol.DoPolicjanta:0} m"); }
+        if (etap == 2 && t > czasEtapu + 8) { etap = 3; czasEtapu = t; var c = pol.ludzie[0].gameObject.activeSelf ? pol.ludzie[0].transform : pol.radiowoz.transform; Vector3 m = DaneZycia.NaZiemi(c.position + c.forward * 11 + c.right * 2.5f); p.Przenies(m + Vector3.up * .05f, c.eulerAngles.y + 180); g.kamera.Przeskocz(); Debug.Log($"[TEST patrol] META podchodzi, v patrolu {pol.ludzie[0].PredkoscLiniowa.magnitude:0.0} / {pol.radiowoz.Predkosc:0.0} m/s"); }
+        if (etap == 3 && t > czasEtapu + 1.2f) { etap = 4; czasEtapu = t; ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/patrol.png"); }
+        if (etap == 4 && t > czasEtapu + .5f) { etap = 5; czasEtapu = t; pol.Zglos("rzucanie petard", p.transform.position); }
+        if (etap == 5) { Vector3 od = p.transform.position - pol.policjanciGdzie; od.y = 0; p.transform.rotation = Quaternion.LookRotation(od); p.we.ruch = 1; p.we.bieg = true; if (t > czasEtapu + 3) { ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/poscig.png"); etap = 6; czasEtapu = t; if (Arg("-schowaj", "") != "") { var k = g.policja.krzaki.Kepy.OrderBy(x => (x - p.transform.position).sqrMagnitude).ElementAt(1); Vector3 d = pol.policjanciGdzie - p.transform.position; if (Arg("-schowaj", "") == "drzewo") { Vector3 dr = p.las.Duze(p.transform.position); p.Przenies(DaneZycia.NaZiemi(dr + Vector3.back * .75f) + Vector3.up * .05f, 0); p.we.uzyj = true; } else p.Przenies(k + Vector3.up * .1f, 0); Debug.Log($"[TEST patrol] META schowany, policja {d.magnitude:0} m stąd"); } } }
+        if (etap == 6 && Arg("-schowaj", "") == "") { p.we.ruch = 1; p.we.bieg = true; }
+        if (etap == 6 && Arg("-schowaj", "") == "drzewo") p.we.kier = t < czasEtapu + 4 ? Vector2.up : Vector2.zero;
+        if (etap == 6 && t - Time.deltaTime < czasEtapu + 5 && t >= czasEtapu + 5) { ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/po5.png"); Debug.Log($"[TEST patrol] META po 5 s widzi={pol.Widzi} policja {pol.DoPolicjanta:0} m, {pol.Opis}"); }
+        if (etap == 6 && (pol.Teraz == global::Policja.Stan.Wiezienie || pol.Teraz == global::Policja.Stan.Spokoj || t > 80)) { Debug.Log($"[TEST patrol] META koniec: {pol.Teraz} po {t - czasEtapu + 3:0} s"); Koniec(); }
+    }
+    global::Policja.Stan ostatniStan;
 
     /// <summary>Jazda klawiszami z ręką na myszy: najpierw mysz tylko drga, potem gracz spogląda w bok i puszcza ją.</summary>
     void KlawiszeIMysz(ref Polecenia w)

@@ -100,7 +100,7 @@ public class Siec : MonoBehaviour
 
     // ------------------------------------------------------------ pakiet stanu
 
-    const int Pieszo = 1, WLocie = 2, Trzyma = 4, Rzucil = 8, WAucie = 16;    // dodatkowe flagi
+    const int Pieszo = 1, WLocie = 2, Trzyma = 4, Rzucil = 8, WAucie = 16, Kuca = 32;    // dodatkowe flagi
 
     byte[] Zapisz()
     {
@@ -115,7 +115,7 @@ public class Siec : MonoBehaviour
         b.Add((byte)(sbyte)Mathf.Clamp(rower.KatSkretu * 2, -127, 127)); b.Add((byte)(rower.Przysiad * 255)); b.Add((byte)(Mathf.Repeat(rower.KatKorby / (2 * Mathf.PI), 1) * 255));
         // Trik albo chód, porzucony pojazd, ostatni kamień i piłki, które prowadzi ten gracz
         bool kamien = kamienie.Numer > 0;
-        b.Add((byte)((rower.Pieszo ? Pieszo : 0) | (ch.wLocie ? WLocie : 0) | (ch.trzyma ? Trzyma : 0) | (kamien ? Rzucil : 0) | (rower.Pieszo && ch.wAucie ? WAucie : 0)));
+        b.Add((byte)((rower.Pieszo ? Pieszo : 0) | (ch.wLocie ? WLocie : 0) | (ch.trzyma ? Trzyma : 0) | (kamien ? Rzucil : 0) | (rower.Pieszo && ch.wAucie ? WAucie : 0) | (rower.Pieszo && ch.kuca ? Kuca : 0)));
         b.Add((byte)(rower.Pieszo ? (int)ch.akcja : rower.Trik)); b.Add((byte)(Mathf.Clamp01(rower.Pieszo ? ch.postep : rower.PostepTriku) * 255));      // w aucie: typ i lakier
         b.Add((byte)(sbyte)Mathf.Clamp(ch.predkosc * 10, -127, 127));
         if (rower.Pieszo) { Wektor(b, rower.transform.position + Ugiecie); b.AddRange(BitConverter.GetBytes((short)(Mathf.DeltaAngle(0, rower.transform.eulerAngles.y) * 100))); }
@@ -171,7 +171,7 @@ public class Siec : MonoBehaviour
         for (int i = 0; i < 4; i++) s.q[i] = c.Krotka() / 32000f;
         float dl = s.q.x * s.q.x + s.q.y * s.q.y + s.q.z * s.q.z + s.q.w * s.q.w; if (dl < .8f || dl > 1.2f) return; s.q = Quaternion.Normalize(s.q);
         s.v = c.Predkosc(); s.skret = (sbyte)c.Bajt() / 2f; s.przysiad = c.Bajt() / 255f; s.korba = c.Bajt() / 255f * 2 * Mathf.PI;
-        int f = c.Bajt(); s.pieszo = (f & Pieszo) != 0; s.wLocie = (f & WLocie) != 0; s.trzyma = (f & Trzyma) != 0; s.wAucie = s.pieszo && (f & WAucie) != 0; s.akcja = c.Bajt(); s.postep = c.Bajt() / 255f; s.chod = (sbyte)c.Bajt() / 10f;
+        int f = c.Bajt(); s.pieszo = (f & Pieszo) != 0; s.wLocie = (f & WLocie) != 0; s.trzyma = (f & Trzyma) != 0; s.wAucie = s.pieszo && (f & WAucie) != 0; s.kuca = s.pieszo && (f & Kuca) != 0; s.akcja = c.Bajt(); s.postep = c.Bajt() / 255f; s.chod = (sbyte)c.Bajt() / 10f;
         if (s.akcja > (s.pieszo ? (int)Akcja.Wspinanie : 4)) return;
         if (s.pieszo) { s.pojazd = c.Wektor(); s.katPojazdu = c.Krotka() / 100f; }
         byte kamien = 0; Vector3 kp = default, kv = default; if ((f & Rzucil) != 0) { kamien = c.Bajt(); kp = c.Wektor(); kv = c.Predkosc(); }

@@ -17,6 +17,8 @@ public class Policjant : Jazda
     public bool PodZiemia { get; private set; }
     /// <summary>Od ilu sekund stoi przy włazie.</summary>
     [System.NonSerialized] public float przyWlazie; public static Kanaly Kanaly;
+    /// <summary>Policjant wszedł za graczem do bloku albo na dach.</summary>
+    [System.NonSerialized] public Klatka.Strefa strefa;
 
     void Awake()
     {
@@ -26,7 +28,7 @@ public class Policjant : Jazda
 
     public void Postaw(Vector3 p, float kat, bool podZiemia = false)
     {
-        PodZiemia = podZiemia; przyWlazie = 0;
+        PodZiemia = podZiemia; przyWlazie = 0; strefa = Klatka.Strefa.Dwor;
         gameObject.SetActive(true); cc.enabled = false; transform.SetPositionAndRotation(p, Quaternion.Euler(0, kat, 0)); cc.enabled = true;
         poziom = Vector3.zero; pion = zablokowany = omija = plan = nowaTrasa = ogluszony = 0; wspina = false; chod = default; punkt = p; trasa.Clear();
     }

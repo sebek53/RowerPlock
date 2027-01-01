@@ -351,7 +351,7 @@ public class Jezdziec : MonoBehaviour
         float idzie = Mathf.Clamp01(Mathf.Abs(v) / .8f), krok = Mathf.Lerp(.18f, .34f, bieg) * idzie, unies = Mathf.Lerp(.04f, .13f, bieg) * idzie;
         float zam = ch.akcja == Akcja.Zamach || ch.akcja == Akcja.ZamachNoga ? Mathf.Clamp01(ch.postep * 3) : 0, wyk = ch.akcja == Akcja.Rzut || ch.akcja == Akcja.Kop ? Mathf.Clamp01(ch.postep) : 0;
         bool rzut = ch.akcja == Akcja.Zamach || ch.akcja == Akcja.Rzut, kop = ch.akcja == Akcja.ZamachNoga || ch.akcja == Akcja.Kop;
-        wPrzysiad = Mathf.Lerp(wPrzysiad, plot ? .10f : ch.trzyma && ch.pilka.y - baza.position.y < .6f ? .03f : 0, gl);
+        wPrzysiad = Mathf.Lerp(wPrzysiad, ch.kuca && !plot ? .40f : plot ? .10f : ch.trzyma && ch.pilka.y - baza.position.y < .6f ? .03f : 0, gl);
 
         // Rozpęd i hamowanie pochylają ciało, zakręt kładzie je do środka, lądowanie ugina kolana
         float dtB = Mathf.Max(dt, 1e-4f), katT = baza.eulerAngles.y; przysp = Mathf.Lerp(przysp, Mathf.Clamp((v - vPoprz) / dtB, -14, 14), gl); vPoprz = v; skretP = Mathf.Lerp(skretP, Mathf.Clamp(Mathf.DeltaAngle(katPoprz, katT) / dtB, -160, 160), gl); katPoprz = katT;
@@ -359,7 +359,7 @@ public class Jezdziec : MonoBehaviour
         // Na postoju ciężar przechodzi z nogi na nogę
         float spokoj = (1 - idzie) * (1 - lotPieszo) * (plot || kop ? 0 : 1); ciezar = Mathf.Lerp(ciezar, Szum(13) > 0 ? 1 : -1, 1 - Mathf.Exp(-2.2f * dt));
         float sF = Mathf.Sin(faza), cF = Mathf.Cos(faza), kolysz = -sF * idzie, przechylP = -skretP * .055f * bieg - ciezar * 1.5f * spokoj;
-        float pochyl = 2 + 13 * bieg + przysp * .9f + 1.2f * oddech + (rzut ? -9 * zam + 14 * Mathf.Sin(wyk * Mathf.PI) : 0) + (plot ? 8 : 0), bok = cF * idzie;
+        float pochyl = 2 + 13 * bieg + przysp * .9f + 1.2f * oddech + (rzut ? -9 * zam + 14 * Mathf.Sin(wyk * Mathf.PI) : 0) + (plot ? 8 : 0) + Mathf.Clamp01(wPrzysiad / .4f - .25f) * 30, bok = cF * idzie;
         Vector3 Noga(string s, out Quaternion obr)
         {
             float zn = s == "L" ? -1 : 1, f = faza + (s == "L" ? 0 : Mathf.PI), cs = Mathf.Cos(f), sn = Mathf.Sin(f);

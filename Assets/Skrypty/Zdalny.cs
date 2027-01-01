@@ -5,7 +5,7 @@ using UnityEngine;
 public class Zdalny : Jazda
 {
     public struct Stan { public ushort numer; public byte typ, flagi; public Vector3 p, v; public Quaternion q; public float skret, przysiad, korba, czas;
-        public bool pieszo, wLocie, trzyma, wAucie; public byte akcja; public float postep, chod, katPojazdu; public Vector3 pojazd; public int pilka; }
+        public bool pieszo, wLocie, trzyma, wAucie, kuca; public byte akcja; public float postep, chod, katPojazdu; public Vector3 pojazd; public int pilka; }
 
     const float Opoznienie = .22f;
     readonly List<Stan> bufor = new List<Stan>(); Jezdziec jez; float predkosc; Vector3 katowa; Quaternion poprz = Quaternion.identity;
@@ -87,7 +87,7 @@ public class Zdalny : Jazda
         we = default; Trik = 0; Pedaluje = false; KatSkretu = Przysiad = predkosc = 0; katowa = Vector3.zero; for (int k = 0; k < 2; k++) kola[k].styk = true;
         PokazAuto(a.wAucie ? Mathf.RoundToInt(a.postep * 255) : -1); if (auto) JedzAutem(Vector3.Lerp(a.v, b.v, u), p, q);
         Pilka = b.pilka; bool ma = Pilka >= 0 && Pilka < boiska.Pilki.Length;
-        chod = new Chod { predkosc = Mathf.Lerp(a.chod, b.chod, u), postep = a.akcja == b.akcja ? Mathf.Lerp(a.postep, b.postep, u) : a.postep, akcja = (Akcja)a.akcja, wLocie = a.wLocie, trzyma = a.trzyma && ma, wAucie = a.wAucie, pilka = ma ? boiska.Pilki[Pilka].transform.position : default };
+        chod = new Chod { predkosc = Mathf.Lerp(a.chod, b.chod, u), postep = a.akcja == b.akcja ? Mathf.Lerp(a.postep, b.postep, u) : a.postep, akcja = (Akcja)a.akcja, wLocie = a.wLocie, trzyma = a.trzyma && ma, wAucie = a.wAucie, kuca = a.kuca, pilka = ma ? boiska.Pilki[Pilka].transform.position : default };
     }
 
     /// <summary>Gracz w aucie: zamiast postaci widać samochód tego samego typu i koloru.</summary>

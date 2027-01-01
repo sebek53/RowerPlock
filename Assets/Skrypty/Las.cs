@@ -42,6 +42,33 @@ public class Las : MonoBehaviour
         }
     }
 
+    // Wymiary wzorów z Narzedzia/osiedle.py: wysokość i promień korony
+    static readonly float[] WysWzoru = { 8.5f, 7.4f, 10.5f, 10 }, PromWzoru = { 3, 3.2f, 2.4f, 2.5f };
+
+    /// <summary>Drzewo, na które da się wejść: środek pnia przy ziemi i jak wysoko można się wspiąć.</summary>
+    public class Pien
+    {
+        public Vector3 p; public float szczyt; internal float skala, wys, sk;
+        /// <summary>Grubość pnia na danej wysokości nad ziemią.</summary>
+        public float Promien(float h) { float u = h / wys; return skala * (u < .45f ? Mathf.Lerp(.17f * sk + .04f, .10f * sk + .02f, u / .45f) : Mathf.Lerp(.10f * sk + .02f, .03f, (u - .45f) / .4f)); }
+    }
+
+    /// <summary>Do testów: duże drzewo najbliżej miejsca.</summary>
+    public Vector3 Duze(Vector3 g) { Vector3 w = g; float b = float.MaxValue; foreach (var d in drzewa) { float o = (d.p - g).sqrMagnitude; if (d.gat == 0 && WysWzoru[0] * d.m.lossyScale.y > 8 && o < b) { b = o; w = d.p; } } return w; }
+
+    /// <summary>Najbliższy pień w zasięgu ręki albo null. Młode drzewka są za cienkie.</summary>
+    public Pien Obok(Vector3 g, float zasieg)
+    {
+        Pien naj = null; float blisko = zasieg;
+        foreach (var d in drzewa)
+        {
+            float dx = d.p.x - g.x, dz = d.p.z - g.z; if (d.gat == Krzew || Mathf.Abs(dx) > 2 || Mathf.Abs(dz) > 2 || Mathf.Abs(d.p.y - g.y) > 1.2f) continue;
+            Vector3 s = d.m.lossyScale; float wys = WysWzoru[d.gat] * s.y; if (wys < 4.5f) continue;
+            var x = new Pien { p = d.p, skala = s.x, wys = wys, sk = PromWzoru[d.gat] / 3, szczyt = Mathf.Min(wys * .6f, 7) }; float odl = Mathf.Sqrt(dx * dx + dz * dz) - x.Promien(.5f); if (odl < blisko) { blisko = odl; naj = x; }
+        }
+        return naj;
+    }
+
     void LateUpdate()
     {
         if ((czasPni -= Time.deltaTime) < 0) { czasPni = .2f; UstawPnie(); }

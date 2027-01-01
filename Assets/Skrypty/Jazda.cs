@@ -24,7 +24,7 @@ public class Pojazd
 public enum Akcja : byte { Brak, Zamach, Rzut, ZamachNoga, Kop, Wspinanie, Telefon }
 
 /// <summary>Stan gracza na piechotę potrzebny do animacji.</summary>
-public struct Chod { public float predkosc, postep; public bool wLocie, trzyma, wAucie; public Akcja akcja; public Vector3 pilka; }
+public struct Chod { public float predkosc, postep; public bool wLocie, trzyma, wAucie, kuca; public Akcja akcja; public Vector3 pilka; }
 
 /// <summary>
 /// Stan jazdy potrzebny do animacji postaci. Wypełnia go fizyka (Rower)

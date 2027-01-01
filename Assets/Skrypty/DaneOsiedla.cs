@@ -11,6 +11,7 @@ public class DaneOsiedla
     [System.Serializable] public class Boisko { public bool noga; public float[] p, os; public float a, b; }
 
 #pragma warning disable 649
+    public float[] klatki;                            // wejścia do bloków: x, y, z drzwi, kierunek na zewnątrz (x, z), piętra, wysokość dachu
     public float[] drzewa, terenZ, parking;           // parking: x, y, z, kierunek, typ i kolor każdego auta
     public float[] cisza;                            // obrys cmentarza: x, z kolejnych rogów
     public Boisko[] boiska;

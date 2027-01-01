@@ -264,6 +264,7 @@ PALETA = [((240, 226, 200), (214, 150, 96), (214, 160, 110)), ((232, 234, 224), 
           ((226, 232, 240), (120, 156, 196), (136, 168, 204)), ((238, 216, 204), (190, 116, 98), (190, 124, 104))]
 RAMA, SZKLO = (244, 244, 242), (96, 120, 138)
 napisy, wejscia = [], []
+KLATKI = []                                             # wejścia do bloków: punkt przy drzwiach, kierunek na zewnątrz, piętra, dach
 
 
 def sciana(a, b):
@@ -339,6 +340,55 @@ def ozdob_balkon(bl, a, c, s, z, od, r):
         q, e = V(P(od * .36, 1.22, -.05)), V(P(od * .36 + .05, 1.28, .0)); S.rura("Metal", tuple(q), tuple(e), .33, .36, (198, 200, 204), 14, ("Metal", *kl)); S.wielokat("Metal", [tuple(e + V((t.x, t.y, 0)) * .35 * math.cos(math.tau * i / 14) + V((0, 0, .35 * math.sin(math.tau * i / 14)))) for i in range(14)], (214, 216, 220), (n.x, n.y, 0), ("Metal", *kl)); S.rura("Metal", tuple(q), P(od * .36, 1.62, .08), .012, .012, (90, 92, 96), 4, ("Metal", *kl))
 
 
+def wejscie_klatki(pl, bl, s, z0, r):
+    """Drzwi klatki: aluminiowa rama, dwa skrzydła z szybami i klamką, domofon, lampa i tablica ogłoszeń."""
+    alu, ciemny = (150, 154, 158), (62, 66, 72); z = z0 + .12
+    pl("Elewacja", s, z + 1.14, 1.86, 2.30, .03, alu)
+    for zn, w in ((-1, .62), (1, 1.02)):
+        x = s + (-.60 if zn < 0 else .30); pl("Elewacja", x, z + 1.08, w, 2.10, .045, ciemny); pl("Szyba", x, z + 1.45, w - .20, 1.10, .055, wneka(ciemniej(SZKLO, 1.1))); pl("Szyba", x, z + .46, w - .20, .52, .055, ciemniej(SZKLO, .8))
+    bl("Metal", s - .12, z + .92, .04, .34, .05, (206, 208, 212), .05)
+    bl("Metal", s + 1.16, z + 1.18, .20, .36, .05, (176, 180, 184), .02); pl("Elewacja", s + 1.16, z + 1.46, .13, .09, .075, (40, 70, 60))
+    for i in range(3):
+        for j in range(3): pl("Elewacja", s + 1.115 + j * .045, z + 1.24 + i * .045, .03, .03, .075, (60, 62, 66))
+    bl("Lampa", s, z0 + 2.38, .34, .10, .14, (255, 236, 190), .05)
+    bl("Metal", s - 1.24, z + 1.05, .48, .62, .05, (120, 124, 130), .02); pl("Szyba", s - 1.24, z + 1.36, .42, .56, .075, (70, 78, 82))
+    for i in range(4): pl("Elewacja", s - 1.34 + (i % 2) * .19, z + 1.23 + (i // 2) * .26, .15, .21, .08, r.choice(((236, 236, 230), (244, 226, 150), (190, 214, 236), (240, 190, 180))))
+
+
+def zabuduj_balkon(bl, s, z, od):
+    """Balkon zabudowany szybami przez mieszkańców."""
+    bl("Szyba", s, z - .33, od * .9, 1.28, .03, ciemniej(SZKLO, 1.5), 1.09)
+    for i in range(5): bl("Elewacja", s + od * .9 * (i / 4 - .5), z - .33, .05, 1.28, .05, (226, 228, 230), 1.09)
+    for zz in (z - .35, z + .93): bl("Elewacja", s, zz, od * .92, .05, .06, (226, 228, 230), 1.085)
+    for zn in (-1, 1): bl("Szyba", s + zn * od * .45, z - .33, .03, 1.28, 1.05, ciemniej(SZKLO, 1.5), .03)
+    bl("Metal", s, z + .97, od * .94, .05, 1.18, (150, 152, 156), .02)
+
+
+def ozdob_okno(pl, bl, s, z, k, z0, r):
+    """Drobiazgi przy oknach: klimatyzator, roleta, kwiaty na parapecie, kratka i okienko piwnicy."""
+    co = r.random()
+    if co < .05: bl("Metal", s + 1.1, z - 1.0, .62, .46, .28, (222, 224, 224), .04); bl("Metal", s + 1.04, z - .95, .36, .36, .02, (70, 74, 78), .32)
+    elif co < .16: h_ = r.uniform(.4, 1.0); pl("Elewacja", s, z + .63 - h_ / 2, 1.58, h_, .05, r.choice(((206, 204, 196), (176, 180, 184), (150, 128, 104))))
+    elif co < .24:
+        for i in range(3): bl("Drewno", s - .5 + i * .5, z - .71, .17, .14, .13, (150, 84, 56), .03); bl("Zywoplot", s - .5 + i * .5, z - .58, .24, .20, .15, (84, 130, 62), .02)
+    if k == 0:
+        pl("Elewacja", s, z0 + .42, .74, .36, .02, (120, 120, 118)); pl("Szyba", s, z0 + .42, .62, .25, .03, ciemniej(SZKLO, .6))
+        for i in range(4): pl("Elewacja", s - .23 + i * .155, z0 + .42, .018, .26, .04, (70, 72, 74))
+
+
+def barierka_dachu(p, h, kl):
+    """Balustrada dookoła płaskiego dachu, na który można wyjść z klatki. Kolizja jest wyższa, żeby nikt nie spadł."""
+    k = ("Metal", *kl); wn = []; n = len(p)
+    for i in range(n):                                  # obrys odsunięty od krawędzi do środka
+        a, b, c = p[i - 1], p[i], p[(i + 1) % n]; u, v = (b - a).normalized(), (c - b).normalized(); m = V((-u.y, u.x)) + V((-v.y, v.x)); d = max(.25, 1 + u.dot(v)); wn.append(b + m * (.28 / d))
+    for i in range(n):
+        a, b = wn[i], wn[(i + 1) % n]; l = (b - a).length
+        if l < .05: continue
+        for z in (.55, 1.05): S.rura("Metal", (a.x, a.y, h + z), (b.x, b.y, h + z), .022, .022, (176, 180, 184), 4, k)
+        for j in range(max(1, round(l / 2.6))): q = a + (b - a) * j / max(1, round(l / 2.6)); S.rura("Metal", (q.x, q.y, h), (q.x, q.y, h + 1.07), .02, .02, (150, 154, 158), 4, k)
+        K.wielokat("Kolizja", [(b.x, b.y, h - .1), (a.x, a.y, h - .1), (a.x, a.y, h + 1.9), (b.x, b.y, h + 1.9)], (0, 0, 0))
+
+
 def zbuduj_budynek(b):
     p = [V(q) for q in b["p"]]
     if sum(a.x * c.y - c.x * a.y for a, c in zip(p, p[1:] + p[:1])) < 0: p = p[::-1]
@@ -363,6 +413,8 @@ def zbuduj_budynek(b):
             f = [(p[i].x, p[i].y, h) for i in t]
             if (f[1][0] - f[0][0]) * (f[2][1] - f[0][1]) - (f[1][1] - f[0][1]) * (f[2][0] - f[0][0]) < 0: f = f[::-1]
             S.wielokat("Dach", f, dach, (0, 0, 1), ("Dach", *kl))
+            if blok and blisko: K.wielokat("Kolizja", f, (0, 0, 0))
+        if blok and blisko: barierka_dachu(p, h, kl)
     dlugie = sorted(range(n), key=lambda i: -dl[i])[:2]
     for i in range(n):
         a, c = p[i], p[(i + 1) % n]; l = dl[i]
@@ -399,7 +451,11 @@ def zbuduj_budynek(b):
                     pl("Elewacja", s, (z0 + podm + h) / 2, od * .82, h - z0 - podm - .3, .016, pas)
                     bl("Beton", s, z0 + 2.55, 2.8, .14, 1.5, (190, 188, 182)); bl("Beton", s, z0 - .3, 2.4, .42, 1.5, (180, 178, 172))
                     przeszkoda(a, c, s, z0 + 2.55, z0 + 2.69, 2.8, 1.5); przeszkoda(a, c, s, z0 - .3, z0 + .12, 2.4, 1.5)
-                    pl("Drzwi", s, z0 + 1.25, 1.7, 2.3, .05, (110, 80, 60)); pl("Szyba", s, z0 + 1.55, 1.2, 1.4, .06, SZKLO)
+                    if blisko: wejscie_klatki(pl, bl, s, z0, r)
+                    else: pl("Drzwi", s, z0 + 1.25, 1.7, 2.3, .05, (110, 80, 60)); pl("Szyba", s, z0 + 1.55, 1.2, 1.4, .06, SZKLO)
+                    if blisko and not b["spadzisty"]:
+                        q = a + (c - a) / l * s; KLATKI.append((q.x, q.y, z0 + .12, nor.x, nor.y, pi, h)); w = q - nor * 5.0; kat_ = math.atan2(nor.y, nor.x)
+                        S.pudlo("Metal", (w.x, w.y, h), (.95, .95, .42), (120, 124, 128), kat_); S.pudlo("Metal", (w.x, w.y, h + .42), (1.05, 1.05, .05), (88, 92, 96), kat_); K.pudlo("Kolizja", (w.x, w.y, h), (.95, .95, .47), (0, 0, 0), kat_)
                     wejscia.append((a + (c - a) / l * s + nor * 2.2))
                 for k in range(pi):
                     z = z0 + podm + 1.45 + k * pw
@@ -414,8 +470,12 @@ def zbuduj_budynek(b):
                         elif k == 0: przeszkoda(a, c, s, dol, z - .37, od * .9, .3)
                         if blisko:
                             for zn in (-1, 1): bl("Elewacja", s + zn * od * .45, z - 1.32, .05, .95, 1.1, balk)
-                            bl("Metal", s, z - .37, od * .93, .04, .09, (150, 152, 156), 1.065); ozdob_balkon(bl, a, c, s, z, od, r)
-                    else: okno(pl, s, z, 1.75, 1.42, r, par)
+                            bl("Metal", s, z - .37, od * .93, .04, .09, (150, 152, 156), 1.065)
+                            if k and r.random() < .16: zabuduj_balkon(bl, s, z, od)
+                            else: ozdob_balkon(bl, a, c, s, z, od, r)
+                    else:
+                        okno(pl, s, z, 1.75, 1.42, r, par)
+                        if blisko: ozdob_okno(pl, bl, s, z, k, z0, r)
         else:
             if l < 3 or b["typ"] in ("garages", "garage", "service"):
                 if b["typ"] == "garages" and l > 6:
@@ -502,7 +562,7 @@ def lawka(x, y, kat):
 
 
 PARKING = []                                            # zaparkowane auta: x, y, z, kierunek, typ, kolor; rysuje je Unity
-RODZAJE = ["hatchback"] * 6 + ["sedan"] * 5 + ["kombi"] * 4 + ["suv"] * 4 + ["dostawczy"]
+RODZAJE = ["hatchback"] * 6 + ["sedan"] * 5 + ["kombi"] * 4 + ["suv"] * 3 + ["dostawczy"] + ["miejskie"] * 4 + ["van"] * 2 + ["coupe"] * 2 + ["maluch", "pickup", "kurier", "taxi"]
 
 
 def auto(x, y, kat, kol):
@@ -879,10 +939,10 @@ def main():
         cisza=[c for q in D["cmentarz"]["p"] for c in (round(-q[0], 2), round(-q[1], 2))],
         ruchome=[dict(rodzaj=q["rodzaj"], p=U(*q["p"]), kat=round(180 - math.degrees(q["kat"]), 1), r=q["r"]) for q in ogrodek.RUCHOME],
         boiska=[dict(noga=b["noga"], p=U(*b["p"]), os=[-b["t"][0], -b["t"][1]], a=b["a"], b=b["b"]) for b in BOISKA],
-        wejscia=[c for w in wej for c in w], maskaX=MASKA_X0, maskaY=MASKA_Y0, maskaN=MASKA_N, terenX=T["x0"], terenY=T["y0"], terenKrok=T["krok"], terenNx=T["nx"], terenNy=T["ny"], terenZ=T["z"],
+        wejscia=[c for w in wej for c in w], klatki=[round(v, 3) for x, y, z, nx, ny, pi, h in KLATKI for v in (*U(x, y, z), -nx, -ny, pi, h)], maskaX=MASKA_X0, maskaY=MASKA_Y0, maskaN=MASKA_N, terenX=T["x0"], terenY=T["y0"], terenKrok=T["krok"], terenNx=T["nx"], terenNy=T["ny"], terenZ=T["z"],
         pojazdy=[dict(nazwa=k, ster=U(*v["ster"]), koloP=U(*v["koloP"]), koloT=U(*v["koloT"]), poklad=v["poklad"], dlon=[v["dlon"][0], v["dlon"][2], -v["dlon"][1]], r=v["r"]) for k, v in POJAZDY.items()]), ensure_ascii=False), encoding="utf-8")
     (FOLDER.parent / "Logi").mkdir(exist_ok=True); (FOLDER.parent / "Logi/balkony.csv").write_text("\n".join(",".join(f"{v:.3f}" for v in q) for q in BALKONY))
-    print("BALKONY", len(BALKONY), "NAPISY", len(napisy), "DRZEWA", len(drz) // 8, "WEJSCIA", len(wejscia)); krok("zapis")
+    print("BALKONY", len(BALKONY), "NAPISY", len(napisy), "DRZEWA", len(drz) // 8, "WEJSCIA", len(wejscia), "KLATKI", len(KLATKI)); krok("zapis")
     if "--bez-podgladu" not in sys.argv: podglad(); krok("podgląd")
 
 

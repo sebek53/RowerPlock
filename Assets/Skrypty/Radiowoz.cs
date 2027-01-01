@@ -6,8 +6,8 @@ using UnityEngine;
 public class Radiowoz : MonoBehaviour
 {
     public Transform[] kola; public Renderer[] lampy; public Transform nadwozie; public float promien = .32f, dlugosc = 4.66f, rozstaw = 2.8f; public Shader napisy;
-    public GameObject[] ludzie; public Light[] swiatla; [System.NonSerialized] public bool szybko;      // szybko: gracz ucieka autem
-    float MaxV => szybko ? 21 : 14.5f; const float Hamowanie = 7; static readonly int Emisja = Shader.PropertyToID("_Emisja");
+    public GameObject[] ludzie; public Light[] swiatla; [System.NonSerialized] public bool szybko, patrol;      // szybko: gracz ucieka autem
+    float MaxV => patrol ? 7.5f : szybko ? 21 : 14.5f; const float Hamowanie = 7; static readonly int Emisja = Shader.PropertyToID("_Emisja");
     readonly List<Vector2> trasa = new List<Vector2>(); readonly List<float> odc = new List<float>();
     Rigidbody rb; AudioSource syrena; MaterialPropertyBlock blok; float[] zwrotKol; float s, v, kat, y, pochyl, obrot, kolys, kolysV, przeszkoda = 99; int krok; Ruch[] ruch;
 

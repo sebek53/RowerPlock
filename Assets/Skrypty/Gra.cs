@@ -37,8 +37,18 @@ public class Gra : MonoBehaviour
     public void Teleport(int i)
     {
         wZjezdzie = false; miejsce = i;
-        Postaw(starty[i], katy[i]);
+        Postaw(starty[i], i < 4 ? WolnyKat(starty[i], katy[i]) : katy[i]);
         Komunikat(nazwyStartow[i]);
+    }
+
+    /// <summary>Kierunek najbliższy podanemu, w którym nic nie stoi przed kołem, na przykład ławka.</summary>
+    static float WolnyKat(Vector3 p, float kat)
+    {
+        for (int i = 0; i < 24; i++)
+        {
+            float k = kat + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 15; if (!Physics.SphereCast(p + Vector3.up * .8f, .5f, Quaternion.Euler(0, k, 0) * Vector3.forward, out _, 16, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) return k;
+        }
+        return kat;
     }
 
     public void Postaw(Vector3 p, float kat)
@@ -158,7 +168,7 @@ public class Gra : MonoBehaviour
         {
             ruch = celuje ? pion : 0, obrot = celuje ? bok : 0, kier = celuje ? Vector2.zero : Vector2.ClampMagnitude(new Vector2(bok, pion), 1), bieg = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton1),
             skok = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0), akcja = !buduje && (Input.GetKey(KeyCode.F) || Mysz.Przycisk(0) || Input.GetKey(KeyCode.JoystickButton2)),
-            kamien = !buduje && (Input.GetKey(KeyCode.G) || Mysz.Przycisk(1) || Input.GetKey(KeyCode.JoystickButton5)), petarda = !buduje && Input.GetKey(KeyCode.Z), uzyj = wez
+            kamien = !buduje && (Input.GetKey(KeyCode.G) || Mysz.Przycisk(1) || Input.GetKey(KeyCode.JoystickButton5)), petarda = !buduje && Input.GetKey(KeyCode.Z), uzyj = wez, kucnij = !buduje && Input.GetKeyDown(KeyCode.X)
         };
     }
 
@@ -271,7 +281,7 @@ public class Gra : MonoBehaviour
 
         if (policja.Teraz == Policja.Stan.Wiezienie) { RysujWiezienie(sz); return; }
         if (Menu) { Tabliczki(s); RysujMenu(); if (komunikatCzas > 0 && policja.Poscig) Cien(new Rect(sz / 2 - 600, 60, 1200, 60), komunikat, sredni, Color.white); return; }
-        if (kanaly.Ciemnosc > 0) { GUI.color = new Color(0, 0, 0, kanaly.Ciemnosc); GUI.DrawTexture(new Rect(0, 0, sz, 1080), Texture2D.whiteTexture); GUI.color = Color.white; }
+        if (Mathf.Max(kanaly.Ciemnosc, pieszy.klatka.Ciemnosc) is var ciemno && ciemno > 0) { GUI.color = new Color(0, 0, 0, ciemno); GUI.DrawTexture(new Rect(0, 0, sz, 1080), Texture2D.whiteTexture); GUI.color = Color.white; }
         if (odkrycia.Otwarta)
         {
             var m = odkrycia.RysujDuzy(sz, ramka, maly, tabliczka, Strzalka); if (m != null && !Scigany()) { odkrycia.Zamknij(); wZjezdzie = false; miejsce = -1; var w = przepisy.Chodnik(m.p); Postaw(w, 0); Komunikat(m.nazwa); }
@@ -403,7 +413,7 @@ public class Gra : MonoBehaviour
     }
 
     static string PomocAuta => "<b>AUTO</b>\n<b>W</b> gaz     <b>S</b> hamulec, potem wsteczny     <b>A / D</b> skręt\n<b>Spacja</b> hamulec ręczny     <b>F</b> klakson     <b>E</b> wysiądź\n<b>Lewy przycisk myszy</b> jedź tam, gdzie patrzysz\n<b>Prawy przycisk</b> hamuj, potem cofaj\n\nZielone auta są na minuty i wolno je brać.\nKażde inne ma właściciela, więc to kradzież.\n\n<b>PRZEPISY</b>\nJedź najwyżej tyle, ile pokazuje znak. Policja przyjedzie też\nza jazdę po trawniku i chodniku, stłuczkę i potrącenie.\n\n" + PomocKoniec;
-    static string PomocPieszo => "<b>PIESZO</b>\n<b>W S A D</b> idź     <b>mysz</b> rozglądaj się     <b>Shift</b> sprint (męczy)\n<b>Spacja</b> skok, a przy siatce: przejście na drugą stronę\n<b>E</b> wsiądź (też do auta), weź rzecz, otwórz studzienkę\n" +
+    static string PomocPieszo => "<b>PIESZO</b>\n<b>W S A D</b> idź     <b>mysz</b> rozglądaj się     <b>Shift</b> sprint (męczy)\n<b>Spacja</b> skok, przejście przez siatkę     <b>X</b> kucnij\n<b>E</b> wsiądź, weź rzecz, wejdź na drzewo,\n   do klatki w bloku albo do studzienki\n" +
         "<b>PIŁKA</b>  <b>F</b> albo lewy przycisk, przytrzymaj: strzał, rzut.\nDo kosza puść <b>F</b> na zielonym znaczniku.\n<b>KAMIENIE</b>  <b>G</b>     <b>PETARDY</b>  <b>Z</b>  przytrzymaj i puść\n<b>BAZA</b>  zbieraj graty (<b>E</b>), potem <b>B</b>: buduj. Także w kanałach!\n<b>PLECAK</b>  <b>K</b>     <b>LATARKA</b>  <b>L</b>     Podejdź, żeby zebrać.\n<b>POLICJA</b>  Chowaj się w krzakach, w bazie albo w kanałach.\nGdy widzi, jak schodzisz do studzienki, pójdzie za tobą.\n\n" +
         "<b>R</b> wróć na pojazd" + PomocMiejsca + PomocKoniec;
 

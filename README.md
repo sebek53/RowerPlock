@@ -2,9 +2,9 @@
 
 Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po Osiedlu Tysiąclecia w Płocku, samemu lub ze znajomymi. Są triki, a po zejściu z pojazdu piłka nożna, koszykówka i rzucanie kamieniami. Do tego wyzwania na czas, 30 złotych kapsli do znalezienia, przechodnie i gołębie. Można grać chłopakiem albo dziewczyną.
 
-Ludzie reagują na to, co robisz. Za potrącenie, rzucanie w ludzi albo niszczenie aut i szyb świadek zadzwoni na policję. Można uciec, schować się w krzakach albo zejść do kanału.
+Ludzie reagują na to, co robisz. Za potrącenie, rzucanie w ludzi albo niszczenie aut i szyb świadek zadzwoni na policję. Można uciec, schować się w krzakach, na drzewie albo w bloku, zejść do kanału. Co jakiś czas po osiedlu chodzi lub jeździ patrol.
 
-Można też wsiąść do auta, zbierać rzeczy do plecaka, budować bazy na górze i pod ziemią oraz odkrywać miejsca na planie osiedla. Jest ogródek jordanowski z huśtawkami i Cmentarz Stary przy al. Kobylińskiego.
+Można wejść do bloków: schodami albo windą na górę i przez właz na dach. Można też wsiąść do auta, zbierać rzeczy do plecaka, budować bazy na górze i pod ziemią oraz odkrywać miejsca na planie osiedla. Jest ogródek jordanowski z huśtawkami i Cmentarz Stary przy al. Kobylińskiego.
 
 **[Zagraj w przeglądarce](https://sebek53.github.io/RowerPlock/)** albo [pobierz wersję na Windows](https://github.com/sebek53/RowerPlock/releases/latest).
 
@@ -17,7 +17,8 @@ Można też wsiąść do auta, zbierać rzeczy do plecaka, budować bazy na gór
 | W S A D | jazda, hamowanie, skręt; w locie salta i obroty | idź w tę stronę |
 | Shift | szybciej | sprint, po chwili męczy |
 | Spacja | przytrzymaj i puść: skok | skok, przy siatce przejście na drugą stronę |
-| E | zejście, w locie beczka (z Q) | wsiadanie (też do auta), wzięcie rzeczy, studzienka, skrzynia, huśtawka |
+| E | zejście, w locie beczka (z Q) | wsiadanie (też do auta), wzięcie rzeczy, studzienka, skrzynia, huśtawka, wejście na drzewo, drzwi bloku, winda i właz na dach |
+| X | | kucnięcie i wstanie |
 | F | jazda na tylnym kole | przytrzymaj i puść: strzał albo rzut piłką |
 | G | | przytrzymaj i puść: rzut kamieniem |
 | Z | upuszczenie petardy za sobą | przytrzymaj i puść: podpalenie i rzut petardą |
@@ -38,11 +39,20 @@ Przy budowaniu: 1–9 i 0 wybierają element, Q obraca, F stawia, X rozbiera, B 
 2. Patrol dojeżdża po 12–22 sekundach. Radiowóz jedzie na sygnale, a blisko ciebie wysiadają policjanci i gonią pieszo.
 3. Złapany gracz ląduje na chodniku, a potem na 15 sekund w więzieniu. Dostaje mandat (100 punktów za każdy wpis w kartotece), a petardy wracają do niego po minucie.
 4. Każde zatrzymanie to wpis w kartotece, najwyżej pięć. Im więcej wpisów, tym szybciej przyjeżdża patrol i tym dłużej szuka. Po dwóch minutach bez wybryków jeden wpis znika.
-5. Pościg kończy się, gdy policja dość długo cię nie widzi. Pomagają krzaki i kanały: studzienki są połączone, więc wychodzi się w innym miejscu. Jeśli policjant widział, jak schodzisz, pójdzie za tobą.
+5. Co minutę lub dwie pojawia się patrol, na zmianę pieszy i w radiowozie. Gdy sam coś zobaczy albo usłyszy, rusza od razu, bez telefonu od świadka.
+6. Jeden policjant goni, a drugi próbuje zabiec drogę. Gdy cię zgubią, idą tam, dokąd biegłeś, sprawdzają krzaki i słuchają kroków. Kto kuca, tego nie słychać. Pieszy patrol może wezwać radiowóz.
+7. Do bloku, do którego weszło się na ich oczach, jeden wejdzie za tobą, a drugi popilnuje drzwi. Spod drzewa też nie odejdą, jeśli widzieli, jak wchodzisz.
+8. Pościg kończy się, gdy policja dość długo cię nie widzi. Pomagają krzaki, drzewa, klatki schodowe i kanały: studzienki są połączone, więc wychodzi się w innym miejscu. Jeśli policjant widział, jak schodzisz, pójdzie za tobą.
 
 ## Auta
 
 Zielone auta są na minuty i wolno je brać. Każde inne ma właściciela, więc to kradzież. Policja przyjedzie też za przekroczenie prędkości, jazdę po trawniku albo chodniku, stłuczkę i potrącenie. Obowiązujący limit pokazuje znak przy prędkościomierzu.
+
+Na osiedlu stoi dwanaście rodzajów aut, od malucha i taksówki po pickupa i furgon kuriera.
+
+## Bloki
+
+Do 131 klatek w blokach z płaskim dachem da się wejść. W środku są schody, mieszkania i skrzynki na listy, a w wieżowcach także winda. Na ostatnim piętrze jest drabina na dach. Do mieszkań wejść nie można.
 
 ## Kanały, plecak i latarka
 

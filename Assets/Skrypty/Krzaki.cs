@@ -39,6 +39,6 @@ public class Krzaki : MonoBehaviour
     {
         bool w = false; if (rower.Pieszo && !Kanaly.Wewnatrz) { Vector3 ja = pieszy.transform.position; foreach (var k in kepy) if ((k - ja).sqrMagnitude < Promien * Promien) { w = true; break; } }
         float v = pieszy.Predkosc.magnitude; if (w && (!byl || v > 1 && (szelest -= Time.deltaTime) < 0)) { szelest = .5f; Dzwiek.Graj("szelest", pieszy.transform.position, .5f, Random.Range(.85f, 1.15f)); }
-        byl = w; Schowany = w && v < 1.2f;
+        byl = w; Schowany = w && v < (pieszy.Kuca ? 2.2f : 1.2f);
     }
 }

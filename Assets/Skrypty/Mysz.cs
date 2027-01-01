@@ -39,7 +39,8 @@ public class Mysz
         chciala = chce; if (!Input.GetMouseButton(0) && !Input.GetMouseButton(1)) czekaNaPuszczenie = false; if (!chce || !Zlapana) return uciekla;
         // Przy chwytaniu kursora przeglądarka podaje drogę od kliknięcia do środka ekranu, co obracało widok
         if (Time.unscaledTime - zlapanaOd < .25f) return false;
-        Ruch = Vector2.ClampMagnitude(new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * Czulosc, NajwiekszySkok); if (Ruch.sqrMagnitude > .002f) ruszona = Time.unscaledTime; return false;
+        Ruch = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * Czulosc; if (Ruch.magnitude > NajwiekszySkok) Ruch = Vector2.zero;      // ręka tak nie potrafi, to błąd przeglądarki
+        if (Ruch.sqrMagnitude > .002f) ruszona = Time.unscaledTime; return false;
     }
 
     /// <summary>Przycisk w grze. Kliknięcie, które dopiero chwyta kursor, się nie liczy.</summary>
