@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public class Mysz
 {
-    const float Czulosc = 1.7f, NajwiekszySkok = 20;
+    const float Czulosc = 1.25f, NajwiekszySkok = 20;
     float ruszona = -99, zlapanaOd; bool chciala, czekaNaPuszczenie;
 
     public bool Wlaczona { get; private set; } = PlayerPrefs.GetInt("mysz", 1) == 1;

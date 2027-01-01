@@ -226,13 +226,20 @@ public class Jezdziec : MonoBehaviour
     }
     float fazaOddechu, podparcieV;
 
-    /// <summary>Głowa patrzy w stronę skrętu, rozgląda się i trzyma poziom, gdy ciało kładzie się w zakręt.</summary>
+    /// <summary>Dokąd gracz patrzy myszą: w bok i w dół, w stopniach względem pojazdu.</summary>
+    [System.NonSerialized] public Vector2 Spojrzenie;
+    const float NajdalejGlowa = 70;
+    /// <summary>Kierunek, w którym zwrócona jest twarz, w stopniach.</summary>
+    public float KatGlowy { get { Vector3 d = kosci["Glowa"].t.rotation * Quaternion.Inverse(kosci["Glowa"].obr) * Vector3.forward; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; } }
+
+    /// <summary>Głowa patrzy tam, gdzie gracz, albo w stronę skrętu, rozgląda się i trzyma poziom, gdy ciało kładzie się w zakręt.</summary>
     void Glowa(float pochylenie, float obrot)
     {
-        patrz = Mathf.Lerp(patrz, rower.we.skret * 34, 1 - Mathf.Exp(-6 * Time.deltaTime));
-        Ustaw("Glowa", Quaternion.Euler(0, 0, -poziomP * .75f) * Quaternion.Euler(pochylenie + spojX - oddech * .6f, patrz + obrot + spojY, -patrz * .12f));
+        float g = 1 - Mathf.Exp(-(Spojrzenie.sqrMagnitude > 25 ? 12 : 6) * Time.deltaTime);
+        patrz = Mathf.Lerp(patrz, Mathf.Clamp(rower.we.skret * 34 + Spojrzenie.x, -NajdalejGlowa, NajdalejGlowa), g); patrzWDol = Mathf.Lerp(patrzWDol, Mathf.Clamp(Spojrzenie.y * .7f, -15, 25), g);
+        Ustaw("Glowa", Quaternion.Euler(0, 0, -poziomP * .75f) * Quaternion.Euler(pochylenie + patrzWDol + spojX - oddech * .6f, patrz + obrot + spojY, -patrz * .12f));
     }
-    float manual;
+    float manual, patrzWDol;
 
     Vector3 cialo, cialoV, predkoscPrzed;              // wychylenie bioder w metrach, w układzie pojazdu
     /// <summary>Ciało nie jest przyklejone do pojazdu: zostaje w tyle przy ruszaniu, leci do przodu przy hamowaniu, sprężynuje na nierównościach.</summary>

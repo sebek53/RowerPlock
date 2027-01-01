@@ -118,7 +118,7 @@ public class Rower : Jazda
         else
         {
             if (!lecial) { lecial = true; WyjscieZQuartera(v); Wybicie?.Invoke(); }
-            CzasLotu += dt; czasStyku = 0;
+            CzasLotu += dt; czasStyku = pochyl = 0;
         }
 
         // Skręt kierownicy ograniczony tak, by nie przekroczyć przyczepności
@@ -187,7 +187,8 @@ public class Rower : Jazda
                 if (!Physics.Raycast(start, d.normalized, out var h, d.magnitude, maska, QueryTriggerInteraction.Ignore)) continue;
                 float gl = Vector3.Dot(h.point - obwod, h.normal);
                 // Pionowa ściana to zderzenie ramy, nie podparcie koła
-                if (gl <= k.ugiecie || Vector3.Dot(h.normal, gora) < 0.35f) continue;
+                // W przechyle bok krawężnika wygląda jak podłoże; po pionowej ścianie jedzie się tylko stojąc do niej prostopadle, jak w quarterze
+                if (gl <= k.ugiecie || Vector3.Dot(h.normal, gora) < (h.normal.y > .5f ? .35f : .85f)) continue;
                 k.styk = true; k.ugiecie = Mathf.Min(gl, SkokZaw); k.normalna = h.normal; k.punkt = h.point;
             }
             kola[i] = k;
@@ -265,7 +266,8 @@ public class Rower : Jazda
         Vector3 przod = transform.forward;
         float stromo = Vector3.Angle(NormalnaPodloza, Vector3.up);
         float przysp = pr * Mathf.Abs(pr) * Mathf.Tan(KatSkretu * Mathf.Deg2Rad) / 1.02f;
-        float pochyl = Mathf.Clamp(Mathf.Atan(przysp / 9.81f) * Mathf.Rad2Deg, -46f, 46f);
+        // Prostowanie z głębokiego przechyłu podnosi ciało; zbyt szybkie podrzucało pojazd i kończyło się upadkiem
+        pochyl = Mathf.MoveTowards(pochyl, Mathf.Clamp(Mathf.Atan(przysp / 9.81f) * Mathf.Rad2Deg, -NajwiekszyPrzechyl, NajwiekszyPrzechyl), TempoPrzechylu * Time.fixedDeltaTime);
         // Równowaga w zakręcie zależy od pionu, nie od kąta bandy; dopiero na ścianie rampy ciało ustawia się do niej prostopadle
         Vector3 wZakrecie = Quaternion.AngleAxis(-pochyl, przod) * Vector3.ProjectOnPlane(Vector3.up, przod).normalized;
         Vector3 doRampy = Vector3.ProjectOnPlane(NormalnaPodloza, przod).normalized;
@@ -273,7 +275,8 @@ public class Rower : Jazda
         float blad = Vector3.SignedAngle(transform.up, cel, przod) * Mathf.Deg2Rad;
         float w = Vector3.Dot(Cialo.angularVelocity, przod);
         // Wzmocnienie musi przewyższać moment wywracający m*g*h = 431 Nm/rad; siła zależy od docisku kół
-        float docisk = Mathf.Clamp01((kola[0].nacisk + kola[1].nacisk) / 260f);
+        // Podbicie koła na krawędzi płyty nie odbiera jeźdźcowi równowagi, dlatego część siły zostaje zawsze
+        float docisk = Mathf.Lerp(.45f, 1, (kola[0].nacisk + kola[1].nacisk) / 260f);
         Cialo.AddTorque(przod * (docisk * Mathf.Clamp(blad * 2100f - w * 300f, -1500f, 1500f)));
 
         // Jeździec dokręca biodrami: pojazd od razu słucha kierownicy i nie obraca się w poślizgu
@@ -294,8 +297,13 @@ public class Rower : Jazda
             if (kola[1].styk && uniesiony > 8 && uniesiony < 80) Cialo.AddTorque(prawo * Mathf.Clamp((uniesiony - 8) * 14 - wx * 45, 0, 330));
         }
 
-        if (Vector3.Angle(transform.up, NormalnaPodloza) > 68f && czasStyku > 0.1f) Rozbij(v);
+        // Chwilowy przechył da się jeszcze uratować, przewraca dopiero taki, który trwa
+        lezy = Vector3.Angle(transform.up, NormalnaPodloza) > 68f ? lezy + Time.fixedDeltaTime : 0;
+        if (lezy > .3f && czasStyku > 0.1f) { Debug.Log($"[UPADEK] przewrót, pion {transform.up}, podłoże {NormalnaPodloza}, styki {kola[0].styk}/{kola[1].styk}, ster {KatSkretu:0}"); Rozbij(v); }
     }
+
+    const float NajwiekszyPrzechyl = 36, TempoPrzechylu = 130;     // stopnie, stopnie na sekundę
+    float lezy, pochyl;
 
     /// <summary>W locie moment pędu zostaje; gracz dodaje ograniczony moment ciałem.</summary>
     void SterowanieWPowietrzu()
@@ -393,10 +401,10 @@ public class Rower : Jazda
         float przechyl = Vector3.Angle(Vector3.ProjectOnPlane(transform.up, transform.forward), Vector3.ProjectOnPlane(NormalnaPodloza, transform.forward));
         float bokiem = Vector3.Angle(Vector3.ProjectOnPlane(transform.forward, NormalnaPodloza), po);
         float uderzenie = -Vector3.Dot(v, NormalnaPodloza);
-        bool zle = przechyl > 58f || Vector3.Angle(transform.up, NormalnaPodloza) > 70f || uderzenie > 13.5f
-                   || (po.magnitude > 4.5f && bokiem > 63f && bokiem < 117f)
+        bool zle = przechyl > (CzasLotu < .5f ? 80f : 58f) || Vector3.Angle(transform.up, NormalnaPodloza) > 70f || uderzenie > 13.5f
+                   || (CzasLotu > .4f && po.magnitude > 4.5f && bokiem > 63f && bokiem < 117f)
                    || Trik > 0 && PostepTriku < .6f;                       // deska albo podest jeszcze w obrocie
-        if (zle) Rozbij(v);
+        if (zle) { Debug.Log($"[UPADEK] lądowanie po {CzasLotu:0.00} s: przechył {przechyl:0}, bokiem {bokiem:0}, uderzenie {uderzenie:0.0}, podłoże {NormalnaPodloza}"); Rozbij(v); }
         return zle;
     }
 
@@ -405,13 +413,15 @@ public class Rower : Jazda
         if (Rozbity || Pieszo || c.gameObject.layer >= 11) return;     // piłka i kamień nie przewracają
         float sila = c.impulse.magnitude / Masa;
         bool wTulow = c.GetContact(0).thisCollider == tulow;
-        if (sila > (wTulow ? 3.6f : 5.5f)) Rozbij(predkoscPrzed);
+        if (sila <= (wTulow ? 3.6f : 5.5f)) return;
+        var k = c.GetContact(0); Debug.Log($"[UPADEK] {c.collider.name}, siła {sila:0.0}, tułów={wTulow}, punkt {transform.InverseTransformPoint(k.point)}, normalna {k.normal}");
+        Rozbij(predkoscPrzed);
     }
 
     public void Rozbij(Vector3 v)
     {
         if (Rozbity || Pieszo) return;
-        Rozbity = true; Trik = zamowiony = 0;
+        Rozbity = true; Trik = zamowiony = 0; lezy = 0;
         tulow.enabled = false;
         foreach (var c in kolizjeUpadku) c.enabled = true;
         Cialo.mass = 13f;

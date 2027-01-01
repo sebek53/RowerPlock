@@ -29,6 +29,8 @@ Można wejść do bloków: schodami albo windą na górę i przez właz na dach.
 | R | powrót po upadku | powrót na pojazd |
 | V, 1–8, C, J, H, M | pojazd, miejsce, kamera, jakość, pomoc, menu | to samo |
 
+Mysz w czasie jazdy rusza głową: postać i kamera patrzą w bok, a pojazd jedzie swoim torem. Skręca się klawiszami A i D. Lewy przycisk to gaz, prawy hamulec.
+
 W aucie: W gaz, S hamulec i wsteczny, A i D skręt, Spacja hamulec ręczny, F klakson, E wysiadanie.
 
 Przy budowaniu: 1–9 i 0 wybierają element, Q obraca, F stawia, X rozbiera, B kończy.

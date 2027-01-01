@@ -49,7 +49,7 @@ public class Test
             "klatka" => (75f, new float[0]),
             "patrol" => (85f, new float[0]),
             "kamera" => (16f, new[] { 4f, 8.3f, 10f }),
-            "jazda" => (16f, new[] { 3f, 5f }),
+            "jazda" => (16f, new[] { 3f, 5f }), "zakrety" => (400f, new float[0]),
             "mysz" => (22f, new[] { 6f, 12f, 19f }),
             "czat" => (26f, new[] { 9f, 12f, 15.5f, 20f }),
             "siec" => (24f, new[] { 8f, 11f, 14f, 17f, 20f }),
@@ -90,7 +90,7 @@ public class Test
             case "upadek": g.Postaw(P(-12, 122), 270); break;
         }
         if (int.TryParse(Arg("-pojazd", ""), out int typ)) g.UstawPojazd((Typ)typ);
-        r.Upadek += v => { upadki++; Debug.Log($"[TEST {nazwa}] t={t:0.00} UPADEK v={v.magnitude:0.0} rot={r.transform.eulerAngles} N={r.NormalnaPodloza} poz={r.transform.position}"); };
+        r.Upadek += v => { upadki++; ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/upadek{upadki}.png"); Debug.Log($"[TEST {nazwa}] t={t:0.00} UPADEK v={v.magnitude:0.0} rot={r.transform.eulerAngles} N={r.NormalnaPodloza} poz={r.transform.position}"); };
         if (Arg("-siec", "") != "") { g.siec.Dolacz(Arg("-nick", "Test"), Arg("-siec", ""), Arg("-haslo", "")); }
         r.WykonanoTrik += k => Debug.Log($"[TEST {nazwa}] t={t:0.00} TRIK {r.Dane.triki[k - 1]}");
         g.boiska.Trafienie += (o, p, _) => Debug.Log($"[TEST {nazwa}] t={t:0.00} TRAFIENIE {o}");
@@ -360,6 +360,7 @@ public class Test
             case "czat": Rozmowa(ref w); break;
             case "mysz": Myszka(ref w); break;
             case "jazda": Zwrotnosc(ref w); break;
+            case "zakrety": Zakrety(ref w); break;
             case "kamera": KlawiszeIMysz(ref w); break;
             case "drzewo": NaDrzewo(); break;
             case "patrol": Patrol(); break;
@@ -903,32 +904,45 @@ public class Test
     }
     global::Policja.Stan ostatniStan;
 
-    /// <summary>Jazda klawiszami z ręką na myszy: najpierw mysz tylko drga, potem gracz spogląda w bok i puszcza ją.</summary>
+    /// <summary>Ostre skręty na małej prędkości w wielu punktach z listy miejsc: pojazd nie może się wywrócić bez zderzenia.</summary>
+    void Zakrety(ref Polecenia w)
+    {
+        int tylko = int.Parse(Arg("-miejsce", "-1")), prob = tylko < 0 ? 16 : 80, nr = tylko < 0 ? etap / prob : tylko, i = etap % prob; if (tylko < 0 ? nr >= g.starty.Length : etap >= prob) { Time.timeScale = 1; Debug.Log($"[TEST zakrety] META prób {etap}, upadków {upadki}"); Koniec(); return; }
+        if (czasEtapu <= 0) { Time.timeScale = 3; g.Teleport(nr); czasEtapu = t; upadkiPrzed = upadki; }
+        float te = t - czasEtapu, skrec = tylko < 0 ? .7f + i / 2 * .22f : .6f + i / 2 * .03f; w.gaz = 1; w.skret = te > skrec ? (i % 2 == 0 ? 1 : -1) * (Arg("-kontra", "") != "" && te > skrec + .55f ? te > skrec + .8f ? 0 : -1 : 1) : 0;
+        if (tylko >= 0 && te > skrec - .1f) Debug.Log($"[SLAD] {i} te={te - skrec:0.00} ster={r.KatSkretu:0} we={w.skret:0.0} y={r.transform.position.y:0.00} vy={r.PredkoscLiniowa.y:0.0} v={r.Predkosc:0.0} przechył={Mathf.DeltaAngle(0, r.transform.eulerAngles.z):0} N={r.kola[0].nacisk:0}/{r.kola[1].nacisk:0} ug={r.kola[0].ugiecie:0.00}/{r.kola[1].ugiecie:0.00} n={r.kola[0].normalna}/{r.kola[1].normalna}");
+        if (upadki > upadkiPrzed) Debug.Log($"[TEST zakrety] META miejsce {nr} próba {i}: upadek {te - skrec:0.00} s po skręcie");
+        if (upadki > upadkiPrzed || te > skrec + 1.1f) { etap++; czasEtapu = 0; }
+    }
+    int upadkiPrzed;
+
+    /// <summary>Jazda klawiszami z ręką na myszy: ruch myszy nie może skręcić pojazdu, a widok ma wrócić za plecy.</summary>
     void KlawiszeIMysz(ref Polecenia w)
     {
         if (!naBoisku && t > .5f) { naBoisku = true; NaSrodekBoiska(); } if (t < 1.5f) return;
-        float dt = Time.deltaTime, od = Mathf.Abs(Mathf.DeltaAngle(r.transform.eulerAngles.y, g.kamera.Kat)); bool drga = t < 7, patrzy = t > 8 && t < 8.3f;
+        float dt = Time.deltaTime, kurs = r.transform.eulerAngles.y, od = Mathf.Abs(Mathf.DeltaAngle(kurs, g.kamera.Kat)); bool drga = t < 7, patrzy = t > 8 && t < 8.4f;
         g.Mysz.Udawana = (drga ? new Vector2(Mathf.Sin(t * 23) * 9, Mathf.Cos(t * 17) * 5) * dt : patrzy ? new Vector2(200 * dt, 0) : Vector2.zero, false, false);
-        w.gaz = r.Predkosc < 5 ? 1 : 0; w.skret = drga && t > 3 ? .8f : 0; g.StyrujMysza(ref w);
-        if (drga && t > 3) { najdalej = Mathf.Max(najdalej, od); suma += od * dt; } if (t > 8 && t < 8.6f) spojrzal = Mathf.Max(spojrzal, od); if (t > 8.3f && od > 8) wrocil = t - 8.3f;
-        if (etap == 0 && t > 7) { etap = 1; Debug.Log($"[TEST kamera] META zakręt z ręką na myszy: widok obok kierunku jazdy średnio {suma / 4:0} st., najwyżej {najdalej:0} st."); }
-        if (etap == 1 && t > 12) { etap = 2; Debug.Log($"[TEST kamera] META spojrzenie w bok o {spojrzal:0} st., pojazd dokręcił po {wrocil:0.0} s, v={r.Predkosc:0.0}, upadki={upadki}"); Koniec(); }
+        w.gaz = r.Predkosc < 5 ? 1 : 0; w.skret = t > 4 && t < 6 ? .8f : 0; g.GazMysza(ref w);
+        if (etap == 0) { etap = 1; celPoz = kurs; }
+        if (etap == 1 && t > 3.9f) { etap = 2; Debug.Log($"[TEST kamera] META na wprost z drgającą ręką: pojazd zboczył o {Mathf.DeltaAngle(celPoz, kurs):0.0} st."); }
+        if (etap == 2 && t < 6) najdalej = Mathf.Max(najdalej, od);
+        if (etap == 2 && t > 8) { etap = 3; celPoz = kurs; Debug.Log($"[TEST kamera] META zakręt klawiszem: widok najwyżej {najdalej:0} st. od pojazdu, teraz {od:0}"); }
+        if (etap == 3) { spojrzal = Mathf.Max(spojrzal, od); if (od > 8) wrocil = t - 8.4f; if (t > 11.5f) { etap = 4; Debug.Log($"[TEST kamera] META spojrzenie w bok o {spojrzal:0} st.: pojazd zboczył o {Mathf.DeltaAngle(celPoz, kurs):0.0} st., widok wrócił po {wrocil:0.0} s, upadki={upadki}"); Koniec(); } }
     }
-    float najdalej, suma, spojrzal, wrocil;
+    float najdalej, spojrzal, wrocil;
 
-    /// <summary>Jazda samą myszą: prosto, skręt w prawo, hamowanie, a potem rozglądanie się na piechotę.</summary>
+    /// <summary>Gaz i hamulec na myszy; rozglądanie się nie może zmienić kierunku jazdy. Na końcu rozglądanie się na piechotę.</summary>
     void Myszka(ref Polecenia w)
     {
-        if (!naBoisku && t > .5f && Arg("-boisko", "") != "") { naBoisku = true; NaSrodekBoiska(); }
-        if (t > 4.8f && t < 10 && (int)(t * 4) != cwiartka) { cwiartka = (int)(t * 4); Debug.Log($"[TEST mysz] TOR t={t:0.0} od widoku {Mathf.DeltaAngle(r.transform.eulerAngles.y, g.kamera.Kat):0} st. v={r.Predkosc:0.0} ster={r.KatSkretu:0} ziemia={r.NaZiemi} poz={r.transform.position}"); }
-        var m = g.Mysz; float skret = t > 5 && t < 6 ? 40 * Time.deltaTime : 0, kat = r.transform.eulerAngles.y; bool lewy = t > 2 && t < 10, prawy = t > 10 && t < 11.5f; m.Udawana = (new Vector2(skret, 0), lewy, prawy); if (t < 2) celPoz = kat;
-        g.StyrujMysza(ref w); if (lewy) { wychylenie = Mathf.Max(wychylenie, t > 7.5f ? Mathf.Abs(Mathf.DeltaAngle(kat, g.kamera.Kat)) : 0); }
-        if (etap == 0 && t > 4.9f) { etap = 1; Debug.Log($"[TEST mysz] META prosto: odchyłka {Mathf.DeltaAngle(celPoz, kat):0.0} st., v={r.Predkosc:0.0}"); }
-        if (etap == 1 && t > 9.9f) { etap = 2; Debug.Log($"[TEST mysz] META skręt o {Mathf.DeltaAngle(celPoz, kat):0.0} z 40 st., potem najwyżej {wychylenie:0.0} st. od widoku, v={r.Predkosc:0.0}"); }
-        if (etap == 2 && t > 11.4f) { etap = 3; Debug.Log($"[TEST mysz] META po hamowaniu v={r.Predkosc:0.0}"); } if (etap == 3 && t > 13) { etap = 4; g.Zejdz(); }
-        if (etap >= 4) { m.Udawana = (new Vector2(t < 15 ? 45 * Time.deltaTime : 0, t < 15 ? -10 * Time.deltaTime : 0), false, false); g.pieszy.we = new PoleceniaPieszego { kier = t > 15 ? Vector2.up : Vector2.zero }; if (etap == 4 && t > 17.5f) { etap = 5; Debug.Log($"[TEST mysz] META pieszo={g.pieszy.Aktywny}, idzie {Mathf.DeltaAngle(g.kamera.Kat, g.pieszy.transform.eulerAngles.y):0.0} st. od widoku, v={g.pieszy.Predkosc.magnitude:0.0}"); } }
+        if (!naBoisku && t > .5f) { naBoisku = true; NaSrodekBoiska(); } if (t < 1.5f) return;
+        float kurs = r.transform.eulerAngles.y; bool lewy = t > 2 && t < 5, prawy = t > 5 && t < 7; if (t < 2) celPoz = kurs;
+        g.Mysz.Udawana = (new Vector2(t > 3 && t < 3.5f ? 130 * Time.deltaTime : 0, 0), lewy, prawy); g.GazMysza(ref w);
+        if (etap == 0 && t > 3.6f) { etap = 1; ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/glowa.png"); Debug.Log($"[TEST mysz] META widok w bok o {Mathf.DeltaAngle(kurs, g.kamera.Kat):0} st., głowa o {Mathf.DeltaAngle(kurs, g.pieszy.jezdziec.KatGlowy):0} st."); }
+        if (etap == 1 && t > 4.9f) { etap = 2; Debug.Log($"[TEST mysz] META pojazd zboczył o {Mathf.DeltaAngle(celPoz, kurs):0.0} st., widok {Mathf.DeltaAngle(kurs, g.kamera.Kat):0} st. obok, v={r.Predkosc:0.0}"); }
+        if (etap == 2 && t > 6.9f) { etap = 3; Debug.Log($"[TEST mysz] META po hamowaniu v={r.Predkosc:0.0}, upadki={upadki}"); g.Zejdz(); }
+        if (etap == 3) { g.Mysz.Udawana = (new Vector2(t > 8 && t < 9 ? 45 * Time.deltaTime : 0, 0), false, false); g.pieszy.we = new PoleceniaPieszego { kier = t > 9 ? Vector2.up : Vector2.zero }; if (t > 11) { Debug.Log($"[TEST mysz] META pieszo={g.pieszy.Aktywny}, idzie {Mathf.DeltaAngle(g.kamera.Kat, g.pieszy.transform.eulerAngles.y):0.0} st. od widoku, v={g.pieszy.Predkosc.magnitude:0.0}"); Koniec(); } }
     }
-    float celPoz, wychylenie; bool naBoisku; int cwiartka;
+    float celPoz; bool naBoisku;
 
     static void SprawdzFiltr()
     {

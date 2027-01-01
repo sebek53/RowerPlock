@@ -159,7 +159,7 @@ public class Gra : MonoBehaviour
         if (pieszy.Auto)
         {
             if (Mysz.Jazda(0)) pion = 1; else if (Mysz.Jazda(1)) pion = -1;
-            kamera.klawisze = Mathf.Abs(bok) > .1f || pieszy.Auto.Predkosc < -.3f; if (kamera.Prowadzi) bok = SkretMyszy(pieszy.Auto.transform, pieszy.Auto.Cialo, 26, .2f);
+            kamera.klawisze = Mathf.Abs(bok) > .1f || pieszy.Auto.Predkosc < -.3f;
             pieszy.we = new PoleceniaPieszego { uzyj = wez, auto = new Samochod.Ster { gaz = pion, skret = bok, reczny = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0), klakson = Input.GetKey(KeyCode.F) || Input.GetKey(KeyCode.JoystickButton2) } }; return;
         }
         if (Input.GetKeyDown(KeyCode.B)) bazy.Przelacz(); bool buduje = bazy.Buduje, celuje = buduje || pieszy.Zamach > 0;      // przy celowaniu i budowaniu A/D obraca w miejscu
@@ -184,7 +184,7 @@ public class Gra : MonoBehaviour
             skok = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.JoystickButton0),
             manual = Input.GetKey(KeyCode.F) || !Przegladarka && Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.JoystickButton2)
         };
-        StyrujMysza(ref w);
+        GazMysza(ref w);
         OdblokujTriki(ref w, Input.GetAxisRaw("Vertical"), Input.GetAxisRaw("Horizontal"));
         rower.we = w;
         for (int i = 0; i < KlawiszeTrikow.Length; i++) if (Input.GetKey(KlawiszeTrikow[i])) rower.we.trik = i + 1;
@@ -408,11 +408,11 @@ public class Gra : MonoBehaviour
             string[] t = rower.Dane.triki; string wTriki = t.Length == 0 ? "" : $"\n<b>TRIKI</b> (z ziemi albo w locie)\n<b>U</b> {t[0]}     <b>I</b> {t[1]}     <b>O</b> {t[2]}     <b>P</b> {t[3]}\n";
             return $"<b>{rower.Dane.nazwa.ToUpper()}</b>\n<b>W</b> {(rower.Dane.naped ? "gaz" : rower.typ == Typ.Rower ? "pedałuj" : "odpychaj się")}     <b>Shift</b> szybciej     <b>S</b> hamuj, potem cofaj\n<b>A / D</b> skręt     <b>{KlawiszManual}</b> jazda na tylnym kole\n" +
                 "<b>Spacja</b> przytrzymaj i puść: skok\n<b>E</b> zejdź i idź pieszo\n" + wTriki + "\n<b>W POWIETRZU</b>\n<b>S</b> salto w tył     <b>W</b> salto w przód (wciśnij w locie)\n<b>A / D</b> obrót     <b>Q / E</b> beczka\n" +
-                "Puść klawisze przed lądowaniem, pojazd się wyrówna.\n\n<b>MYSZ</b>\nPojazd jedzie tam, gdzie patrzysz\n<b>Lewy przycisk</b> jedź     <b>prawy</b> hamuj" + PomocMiejsca + "<b>V</b> pojazd     <b>R</b> powrót     <b>Z</b> petarda     <b>T</b> pomoc w locie\n" + PomocKoniec;
+                "Puść klawisze przed lądowaniem, pojazd się wyrówna.\n\n<b>MYSZ</b>\nRuch: rozglądasz się, pojazd jedzie prosto\n<b>Lewy przycisk</b> jedź     <b>prawy</b> hamuj" + PomocMiejsca + "<b>V</b> pojazd     <b>R</b> powrót     <b>Z</b> petarda     <b>T</b> pomoc w locie\n" + PomocKoniec;
         }
     }
 
-    static string PomocAuta => "<b>AUTO</b>\n<b>W</b> gaz     <b>S</b> hamulec, potem wsteczny     <b>A / D</b> skręt\n<b>Spacja</b> hamulec ręczny     <b>F</b> klakson     <b>E</b> wysiądź\n<b>Lewy przycisk myszy</b> jedź tam, gdzie patrzysz\n<b>Prawy przycisk</b> hamuj, potem cofaj\n\nZielone auta są na minuty i wolno je brać.\nKażde inne ma właściciela, więc to kradzież.\n\n<b>PRZEPISY</b>\nJedź najwyżej tyle, ile pokazuje znak. Policja przyjedzie też\nza jazdę po trawniku i chodniku, stłuczkę i potrącenie.\n\n" + PomocKoniec;
+    static string PomocAuta => "<b>AUTO</b>\n<b>W</b> gaz     <b>S</b> hamulec, potem wsteczny     <b>A / D</b> skręt\n<b>Spacja</b> hamulec ręczny     <b>F</b> klakson     <b>E</b> wysiądź\n<b>Mysz</b> rozglądaj się\n<b>Lewy przycisk</b> jedź\n<b>Prawy przycisk</b> hamuj, potem cofaj\n\nZielone auta są na minuty i wolno je brać.\nKażde inne ma właściciela, więc to kradzież.\n\n<b>PRZEPISY</b>\nJedź najwyżej tyle, ile pokazuje znak. Policja przyjedzie też\nza jazdę po trawniku i chodniku, stłuczkę i potrącenie.\n\n" + PomocKoniec;
     static string PomocPieszo => "<b>PIESZO</b>\n<b>W S A D</b> idź     <b>mysz</b> rozglądaj się     <b>Shift</b> sprint (męczy)\n<b>Spacja</b> skok, przejście przez siatkę     <b>X</b> kucnij\n<b>E</b> wsiądź, weź rzecz, wejdź na drzewo,\n   do klatki w bloku albo do studzienki\n" +
         "<b>PIŁKA</b>  <b>F</b> albo lewy przycisk, przytrzymaj: strzał, rzut.\nDo kosza puść <b>F</b> na zielonym znaczniku.\n<b>KAMIENIE</b>  <b>G</b>     <b>PETARDY</b>  <b>Z</b>  przytrzymaj i puść\n<b>BAZA</b>  zbieraj graty (<b>E</b>), potem <b>B</b>: buduj. Także w kanałach!\n<b>PLECAK</b>  <b>K</b>     <b>LATARKA</b>  <b>L</b>     Podejdź, żeby zebrać.\n<b>POLICJA</b>  Chowaj się w krzakach, w bazie albo w kanałach.\nGdy widzi, jak schodzisz do studzienki, pójdzie za tobą.\n\n" +
         "<b>R</b> wróć na pojazd" + PomocMiejsca + PomocKoniec;
@@ -433,18 +433,11 @@ public class Gra : MonoBehaviour
 
     Mysz mysz; public Mysz Mysz => mysz ??= kamera.mysz = new Mysz();
 
-    /// <summary>Skręt w stronę, w którą patrzy gracz. Im szybciej pojazd już się obraca, tym słabszy.</summary>
-    float SkretMyszy(Transform t, Rigidbody cialo, float pelny, float tlumienie) => Mathf.Clamp((Mathf.DeltaAngle(t.eulerAngles.y, kamera.Kat) - (cialo.angularVelocity.y * Mathf.Rad2Deg - kamera.Obrot) * tlumienie) / pelny, -1, 1);
-
-    /// <summary>Jazda tak jak chodzenie: pojazd skręca tam, gdzie patrzy gracz. Klawisze skrętu mają pierwszeństwo.</summary>
-    public void StyrujMysza(ref Polecenia w)
+    /// <summary>Lewy przycisk to gaz, prawy hamulec. Ruch myszy obraca tylko głowę i widok, skręca się klawiszami.</summary>
+    public void GazMysza(ref Polecenia w)
     {
         if (Mysz.Jazda(0)) w.gaz = 1; else if (Mysz.Jazda(1)) w.hamulec = 1;
-        kamera.klawisze = Mathf.Abs(w.skret) > .1f || rower.Predkosc < -.3f; if (!kamera.Prowadzi || !rower.NaZiemi) return;
-        w.skret = SkretMyszy(rower.transform, rower.Cialo, 13, .12f);
-        // Przy ostrym zwrocie pojazd sam zwalnia, bo rozpędzony nie zmieściłby się w zakręcie
-        float odchylka = Mathf.Abs(Mathf.DeltaAngle(rower.transform.eulerAngles.y, kamera.Kat)), ostro = Mathf.InverseLerp(28, 75, odchylka) * Mathf.InverseLerp(4, 6, rower.Predkosc);
-        if (ostro > 0) { w.gaz *= 1 - ostro; w.hamulec = Mathf.Max(w.hamulec, .6f * ostro); }
+        kamera.klawisze = Mathf.Abs(w.skret) > .1f || rower.Predkosc < -.3f;
     }
 
     public void WybierzPokoj(string nazwa) { pokoj = nazwa; pokazPokoje = true; }
