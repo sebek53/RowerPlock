@@ -372,6 +372,21 @@ public class Siatki : ScriptableObject
     /// <summary>Radio na ramieniu z antenką.</summary>
     public static Mesh Radio() { var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Pudlo(v, k, t, Vector3.zero, new Vector3(.04f, .065f, .024f), B(20, 21, 24, 90)); Pudlo(v, k, t, new Vector3(0, -.008f, .013f), new Vector3(.026f, .026f, .004f), B(60, 62, 68, 60)); Pudlo(v, k, t, new Vector3(.013f, .06f, 0), new Vector3(.006f, .07f, .006f), B(14, 14, 16, 60)); return Gotowa("Radio", v, k, t); }
 
+    /// <summary>Nosze na kółkach z podniesionym oparciem; zero na ziemi pod środkiem, głowa pacjenta z tyłu (-Z).</summary>
+    public static Mesh Nosze()
+    {
+        var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Color32 rama = B(196, 200, 206, 128), materac = B(232, 128, 22), czarny = B(20, 20, 22);
+        foreach (int z in new[] { -1, 1 })
+        {
+            Pudlo(v, k, t, new Vector3(z * .28f, .70f, 0), new Vector3(.035f, .035f, 1.95f), rama); Pudlo(v, k, t, new Vector3(z * .28f, .36f, 0), new Vector3(.03f, .03f, 1.50f), rama); Pudlo(v, k, t, new Vector3(z * .30f, .86f, .25f), new Vector3(.02f, .03f, .70f), rama); foreach (float s in new[] { -.05f, .55f }) Pudlo(v, k, t, new Vector3(z * .30f, .78f, s), new Vector3(.02f, .16f, .02f), rama);
+            foreach (int s in new[] { -1, 1 }) { Pudlo(v, k, t, new Vector3(z * .28f, .42f, s * .62f), new Vector3(.03f, .60f, .03f), rama, Quaternion.Euler(s * 9, 0, 0)); Pudlo(v, k, t, new Vector3(z * .28f, .09f, s * .68f), new Vector3(.04f, .18f, .18f), czarny, Quaternion.Euler(45, 0, 0)); }
+        }
+        foreach (float s in new[] { -.95f, -.62f, .62f, .95f }) Pudlo(v, k, t, new Vector3(0, .70f, s), new Vector3(.56f, .03f, .03f), rama);
+        Pudlo(v, k, t, new Vector3(0, .755f, .28f), new Vector3(.52f, .08f, 1.32f), materac); Pudlo(v, k, t, new Vector3(0, .98f, -.58f), new Vector3(.52f, .08f, .66f), materac, Quaternion.Euler(52, 0, 0)); Pudlo(v, k, t, new Vector3(0, 1.20f, -.70f), new Vector3(.40f, .08f, .22f), B(240, 240, 238), Quaternion.Euler(52, 0, 0)); return Gotowa("Nosze", v, k, t);
+    }
+    /// <summary>Koc na nogach pacjenta i dwa pasy.</summary>
+    public static Mesh Koc() { var (v, k, t) = (new List<Vector3>(), new List<Color32>(), new List<int>()); Pudlo(v, k, t, new Vector3(0, .07f, .52f), new Vector3(.50f, .22f, .86f), B(196, 30, 34)); foreach (float z in new[] { .28f, .72f }) Pudlo(v, k, t, new Vector3(0, .075f, z), new Vector3(.52f, .225f, .05f), B(24, 24, 28)); return Gotowa("Koc", v, k, t); }
+
     /// <summary>Dodatki radiowozu: antena, orurowanie z przodu, szyny belki i odblaski na zderzaku; zero na ziemi pod środkiem auta.</summary>
     public static Mesh Osprzet(float h, float przod, float tyl)
     {

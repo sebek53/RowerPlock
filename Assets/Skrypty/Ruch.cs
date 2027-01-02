@@ -5,7 +5,7 @@ using UnityEngine;
 public class Ruch : MonoBehaviour
 {
     public Vector3[] trasa; public float start, predkosc = 11f, promien = 0.31f, dlugosc = 4.3f;
-    public Transform[] kola; public Color lakier = Color.white;
+    public Transform[] kola; public Color lakier = Color.white; [System.NonSerialized] public bool pirat;      // pirat: ścigany przez gracza policjanta, nie ustępuje sam
     int krok; float ustap, odsun, wolno = 99, postoj, trabi; float[] zwrotKol;
     float[] odc; float s, v, obrot; Rigidbody rb;
     // Nadwozie na resorach: nurkuje przy hamowaniu, przysiada przy ruszaniu, kładzie się w zakręcie
@@ -43,6 +43,11 @@ public class Ruch : MonoBehaviour
 
     /// <summary>Auto na sygnale: zjedź na bok i poczekaj.</summary>
     public void Ustap() => ustap = Time.time + 1.2f;
+
+    /// <summary>Kontrola drogowa: auto zjeżdża na bok i stoi przez podany czas.</summary>
+    public void Zatrzymaj(float s) => ustap = Time.time + s;
+    public void Pusc() => ustap = 0;
+    public bool Stoi => v < .1f;
 
     /// <summary>Sprężyna z tłumikiem: dochodzi do celu z lekkim zakołysaniem.</summary>
     static void Resor(ref float x, ref float w, float cel, float dt) { w += ((cel - x) * 70 - w * 7) * dt; x += w * dt; }

@@ -32,7 +32,7 @@ public class Plecak : MonoBehaviour
         int Losuj(bool dol) { float x = L(0, 1); return dol ? x < .30f ? 0 : x < .42f ? 2 : x < .62f ? (int)Rzecz.Krysztal : x < .74f ? 3 : x < .84f ? 4 : x < .92f ? 5 : 6 : x < .14f ? 0 : x < .42f ? 1 : x < .74f ? 2 : x < .84f ? 3 : x < .92f ? 7 : x < .96f ? 6 : 4; }
         for (int proba = 0; proba < 5000 && lezace.Count < NaGorze; proba++)
         {
-            int i = los.Next(d.wezly.Length / 2); float a = L(0, 6.28f), r = L(1, 6); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); p.y = teren.Teren(p.x, p.z); bool blisko = false; foreach (var z in lezace) blisko |= (z.p - p).sqrMagnitude < 20 * 20;
+            int i = los.Next(d.naOsiedlu); float a = L(0, 6.28f), r = L(1, 6); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); p.y = teren.Teren(p.x, p.z); bool blisko = false; foreach (var z in lezace) blisko |= (z.p - p).sqrMagnitude < 20 * 20;
             if (blisko || Physics.CheckSphere(p + Vector3.up * 1.1f, .8f, DaneZycia.Podloze, QueryTriggerInteraction.Ignore) || !Physics.Raycast(p + Vector3.up, Vector3.down, out var h, 2, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) continue; lezace.Add(new Lezy { p = h.point, co = Losuj(false) });
         }
         for (int i = 0; i < kanaly.Hale.Count; i++) for (int j = 0; j < 3; j++) { float a = L(0, 6.28f), r = L(1.5f, 4); lezace.Add(new Lezy { p = kanaly.Hale[i] + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), co = Losuj(true), podZiemia = true }); }

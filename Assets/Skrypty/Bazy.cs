@@ -44,7 +44,7 @@ public class Bazy : MonoBehaviour
         blok = new MaterialPropertyBlock(); lakier = new MaterialPropertyBlock(); lakier.SetColor(Parking.Kolor, Color.white); zar = new MaterialPropertyBlock(); zar.SetFloat("_Emisja", 1.6f); var d = DaneZycia.Wczytaj(json); ulice = new Nawigacja(d.ulice); var los = new System.Random(31); float L(float a, float b) => a + (b - a) * (float)los.NextDouble(); var teren = Otoczenie.Dane;
         for (int proba = 0; proba < 6000 && znaleziska.Count < IleZnalezisk; proba++)
         {
-            int i = los.Next(d.wezly.Length / 2); float a = L(0, 2 * Mathf.PI), r = L(2.5f, 7); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); if (!teren.Trawa(p.x, p.z)) continue;
+            int i = los.Next(d.naOsiedlu); float a = L(0, 2 * Mathf.PI), r = L(2.5f, 7); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); if (!teren.Trawa(p.x, p.z)) continue;
             p.y = teren.Teren(p.x, p.z); if (Physics.CheckSphere(p + Vector3.up * 1.3f, 1, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) continue; bool blisko = false; foreach (var z in znaleziska) if ((z.p - p).sqrMagnitude < 12 * 12) { blisko = true; break; }
             if (blisko) continue; int w = los.Next(10); var s = w < 5 ? Surowiec.Deska : (Surowiec)(w < 6 ? 1 : w < 8 ? 2 : w < 9 ? 3 : 4); Vector3 n = Physics.Raycast(p + Vector3.up, Vector3.down, out var h, 2, DaneZycia.Podloze, QueryTriggerInteraction.Ignore) ? h.normal : Vector3.up;
             znaleziska.Add(new Znalezisko { p = h.collider ? h.point : p, q = Quaternion.FromToRotation(Vector3.up, n) * Quaternion.Euler(0, L(0, 360), 0), s = s, ile = s == Surowiec.Deska ? 4 : 1 });

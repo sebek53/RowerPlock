@@ -45,6 +45,14 @@ public class Samochod : MonoBehaviour
         ZaCiasno(p, q); for (int i = 0; i < 4; i++) ostatnie[i] = Ugiecie; Kabina.Pomaluj(gameObject, Lakiery[lakier]); for (int i = 0; i < kierowcy.Length; i++) kierowcy[i].SetActive(i == postac); silnik.Play(); pisk.Play(); Dzwiek.Graj("rozrusznik", p, .7f);
     }
 
+    /// <summary>Auto zostaje w świecie bez kierowcy, na ręcznym.</summary>
+    public void Zaparkuj() { we = new Ster { reczny = true }; foreach (var k in kierowcy) k.SetActive(false); silnik.Stop(); pisk.Stop(); }
+    /// <summary>Stawia puste auto w podanym miejscu; kierowca, jeśli jest, zostaje w środku.</summary>
+    public void Postaw(Vector3 p, Quaternion q)
+    {
+        bool nowe = !gameObject.activeSelf; gameObject.SetActive(true); p += Vector3.up * .05f; transform.SetPositionAndRotation(p, q); Cialo.position = p; Cialo.rotation = q; Cialo.linearVelocity = Cialo.angularVelocity = Vector3.zero; for (int i = 0; i < 4; i++) ostatnie[i] = Ugiecie; if (nowe) Zaparkuj();
+    }
+
     readonly List<Collider> sasiedzi = new List<Collider>(); Vector3 start;
 
     /// <summary>Auta na parkingu stoją zderzak w zderzak. Dopóki gracz nie wyjedzie z miejsca, sąsiednie mu nie przeszkadzają.</summary>

@@ -14,6 +14,8 @@ Z_PL=np.linalg.inv(np.vstack([DO_PL.T,[0,0,1]]))
 def do_pl(p): p=np.atleast_2d(np.asarray(p,float)); return np.c_[p,np.ones(len(p))]@DO_PL
 def z_pl(p): p=np.atleast_2d(np.asarray(p,float)); return (np.c_[p,np.ones(len(p))]@Z_PL.T)[:,:2]
 X0,Y1=546230,521260
+# Obszar Starego Miasta w układzie gry; północny brzeg styka się z kadrem osiedla
+OBSZAR_MIASTA=[(-477,-544),(-440,-1440),(480,-1440),(480,-333)]
 def do_px(p): q=do_pl(p); return np.c_[(q[:,0]-X0)*10,(Y1-q[:,1])*10]
 def z_px(q): q=np.atleast_2d(q); return z_pl(np.c_[X0+q[:,0]/10,Y1-q[:,1]/10])
 def osm(sciezka='dane/osiedle.json'):

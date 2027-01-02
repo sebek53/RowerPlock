@@ -24,6 +24,9 @@ public class Nawigacja
         float naj = (Punkty[i] - p).magnitude; foreach (int j in sasiedzi[i]) { Vector2 k = Punkty[j] - Punkty[i]; naj = Mathf.Min(naj, (Punkty[i] + k * Mathf.Clamp01(Vector2.Dot(p - Punkty[i], k) / Mathf.Max(.01f, k.sqrMagnitude)) - p).magnitude); } return naj;
     }
 
+    /// <summary>Kierunek ulicy w węźle i.</summary>
+    public Vector2 Kierunek(int i) => sasiedzi[i].Length > 0 ? (Punkty[sasiedzi[i][0]] - Punkty[i]).normalized : Vector2.up;
+
     public static Vector2 Plasko(Vector3 p) => new Vector2(p.x, p.z);
 
     public int Najblizszy(Vector3 p)

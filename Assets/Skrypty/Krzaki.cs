@@ -17,7 +17,7 @@ public class Krzaki : MonoBehaviour
         var d = DaneZycia.Wczytaj(json); var los = new System.Random(77); float L(float a, float b) => a + (b - a) * (float)los.NextDouble(); var teren = Otoczenie.Dane; var w = new List<float>(las.dodatkowe);
         for (int proba = 0; proba < 9000 && kepy.Count < Ile; proba++)
         {
-            int i = los.Next(d.wezly.Length / 2); float a = L(0, 2 * Mathf.PI), r = L(4, 11); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); if (!Wolne(p, teren)) continue;
+            int i = los.Next(d.naOsiedlu); float a = L(0, 2 * Mathf.PI), r = L(4, 11); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); if (!Wolne(p, teren)) continue;
             p.y = teren.Teren(p.x, p.z); kepy.Add(p);
             for (int j = 0; j < 8; j++)
             {

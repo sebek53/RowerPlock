@@ -81,6 +81,7 @@ public class Jezdziec : MonoBehaviour
     /// <summary>Gracz siedzi w aucie: zamiast niego widać kierowcę za szybą.</summary>
     public void Ukryj(bool tak) => postac.gameObject.SetActive(!tak);
 
+    public Vector3 SrodekGlowy => kosci["Glowa"].t.position + Vector3.up * .09f;
     public void SkalaGlowy(float s) { foreach (var k in szkielety) k["Glowa"].t.localScale *= s; }
 
     /// <summary>Kolor koszulki; bez koloru zostaje oryginalna.</summary>

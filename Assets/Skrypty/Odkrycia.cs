@@ -37,7 +37,7 @@ public class Odkrycia : MonoBehaviour
         for (int i = 0; i < kanaly.Hale.Count; i += 4) { float a = 6.28f * (float)los.NextDouble(); skrzynie.Add(new Skrzynia { p = kanaly.Hale[i] + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 4.6f, q = Quaternion.Euler(0, a * Mathf.Rad2Deg + 180, 0) }); }
         for (int proba = 0; proba < 8000 && skrzynie.Count < IleSkrzyn; proba++)
         {
-            int i = los.Next(d.wezly.Length / 2); float a = 6.28f * (float)los.NextDouble(), r = 9 + 16 * (float)los.NextDouble(); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); if (!teren.Trawa(p.x, p.z)) continue;
+            int i = los.Next(d.naOsiedlu); float a = 6.28f * (float)los.NextDouble(), r = 9 + 16 * (float)los.NextDouble(); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); if (!teren.Trawa(p.x, p.z)) continue;
             var n = chodniki.Punkty[chodniki.Najblizszy(p)]; if ((n - Nawigacja.Plasko(p)).magnitude < 8) continue; p.y = teren.Teren(p.x, p.z); if (Physics.CheckSphere(p + Vector3.up * 1.2f, .9f, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) continue;
             bool blisko = false; foreach (var s in skrzynie) blisko |= (s.p - p).sqrMagnitude < 55 * 55; if (blisko || !Physics.Raycast(p + Vector3.up, Vector3.down, out var h, 2, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) continue;
             skrzynie.Add(new Skrzynia { p = h.point, q = Quaternion.FromToRotation(Vector3.up, h.normal) * Quaternion.Euler(0, 360 * (float)los.NextDouble(), 0) });
@@ -128,7 +128,8 @@ public class Odkrycia : MonoBehaviour
             if (!m.hala && GUI.Button(k, GUIContent.none, GUIStyle.none)) wybrane = m;
         }
         foreach (var s in skrzynie) if (s.otwarta) { Vector2 c = Na(s.p); GUI.color = new Color(.6f, .35f, .15f); GUI.DrawTexture(new Rect(c.x - 5, c.y - 4, 10, 8), Texture2D.whiteTexture); GUI.color = Color.white; }
-        foreach (var z in gra.Inni) { Vector2 c = Na(z.Miejsce); if (!r.Contains(c)) continue; GUI.color = KolorGracza; GUI.DrawTexture(new Rect(c.x - 8, c.y - 8, 16, 16), Texture2D.whiteTexture); GUI.color = Color.black; GUI.Label(new Rect(c.x - 149, c.y - 35, 300, 26), z.Nick, tabliczka); GUI.color = KolorGracza; GUI.Label(new Rect(c.x - 150, c.y - 36, 300, 26), z.Nick, tabliczka); GUI.color = Color.white; }
+        if (gra.sluzba.Wezwany) { Vector2 c = Na(gra.sluzba.Cel); GUI.color = new Color(1, .25f, .2f); GUI.DrawTexture(new Rect(c.x - 11, c.y - 11, 22, 22), Texture2D.whiteTexture); GUI.color = Color.white; }
+        if (!gra.sluzba.Trwa) foreach (var z in gra.Inni) { Vector2 c = Na(z.Miejsce); if (!r.Contains(c)) continue; GUI.color = KolorGracza; GUI.DrawTexture(new Rect(c.x - 8, c.y - 8, 16, 16), Texture2D.whiteTexture); GUI.color = Color.black; GUI.Label(new Rect(c.x - 149, c.y - 35, 300, 26), z.Nick, tabliczka); GUI.color = KolorGracza; GUI.Label(new Rect(c.x - 150, c.y - 36, 300, 26), z.Nick, tabliczka); GUI.color = Color.white; }
         Strzalka(Na(Gracz), strzalka, 38); float x = r.xMax + 20;
         if (gra.siec.Wlaczona)
         {
@@ -143,13 +144,13 @@ public class Odkrycia : MonoBehaviour
 
     void Zapisz()
     {
-        if (!gra.Zapisuje) return; var b = new byte[N * N / 8]; for (int i = 0; i < odsloniete.Length; i++) if (odsloniete[i] != 0) b[i >> 3] |= (byte)(1 << (i & 7)); PlayerPrefs.SetString("mgla", System.Convert.ToBase64String(b));
+        if (!gra.Zapisuje) return; var b = new byte[N * N / 8]; for (int i = 0; i < odsloniete.Length; i++) if (odsloniete[i] != 0) b[i >> 3] |= (byte)(1 << (i & 7)); PlayerPrefs.SetString("mgla2", System.Convert.ToBase64String(b));
         PlayerPrefs.SetString("odkryte", string.Join(";", Miejsca.FindAll(m => m.odkryte).ConvertAll(m => m.nazwa))); var s = ""; foreach (var k in skrzynie) s += k.otwarta ? '1' : '0'; PlayerPrefs.SetString("skrzynie", s); PlayerPrefs.Save();
     }
 
     void Wczytaj()
     {
-        if (!gra.Zapisuje) return; try { var b = System.Convert.FromBase64String(PlayerPrefs.GetString("mgla", "")); if (b.Length == N * N / 8) for (int i = 0; i < odsloniete.Length; i++) if ((b[i >> 3] >> (i & 7) & 1) != 0) { odsloniete[i] = 1; ileOdslonietych++; } } catch (System.FormatException) { }      // uszkodzony zapis: mgła od nowa
+        if (!gra.Zapisuje) return; try { var b = System.Convert.FromBase64String(PlayerPrefs.GetString("mgla2", "")); if (b.Length == N * N / 8) for (int i = 0; i < odsloniete.Length; i++) if ((b[i >> 3] >> (i & 7) & 1) != 0) { odsloniete[i] = 1; ileOdslonietych++; } } catch (System.FormatException) { }      // uszkodzony zapis: mgła od nowa
         var o = new HashSet<string>(PlayerPrefs.GetString("odkryte", "").Split(';')); foreach (var m in Miejsca) m.odkryte = o.Contains(m.nazwa); var s = PlayerPrefs.GetString("skrzynie", ""); for (int i = 0; i < s.Length && i < skrzynie.Count; i++) if (s[i] == '1') { skrzynie[i].otwarta = true; skrzynie[i].ruch = 1; }
     }
 }

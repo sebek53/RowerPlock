@@ -12,7 +12,7 @@ public static class Budowa
     [Serializable] class Mat { public string nazwa; public float[] kolor; public float gladkosc, metal, emisja; }
     [Serializable] class Punkty { public float[] p; }
     [Serializable] class Start { public string nazwa; public float[] p; public float kat; }
-    [Serializable] class Osiedle { public float[] przesuniecie; public Start[] starty; public Punkty[] trasy; public Jezdziec.OpisPojazdu[] pojazdy; public OpisAuta[] auta; public DaneOsiedla.Boisko[] boiska; }
+    [Serializable] class Osiedle { public float[] przesuniecie; public Start[] starty, startyMiasta; public Punkty[] trasy; public Jezdziec.OpisPojazdu[] pojazdy; public OpisAuta[] auta; public DaneOsiedla.Boisko[] boiska; }
     [Serializable] class OpisAuta { public string nazwa; public float l, w, h, r, kx; public float[] osie; }
     [Serializable] class Mapa { public Punkty[] trasy; public Start[] starty; public float[] zjazd; public Mat[] materialy; }
 
@@ -141,9 +141,9 @@ public static class Budowa
             var i = (TextureImporter)AssetImporter.GetAtPath($"Assets/Tekstury/{tex}.png"); i.alphaIsTransparency = true; i.mipMapsPreserveCoverage = true; i.alphaTestReferenceValue = .4f; i.wrapMode = TextureWrapMode.Clamp; i.SaveAndReimport();
             NowyMaterial(n, "Rower/Liscie").mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{tex}.png");
         }
-        foreach (var n in new[] { "Chlopiec", "Dziewczyna" }) foreach (var c in new[] { "cialo", "glowa", "mundur" })
+        foreach (var n in new[] { "Chlopiec", "Dziewczyna" }) foreach (var c in new[] { "cialo", "glowa", "mundur", "ratownik" })
         {
-            var m = NowyMaterial($"{n}_{c}", "Rower/Postac"); m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{c}.png"); m.SetTexture("_Normalna", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{c.Replace("mundur", "cialo")}_n.png")); m.SetFloat("_Skora", c == "glowa" ? 1 : 0);
+            var m = NowyMaterial($"{n}_{c}", "Rower/Postac"); m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{c}.png"); m.SetTexture("_Normalna", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Tekstury/{n}_{(c == "glowa" ? c : "cialo")}_n.png")); m.SetFloat("_Skora", c == "glowa" ? 1 : 0);
         }
         NowyMaterial("Kask", "Standard").color = new Color(.07f, .075f, .085f); mat["Kask"].SetFloat("_Glossiness", .62f);
         NowyMaterial("O_Zdzbla", "Rower/Zdzbla"); NowyMaterial("O_Auto", "Rower/Auto"); NowyMaterial("Ekran", "Rower/Ekran"); NowyMaterial("Kanal", "Rower/Kanal"); NowyMaterial("Klatka", "Rower/Klatka"); NowyMaterial("SzybaAuta", "Rower/SzybaAuta"); NowyMaterial("Swiecaca", "Rower/Kolor").SetFloat("_Glossiness", .4f); NowyMaterial("Duch", "Rower/Duch"); NowyMaterial("Cienie", "Rower/Cienie"); NowyMaterial("Iskry", "Rower/Iskry").SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Tekstury/chmury.png"));
@@ -342,6 +342,18 @@ public static class Budowa
             g.transform.localScale = Vector3.one * 1.22f; g.SetActive(false); return pol;
         }).ToArray();
         policja.rower = rower; policja.jezdziec = jez; policja.pieszy = pieszy; policja.gra = gra; policja.przechodnie = prz; policja.json = zycie; policja.radiowoz = radiowoz; policja.petardy = petardy; pieszy.policja = policja; petardy.policja = policja; prz.policja = policja; gra.policja = policja; gra.przechodnie = prz; var boty = new GameObject("Boty").AddComponent<Boty>(); boty.rower = rower; boty.pieszy = pieszy; boty.siec = siec; boty.boiska = boiska; boty.policja = policja; boty.petardy = petardy; boty.przechodnie = prz; boty.gra = gra; boty.json = zycie; gra.boty = boty; kamienie.policja = policja; kamienie.przechodnie = prz; kamienie.parking = pk; kamienie.pekniecie = Nowa(Siatki.Pekniecie());
+        // Tryb policjanta: drugi radiowóz, prowadzony przez gracza, i czapka dla obu postaci
+        var sluzba = zg.AddComponent<Sluzba>(); var gw = UnityEngine.Object.Instantiate(rw); gw.name = "Radiowoz_gracza"; var rwg = gw.GetComponent<Radiowoz>(); foreach (var l in rwg.ludzie) UnityEngine.Object.DestroyImmediate(l); rwg.ludzie = new GameObject[0]; rwg.prowadzony = true;
+        var sam = gw.AddComponent<Samochod>(); sam.typ = Array.FindIndex(osobowe, o => o.nazwa == "kombi"); sam.promien = opisR.r; sam.dlugosc = opisR.l; sam.szerokosc = opisR.w; sam.nadwozie = rwg.nadwozie; sam.kola = rwg.kola; sam.gra = gra; sam.kamera = k; sam.parking = pk;
+        sam.kierowcy = new[] { "Chlopiec", "Dziewczyna" }.Select(n => Posadz(sam.nadwozie, opisR, n, true, 0, -1, true)).ToArray(); foreach (var kr in sam.kierowcy) kr.SetActive(false); gw.SetActive(false);
+        sluzba.gra = gra; sluzba.rower = rower; sluzba.pieszy = pieszy; sluzba.jezdziec = jez; sluzba.boty = boty; sluzba.policja = policja; sluzba.przechodnie = prz; sluzba.json = zycie; sluzba.radiowoz = rwg; sluzba.auto = sam; gra.sluzba = sluzba; sluzba.mundury = mat.Where(x => x.Key.EndsWith("_mundur")).Select(x => x.Value).ToArray();
+        sluzba.czapki = jez.postacie.Select(po =>
+        {
+            bool byla = po.gameObject.activeSelf; po.gameObject.SetActive(true); var sm = po.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(x => x.name != "Kask"); var si = new Mesh(); sm.BakeMesh(si, true); var wsp = si.vertices.Select(x => po.InverseTransformPoint(sm.transform.TransformPoint(x))).ToArray(); float czubek = wsp.Max(x => x.y);
+            var b = new Bounds(wsp.First(x => x.y > czubek - .12f), Vector3.zero); foreach (var x in wsp) if (x.y > czubek - .12f) b.Encapsulate(x);
+            var cz = Dodatek("Czapka", czapka, "O_Auto", po, new Vector3(b.center.x, b.max.y - .085f, b.max.z - .105f)); cz.transform.localRotation = Quaternion.Euler(-4, 0, 0); cz.transform.localScale = new Vector3(b.extents.x / .082f, 1, .92f); cz.transform.SetParent(po.GetComponentsInChildren<Transform>(true).First(x => x.name == "Glowa"), true); cz.SetActive(false); po.gameObject.SetActive(byla); return cz;
+        }).ToArray();
+        prz.karetka = ZlozKaretke(os, policja, gra, zycie, klosz, Dodatek);
         // Kanały, krzaki i budowanie baz
         var kanaly = new GameObject("Kanaly").AddComponent<Kanaly>(); kanaly.pieszy = pieszy; kanaly.kamera = k; kanaly.gra = gra; kanaly.json = zycie; kanaly.wlaz = Nowa(Siatki.Wlaz()); kanaly.obrecz = Nowa(Siatki.Obrecz()); kanaly.dziura = Nowa(Siatki.Dziura()); kanaly.szczebel = Nowa(Siatki.Szczebel());
         kanaly.material = mat["O_Auto"]; kanaly.kanal = mat["Kanal"]; kanaly.napisy = Shader.Find("Rower/Napis"); kanaly.slonce = sl; pieszy.kanaly = kanaly; pieszy.las = ot.GetComponent<Las>(); var klatki = new GameObject("Klatki").AddComponent<Klatka>(); klatki.pieszy = pieszy; klatki.kamera = k; klatki.gra = gra; klatki.material = mat["Klatka"]; klatki.napisy = Shader.Find("Rower/Napis"); pieszy.klatka = klatki; gra.kanaly = kanaly; policja.kanaly = kanaly;
@@ -373,9 +385,11 @@ public static class Budowa
         // Na końcu boiska przy szkole: między koszami a boiskiem piłkarskim, przodem do bramki
         var noga = os.boiska.First(x => x.noga); Vector3 sr = W(noga.p), osN = new Vector3(noga.os[0], 0, noga.os[1]), doKoszy = os.boiska.Where(x => !x.noga).Select(x => W(x.p) - sr).OrderBy(x => x.magnitude).First(); if (Vector3.Dot(osN, doKoszy) < 0) osN = -osN;
         gra.nazwyStartow = gra.nazwyStartow.Append("Boiska przy szkole").ToArray(); gra.starty = gra.starty.Append(sr + osN * (noga.a - 3) + Vector3.up * .3f).ToArray(); gra.katy = gra.katy.Append(Mathf.Atan2(-osN.x, -osN.z) * Mathf.Rad2Deg).ToArray();
+        gra.nazwyStartow = gra.nazwyStartow.Concat(os.startyMiasta.Select(x => x.nazwa)).ToArray(); gra.starty = gra.starty.Concat(os.startyMiasta.Select(x => W(x.p))).ToArray(); gra.katy = gra.katy.Concat(os.startyMiasta.Select(x => x.kat)).ToArray();
+        var woda = zg.AddComponent<Woda>(); woda.gra = gra; woda.rower = rower; woda.pieszy = pieszy;
         rg.transform.position = gra.starty[1];
 
-        // Ruch uliczny na dwóch pętlach wokół osiedla
+        // Ruch uliczny: dwie pętle wokół osiedla i jedna przez śródmieście
         var los = new System.Random(5); int lak = 0; var bus1 = os.auta.First(a => a.nazwa == "autobus");
         Color[] lakiery = { new Color(.72f, .73f, .75f), new Color(.10f, .10f, .11f), new Color(.55f, .06f, .05f), new Color(.88f, .88f, .86f), new Color(.07f, .16f, .38f), new Color(.30f, .32f, .34f), new Color(.12f, .28f, .20f) };
         foreach (var petla in os.trasy)
@@ -436,6 +450,34 @@ public static class Budowa
     }
     static int licznikAut;
 
+    /// <summary>Karetka na podwoziu furgonu, dwoje ratowników i nosze z pacjentem.</summary>
+    static Karetka ZlozKaretke(Osiedle os, Policja policja, Gra gra, TextAsset zycie, Mesh klosz, Func<string, Mesh, string, Transform, Vector3, GameObject> dodatek)
+    {
+        Mesh Nowa(Mesh m) { Siatki.Dodaj(m); return m; }
+        var o = os.auta.First(a => a.nazwa == "kurier"); var g = Auto(o, 0); g.name = "Karetka_auto"; var a = g.AddComponent<Radiowoz>(); a.napisy = Shader.Find("Rower/Napis"); a.promien = o.r; a.dlugosc = o.l; a.rozstaw = o.osie[0] - o.osie[1];
+        a.karetka = true; a.napis = "AMBULANS"; a.dzwiek = "syrena_karetki"; a.lakier = new Color(.93f, .93f, .91f); a.nadwozie = g.transform.Find("Nadwozie"); a.kola = g.GetComponentsInChildren<Transform>().Where(x => x.name == "Kolo").ToArray();
+        dodatek("Pas", Nowa(Siatki.Pas(siatki["Auto_kurier_jazda"], .62f, .86f, -2.55f, 2.1f, new Color32(206, 24, 26, 150))), "O_Auto", a.nadwozie, Vector3.zero);
+        foreach (float z in new[] { 1.05f, -2.2f }) dodatek("Belka", Nowa(Siatki.Belka()), "O_Auto", a.nadwozie, new Vector3(0, o.h - .03f, z));
+        a.lampy = new[] { (-.34f, 1.05f), (.34f, 1.05f), (-.34f, -2.2f), (.34f, -2.2f) }.Select(p => dodatek("Kogut", klosz, "Kogut", a.nadwozie, new Vector3(p.Item1, o.h + .02f, p.Item2)).GetComponent<Renderer>()).ToArray();
+        a.swiatla = new[] { -1, 1 }.Select(z => { var l = new GameObject("Blysk").AddComponent<Light>(); l.transform.SetParent(a.nadwozie, false); l.transform.localPosition = new Vector3(z * 1.1f, o.h + .4f, .4f); l.type = LightType.Point; l.color = new Color(.15f, .35f, 1); l.range = 16; l.intensity = .8f; l.shadows = LightShadows.None; l.enabled = false; return l; }).ToArray();
+        GameObject Ratownik(GameObject x) { foreach (var r in x.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = r.sharedMaterials.Select(m => m && mat.TryGetValue(m.name.Replace("_cialo", "_ratownik").Replace("_mundur", "_ratownik"), out var q) ? q : m).ToArray(); return x; }
+        a.ludzie = new[] { Ratownik(Posadz(a.nadwozie, o, "Chlopiec", true, 0, -1)), Ratownik(Posadz(a.nadwozie, o, "Dziewczyna", false, 0, 1)) };
+        var k = new GameObject("Karetka").AddComponent<Karetka>(); k.auto = a; k.policja = policja; k.gra = gra; k.json = zycie;
+        k.ludzie = new[] { 0, 1 }.Select(i =>
+        {
+            var c = new GameObject("Ratownik" + i) { layer = 8 }; c.transform.SetParent(k.transform); c.AddComponent<CharacterController>(); var p = c.AddComponent<Policjant>(); var jz = c.AddComponent<Jezdziec>(); jz.rower = p; jz.postacie = new[] { "Chlopiec", "Dziewczyna" }.Select(n => Ratownik(Wstaw(n + "_przechodzien", c.transform)).transform).ToArray();
+            foreach (var x in c.GetComponentsInChildren<Animator>()) UnityEngine.Object.DestroyImmediate(x); foreach (var r in c.GetComponentsInChildren<Renderer>(true)) if (r.name == "Kask") r.gameObject.SetActive(false);
+            c.transform.localScale = Vector3.one * 1.22f; c.SetActive(false); return p;
+        }).ToArray();
+        k.nosze = new GameObject("Nosze").transform; k.nosze.SetParent(k.transform); dodatek("Nosze", Nowa(Siatki.Nosze()), "O_Auto", k.nosze, Vector3.zero); var koc = Nowa(Siatki.Koc());
+        k.pacjenci = new[] { "Chlopiec", "Dziewczyna" }.Select(n =>
+        {
+            var c = new GameObject("Pacjent_" + n); c.transform.SetParent(k.nosze, false); c.transform.localPosition = new Vector3(0, .80f, -.30f); var (m, mt) = Siedzacy(n, false, true); for (int i = 0; i < m.Length; i++) { var x = new GameObject("Osoba"); x.transform.SetParent(c.transform, false); x.transform.localRotation = Quaternion.Euler(-14, 0, 0); x.transform.localScale = Vector3.one * 1.1f; x.AddComponent<MeshFilter>().sharedMesh = m[i]; x.AddComponent<MeshRenderer>().sharedMaterials = mt[i]; }
+            dodatek("Koc", koc, "O_Auto", c.transform, Vector3.zero); c.SetActive(false); return c;
+        }).ToArray();
+        return k;
+    }
+
     /// <summary>Sadza człowieka w aucie: rząd od przodu i strona (-1 lewa). Policjant dostaje granatowe ubranie.</summary>
     static GameObject Posadz(Transform nadwozie, OpisAuta o, string kto, bool ster, int rzad, int strona, bool policjant = false)
     {
@@ -444,19 +486,19 @@ public static class Budowa
         return g;
     }
 
-    /// <summary>Zamienia model postaci w nieruchomą siatkę w pozie siedzącej, z miednicą w zerze.</summary>
-    static (Mesh[], Material[][]) Siedzacy(string kto, bool ster)
+    /// <summary>Zamienia model postaci w nieruchomą siatkę w pozie siedzącej albo półleżącej na noszach, z miednicą w zerze.</summary>
+    static (Mesh[], Material[][]) Siedzacy(string kto, bool ster, bool nosze = false)
     {
         var g = Wstaw(kto); var kosci = g.GetComponentsInChildren<Transform>().GroupBy(x => x.name).ToDictionary(x => x.Key, x => x.First()); void Kieruj(string a, string b, Vector3 d) { Transform x = kosci[a], y = kosci[b]; x.rotation = Quaternion.FromToRotation(y.position - x.position, d) * x.rotation; }
         foreach (string s in new[] { "L", "R" })
         {
-            float zn = Mathf.Sign(kosci["Udo." + s].position.x - kosci["Miednica"].position.x); Kieruj("Udo." + s, "Podudzie." + s, new Vector3(zn * .16f, .05f, 1)); Kieruj("Podudzie." + s, "Stopa." + s, new Vector3(0, -1, .32f));
+            float zn = Mathf.Sign(kosci["Udo." + s].position.x - kosci["Miednica"].position.x); Kieruj("Udo." + s, "Podudzie." + s, new Vector3(zn * (nosze ? .05f : .16f), nosze ? -.20f : .05f, 1)); Kieruj("Podudzie." + s, "Stopa." + s, nosze ? new Vector3(0, -.28f, 1) : new Vector3(0, -1, .32f));
             Kieruj("Ramie." + s, "Przedramie." + s, ster ? new Vector3(zn * .10f, -.62f, .62f) : new Vector3(zn * .10f, -1, .12f)); Kieruj("Przedramie." + s, "Dlon." + s, ster ? new Vector3(-zn * .20f, .22f, .9f) : new Vector3(-zn * .30f, -.25f, .9f));
         }
         Vector3 zero = kosci["Miednica"].position + Vector3.down * .10f; var w = new List<Mesh>(); var mt = new List<Material[]>();
         foreach (var r in g.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
-            if (r.name == "Kask") continue; var m = new Mesh { name = $"Siedzacy_{kto}_{r.name}_{(ster ? "ster" : "obok")}" }; r.BakeMesh(m, true); var v = m.vertices; var n = m.normals; for (int i = 0; i < v.Length; i++) { v[i] = r.transform.TransformPoint(v[i]) - zero; n[i] = r.transform.TransformDirection(n[i]); } m.vertices = v; m.normals = n; m.RecalculateTangents(); m.RecalculateBounds(); Siatki.Dodaj(m); w.Add(m); mt.Add(r.sharedMaterials); Debug.Log($"[BUDOWA] {m.name} {m.vertexCount} wierzchołków, {m.bounds.min:0.00} {m.bounds.max:0.00}");
+            if (r.name == "Kask") continue; var m = new Mesh { name = $"Siedzacy_{kto}_{r.name}_{(nosze ? "nosze" : ster ? "ster" : "obok")}" }; r.BakeMesh(m, true); var v = m.vertices; var n = m.normals; for (int i = 0; i < v.Length; i++) { v[i] = r.transform.TransformPoint(v[i]) - zero; n[i] = r.transform.TransformDirection(n[i]); } m.vertices = v; m.normals = n; m.RecalculateTangents(); m.RecalculateBounds(); Siatki.Dodaj(m); w.Add(m); mt.Add(r.sharedMaterials); Debug.Log($"[BUDOWA] {m.name} {m.vertexCount} wierzchołków, {m.bounds.min:0.00} {m.bounds.max:0.00}");
         }
         UnityEngine.Object.DestroyImmediate(g); return (w.ToArray(), mt.ToArray());
     }

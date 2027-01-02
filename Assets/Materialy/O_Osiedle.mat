@@ -24,11 +24,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _Faktury:
-        m_Texture: {fileID: 3789629622699775702, guid: e88898ab71ccd5946895b3402fb06924, type: 2}
+        m_Texture: {fileID: -8509471607004613763, guid: e88898ab71ccd5946895b3402fb06924, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Wypuklosci:
-        m_Texture: {fileID: 36655227439448740, guid: e88898ab71ccd5946895b3402fb06924, type: 2}
+        m_Texture: {fileID: -1313743625526841205, guid: e88898ab71ccd5946895b3402fb06924, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []

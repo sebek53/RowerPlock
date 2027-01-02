@@ -30,7 +30,7 @@ public class Test
             "ruchy" => (26f, Enumerable.Range(0, 48).Select(i => i < 24 ? 1.2f + i * .5f : 14.6f + (i - 24) * .45f).ToArray()),
             "wyzwanie" => (Arg("-trasa", "0") == "3" ? 225f : 62f, new[] { 1.5f, 4f, 8f, 12f, 16f, 20f }), "chodniki" => (3f, new float[0]), "balkony" => (40f, new float[0]), "swiadek" => (70f, new float[0]), "trawnik2" => (9f, new[] { 1.5f, 3f, 4.5f, 6f, 7.5f }), "petarda" => (19f, new[] { 2f, 3.5f }), "kapsle" => (32f, new[] { .5f, 8.5f, 31f }), "ludzie" => (24f, Enumerable.Range(1, 12).Select(i => i * 1.9f).ToArray()), "golebie" => (12f, new[] { 1f, 2.0f, 2.3f, 2.6f, 3f, 3.6f }),
             "potracenie" => (17f, new[] { 1.9f, 2.3f, 2.8f, 4f, 5.2f, 5.6f, 6.2f, 8f, 10.4f, 10.9f, 11.5f, 13f }),
-            "policja" => (82f, new float[0]), "ucieczka" => (88f, new float[0]), "krzaki" => (70f, new float[0]), "baza" => (34f, new float[0]), "szkody" => (14f, new[] { 1.9f, 4.9f, 7.9f }),
+            "karetka" => (95f, new float[0]), "policjant" => (110f, new float[0]), "policja" => (82f, new float[0]), "ucieczka" => (88f, new float[0]), "krzaki" => (70f, new float[0]), "baza" => (34f, new float[0]), "szkody" => (14f, new[] { 1.9f, 4.9f, 7.9f }),
             "prowadz" => (75f, new float[0]), "plac" => (52f, new float[0]), "podziemie" => (40f, new float[0]), "plecak" => (30f, new float[0]), "lampy" => (30f, new float[0]), "cmentarz" => (60f, new float[0]), "przeszkody" => (30f, new float[0]),
             "drganie" => (8f, new float[0]), "trawnik" => (20f, new[] { 3f }),
             "skret" => (10f, new[] { 3f, 6f, 9f }),
@@ -44,6 +44,8 @@ public class Test
             "klawisze" => (14f, new[] { 13f }),
             "osiedle" => (20f, new[] { 1f, 5f, 9f, 13f, 17f }),
             "widoki" => (Widoki.Length * 1.5f + 1, Enumerable.Range(0, Widoki.Length).Select(i => i * 1.5f + 1.2f).ToArray()),
+            "miasto" => (WidokiMiasta.Length * 1.5f + 1, Enumerable.Range(0, WidokiMiasta.Length).Select(i => i * 1.5f + 1.2f).ToArray()),
+            "woda" => (30f, new float[0]), "rynek" => (18f, new[] { 1.5f, 5f, 9f, 13f, 17f }), "molo" => (18f, new[] { 1.5f, 5f, 9f, 13f, 17f }),
             "pokoje" => (14f, new[] { 10f, 13f }),
             "drzewo" => (30f, new[] { 4f, 7f, 10f, 15f, 17f, 20f }),
             "klatka" => (75f, new float[0]),
@@ -67,9 +69,12 @@ public class Test
             case "pump": g.Postaw(P(-82.5f, 150), 180); break;
             case "hopy": g.Postaw(P(-48, 137), 0); break;
             case "schody": g.Postaw(P(12.5f, 83.5f), 0); break;
-            case "wyzwanie": case "swiadek": case "trawnik2": case "petarda": case "balkony": case "chodniki": case "kapsle": case "ludzie": case "golebie": case "potracenie": case "policja": case "szkody": g.Teleport(0); break;
+            case "wyzwanie": case "swiadek": case "trawnik2": case "petarda": case "balkony": case "chodniki": case "kapsle": case "ludzie": case "golebie": case "potracenie": case "karetka": case "policjant": case "policja": case "szkody": g.Teleport(0); break;
             case "ucieczka": case "baza": case "krzaki": case "podziemie": case "plecak": case "lampy": case "cmentarz": case "prowadz": case "plac": case "przeszkody": g.Teleport(1); break;
             case "ruchy": g.Postaw(g.starty[0], g.katy[0]); break;
+            case "woda": g.Teleport(9); break;
+            case "rynek": g.Teleport(8); break;
+            case "molo": g.Teleport(9); break;
             case "drganie": g.Teleport(3); Camera.onPreCull += k => { if (k == Camera.main) MierzKadr(k); }; break;
             case "plot": g.Postaw(new Vector3(165, Otoczenie.Dane.Teren(165, 116) + .5f, 116), 0); break;
             case "noga": case "patrz": g.Teleport(7); break;
@@ -276,6 +281,13 @@ public class Test
     static string Arg(string n, string inaczej) { string[] a = Argumenty; int i = System.Array.IndexOf(a, n); return i < 0 || i + 1 >= a.Length ? inaczej : a[i + 1]; }
 
     // Miejsca do zdjęć: x, wysokość nad terenem, z, obrót, nachylenie
+    // Stare Miasto: kamera x, wysokość nad ziemią, y i cel x, wysokość, y w układzie mapy z Blendera
+    static readonly float[][] WidokiMiasta =
+    {
+        new[] { -165f, 2, -912, -222, 8, -878 }, new[] { -215f, 24, -885, -120, 0, -950 }, new[] { -236f, 2, -912, -285, 9, -934 }, new[] { 196f, 2, -1000, 184, 5, -1080 }, new[] { 165f, 3, -1190, 222, 16, -1262 },
+        new[] { 290f, 26, -1200, 224, 14, -1262 }, new[] { 110f, 6, -1215, 155, 8, -1240 }, new[] { -30f, 40, -1330, -20, 4, -1200 }, new[] { 120f, 12, -1440, -80, 3, -1400 }, new[] { -60f, 60, -1480, 100, 0, -1150 },
+        new[] { -100f, 2, -760, -150, 4, -860 }, new[] { 260f, 2, -560, 280, 4, -480 }, new[] { 212f, 2, -905, 300, 4, -935 }, new[] { -40f, 50, -640, 60, 0, -760 }, new[] { -300f, 3, -1180, -60, 0, -1290 }
+    };
     static readonly float[][] Widoki =
     {
         new[] { 300f, 330, 420, 180, 48 }, new[] { 204f, 45, 60, 0, 22 }, new[] { 342f, 14, 120, 180, 15 }, new[] { 42f, 25, 250, 180, 12 },
@@ -303,6 +315,11 @@ public class Test
         {
             g.kamera.enabled = false; var w0 = Widoki[Mathf.Min(Widoki.Length - 1, (int)(t / 1.5f))]; var kam = Camera.main.transform; kam.GetComponent<Camera>().fieldOfView = 60;
             kam.SetPositionAndRotation(new Vector3(w0[0], Otoczenie.Dane.Teren(w0[0], w0[2]) + w0[1], w0[2]), Quaternion.Euler(w0[4], w0[3], 0));
+        }
+        if (nazwa == "miasto")
+        {
+            g.kamera.enabled = false; var w2 = WidokiMiasta[Mathf.Min(WidokiMiasta.Length - 1, (int)(t / 1.5f))]; var kam = Camera.main.transform; kam.GetComponent<Camera>().fieldOfView = 60; var d = Otoczenie.Dane;
+            Vector3 skad = new Vector3(-w2[0], d.Teren(-w2[0], -w2[2]) + w2[1], -w2[2]), cel = new Vector3(-w2[3], d.Teren(-w2[3], -w2[5]) + w2[4], -w2[5]); kam.SetPositionAndRotation(skad, Quaternion.LookRotation(cel - skad));
         }
         if (nazwa == "auta") PokazAuta();
         if (nazwa == "park")
@@ -351,6 +368,8 @@ public class Test
                 break;
             case "potracenie": Potracenie(ref w); break;
             case "policja": Policja(ref w); break;
+            case "karetka": Karetka(); break;
+            case "policjant": Policjant(); break;
             case "ucieczka": Ucieczka(); break;
             case "krzaki": Krzaki(); break;
             case "baza": Baza(); break;
@@ -369,6 +388,8 @@ public class Test
             case "patrol": Patrol(); break;
             case "klatka": WKlatce(); break;
             case "cmentarz": Cmentarz(); break;
+            case "woda": Kapiel(); break;
+            case "rynek": case "molo": w.gaz = .7f; w.skret = nazwa == "molo" ? 0 : Mathf.Sin(t * .7f) * .15f; break;
             case "lampy": Lampy(); break;
             case "podziemie": Podziemie(); break;
             case "przeszkody": Przeszkody(); break;
@@ -424,6 +445,46 @@ public class Test
         if (etap == 1 && cel) cel.ocena = -1;      // ten człowiek nie usłyszy roweru, więc wynik nie zależy od losu
         w.gaz = t < 2 ? 1 : 0; w.hamulec = t > 3 ? 1 : 0; if (cel) Kadr((cel.lezy > 0 ? cel.jez.PozycjaCiala : cel.transform.position + Vector3.up * .9f), bokKamery);
         if (t > koniec - .2f && etap < 9) { etap = 9; Debug.Log($"[TEST {nazwa}] META potracenia={l.Potracenia} trafieni={l.Trafieni} powod={g.policja.Powod} uciekajacy={l.Ludzie.Count(x => x.strach > 0)}"); }
+    }
+
+    /// <summary>Dwie osoby zostają ciężko ranne; karetka ma przyjechać, zabrać obie i odjechać.</summary>
+    void Karetka()
+    {
+        var k = g.przechodnie.karetka;
+        if (etap == 0 && t > 1.5f) { etap = 1; foreach (var p in g.przechodnie.Ludzie.Where(x => x.gameObject.activeSelf).OrderBy(x => (x.transform.position - r.transform.position).sqrMagnitude).Take(2).ToArray()) { p.lezy = 1; p.jez.Przewroc(p.transform.forward * 3 + Vector3.up); k.Wezwij(p); cel = p; } }
+        if (t - logSieci > 2) { logSieci = t; Debug.Log($"[TEST karetka] t={t:0} stan={k.Teraz} auto={(k.auto.gameObject.activeSelf ? (k.auto.transform.position - cel.transform.position).magnitude : -1):0} v={k.auto.Predkosc:0.0}"); }
+        var a = k.auto.transform; bool pieszo = k.ludzie[0].gameObject.activeSelf; if (k.auto.gameObject.activeSelf) Kadr(pieszo ? (k.ludzie[0].transform.position + k.ludzie[1].transform.position) / 2 + Vector3.up * .8f : a.position + Vector3.up * 1.1f, pieszo ? k.ludzie[0].transform.rotation * new Vector3(3.4f, 1.5f, 2.2f) : a.rotation * new Vector3(4.2f, 1.6f, 4.6f)); CoIle(pieszo ? 2 : 3);
+        if (etap == 1 && k.Zabrani == 2 && k.Teraz == global::Karetka.Stan.Spokoj) { etap = 2; Debug.Log($"[TEST karetka] META zabrani={k.Zabrani} po {t:0} s"); Koniec(); }
+    }
+
+    /// <summary>Służba od początku do końca: jazda radiowozem na sygnale i po kolei wszystkie rodzaje wezwań.</summary>
+    void Policjant()
+    {
+        var s = g.sluzba; var p = g.pieszy; float te = t - czasEtapu; var w = new PoleceniaPieszego(); if (t - logSieci > 2) { logSieci = t; Debug.Log($"[TEST policjant] t={t:0} etap={etap} {s.Teraz} cel={(s.Cel - p.transform.position).magnitude:0} postęp={s.Postep:0.0} v={(p.Auto ? p.Auto.Predkosc : p.Predkosc.magnitude):0.0} osoba={s.Osoba?.Co}"); }
+        // Staje obok celu na piechotę, a auto zostawia tam, gdzie jest
+        void DoCelu(Vector3 c, float ile) { if (p.Auto) p.WysiadzZAuta(true); Vector3 d = p.transform.position - c; d.y = 0; d = d.sqrMagnitude < .1f ? Vector3.right : d.normalized; p.Przenies(DaneZycia.NaZiemi(c + d * ile) + Vector3.up * .05f, Quaternion.LookRotation(-d).eulerAngles.y); }
+        void Dalej(string co) { etap++; czasEtapu = t; CoIle(.1f); Debug.Log($"[TEST policjant] META {co} spraw={s.Zalatwione} po {t:0} s"); }
+        CoIle(4);
+        switch (etap)
+        {
+            case 0: if (t > 1.5f) { s.Zacznij(); Dalej("start"); } break;
+            case 1: if (te > 2) { Debug.Log($"[TEST policjant] META w aucie={(bool)p.Auto}"); s.Syrena(true); Dalej("syrena"); } break;
+            case 2: w.auto = new Samochod.Ster { gaz = te < 3 ? 1 : -1 }; if (te > 4.2f) Dalej($"jazda, v={p.Auto.Predkosc:0.0}"); break;
+            case 3: if (s.Nowa(Sluzba.Sprawa.Poszukiwany)) Dalej("wezwanie"); break;
+            case 4: if (te > 2) { DoCelu(s.Osoba.P, 9); etap = 5; czasEtapu = t; } break;
+            case 5: if (s.Osoba.Co == Bot.Zajecie.Czeka) Dalej("poddał się"); else if (te > 1.5f) DoCelu(s.Osoba.P, 1.5f); break;      // dogania uciekającego
+            case 6: if (te < .2f) DoCelu(s.Osoba.P, 1.6f); w.uzyj = te > 1.5f; if (s.Teraz == Sluzba.Sprawa.Brak) Dalej("kajdanki"); break;
+            case 7: if (te > 2 && s.Nowa(Sluzba.Sprawa.Zaginiony)) Dalej("zaginiony"); break;
+            case 8: if (te > 1 && te < 1.2f) DoCelu(s.Osoba.P, 1.8f); w.uzyj = te > 2.5f; if (s.Teraz == Sluzba.Sprawa.Brak) Dalej("odnaleziony"); break;
+            case 9: if (te > 1 && s.Nowa(Sluzba.Sprawa.Pirat)) Dalej("pirat"); break;
+            case 10: if (te > 1) { if (!p.Auto) { s.auto.Postaw(s.Cel + Vector3.up * 30, Quaternion.identity); p.Przenies(s.auto.transform.position, 0); p.WsiadzDoRadiowozu(s.auto); s.Syrena(true); } s.auto.Cialo.isKinematic = true; s.auto.transform.position = s.Cel + Vector3.up * 7; if (s.Postep >= 1) { s.auto.Cialo.isKinematic = false; Dalej("pirat zjeżdża"); } } break;      // leci nad nim, żeby nie zależeć od ruchu
+            case 11: if (te > 3) { DoCelu(s.Cel, 2.4f); etap = 12; czasEtapu = t; } break;
+            case 12: w.uzyj = te > 1; if (s.Teraz == Sluzba.Sprawa.Brak) Dalej("mandat"); else if (te > 3) { etap = 11; czasEtapu = t - 2; } break;
+            case 13: if (te > 1 && s.Nowa(Sluzba.Sprawa.Wypadek)) Dalej("wypadek"); break;
+            case 14: if (te > 1 && te < 1.2f) DoCelu(s.Cel, 4); if (s.Teraz == Sluzba.Sprawa.Brak) { Dalej("zabezpieczony"); s.Zakoncz(); } break;
+            case 15: if (te > 1) { Debug.Log($"[TEST policjant] META koniec, spraw={s.Zalatwione} (ma być 4), auto stoi={!s.auto.gameObject.activeSelf}"); etap++; Koniec(); } break;
+        }
+        p.we = w;
     }
 
     /// <summary>Po wykroczeniu gracz stoi (albo z opcją -biegnie ucieka pieszo) i czeka na policję, a potem odsiaduje karę.</summary>
@@ -1031,6 +1092,22 @@ public class Test
     }
 
     bool skonczony;
+    /// <summary>Wjazd do Wisły na rowerze, potem skok na piechotę i autem. Za każdym razem gracz ma wrócić na suchy brzeg.</summary>
+    void Kapiel()
+    {
+        var w = g.GetComponent<Woda>() ?? Object.FindFirstObjectByType<Woda>(); var d = Otoczenie.Dane; float te = t - czasEtapu; Vector3 rzeka = g.starty[9]; for (int i = 0; i < 200 && d.Teren(rzeka.x, rzeka.z) > d.woda - 1.5f; i++) rzeka.z += 2; rzeka.y = d.woda + .8f;
+        bool Sucho(Vector3 p) => p.y > d.woda && d.Teren(p.x, p.z) > d.woda;
+        var brzeg = g.starty[0];
+        switch (etap)
+        {
+            case 0: if (te > 1) { g.Postaw(brzeg, 0); Etap(1, "na suchym"); } break;
+            case 1: if (te > 1.6f) { r.Ustaw(rzeka, Quaternion.identity); Etap(2, "rower w wodzie"); } break;
+            case 2: if (te > 2) { Etap(3, $"META rower: kąpieli {w.Kapiele}, sucho={Sucho(r.transform.position)}"); g.Zejdz(); } break;
+            case 3: if (te > 1.6f) { g.pieszy.Przenies(rzeka, 0); Etap(4, "pieszy w wodzie"); } break;
+            case 4: if (te > 2) { Etap(5, $"META pieszy: kąpieli {w.Kapiele}, sucho={Sucho(g.pieszy.transform.position)}"); Koniec(); } break;
+        }
+    }
+
     void Koniec()
     {
         if (skonczony) return; skonczony = true;

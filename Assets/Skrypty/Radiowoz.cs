@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Radiowóz: jedzie wyznaczoną trasą po ulicach, na sygnale, i hamuje przed ludźmi.</summary>
+/// <summary>Radiowóz albo karetka: jedzie wyznaczoną trasą po ulicach, na sygnale, i hamuje przed ludźmi.</summary>
 [RequireComponent(typeof(Rigidbody))]
 public class Radiowoz : MonoBehaviour
 {
     public Transform[] kola; public Renderer[] lampy; public Transform nadwozie; public float promien = .32f, dlugosc = 4.66f, rozstaw = 2.8f; public Shader napisy;
-    public GameObject[] ludzie; public Light[] swiatla; [System.NonSerialized] public bool szybko, patrol;      // szybko: gracz ucieka autem
+    public GameObject[] ludzie; public Light[] swiatla; public string napis = "POLICJA", dzwiek = "syrena"; public Color lakier = new Color(.74f, .76f, .79f); public bool karetka, prowadzony; [System.NonSerialized] public bool szybko, patrol;      // szybko: gracz ucieka autem
     float MaxV => patrol ? 7.5f : szybko ? 21 : 14.5f; const float Hamowanie = 7; static readonly int Emisja = Shader.PropertyToID("_Emisja");
     readonly List<Vector2> trasa = new List<Vector2>(); readonly List<float> odc = new List<float>();
     Rigidbody rb; AudioSource syrena; MaterialPropertyBlock blok; float[] zwrotKol; float s, v, kat, y, pochyl, obrot, kolys, kolysV, przeszkoda = 99; int krok; Ruch[] ruch;
@@ -27,11 +27,16 @@ public class Radiowoz : MonoBehaviour
     void Awake()
     {
         rower = FindAnyObjectByType<Rower>();
-        rb = GetComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.Interpolate; blok = new MaterialPropertyBlock(); ruch = FindObjectsByType<Ruch>();
+        rb = GetComponent<Rigidbody>(); rb.isKinematic = !prowadzony; rb.interpolation = RigidbodyInterpolation.Interpolate; blok = new MaterialPropertyBlock(); ruch = FindObjectsByType<Ruch>();
         zwrotKol = new float[kola.Length]; for (int i = 0; i < kola.Length; i++) zwrotKol[i] = Vector3.Dot(kola[i].right, transform.right) > 0 ? 1 : -1;
-        Kabina.Pomaluj(gameObject, new Color(.74f, .76f, .79f));
+        Kabina.Pomaluj(gameObject, lakier);
         // Napis na drzwiach
         var cz = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); var mat = new Material(napisy) { mainTexture = cz.material.mainTexture }; var granat = new Color(.02f, .07f, .30f);
+        if (karetka)
+        {
+            var czerwony = new Color(.72f, .03f, .04f); foreach (int zn in new[] { -1, 1 }) Napis(new Vector3(zn * 1.0f, 1.30f, -.95f), Quaternion.Euler(0, zn * -90, 0), 2.2f, cz, mat, czerwony, .34f);
+            Napis(new Vector3(0, 1.98f, -2.80f), Quaternion.identity, 1.3f, cz, mat, czerwony); Napis(new Vector3(0, 1.10f, 2.30f), Quaternion.Euler(70, 180, 0), .8f, cz, mat, czerwony, .2f, true); return;      // z przodu lustrzanie, do czytania we wstecznym lusterku
+        }
         foreach (int zn in new[] { -1, 1 }) Napis(new Vector3(zn * .935f, .70f, -.05f), Quaternion.Euler(0, zn * -90, 0), 1.35f, cz, mat, Color.white);
         Napis(new Vector3(0, .80f, -2.36f), Quaternion.identity, .9f, cz, mat, granat); Napis(new Vector3(0, 1.49f, -.95f), Quaternion.Euler(90, 0, 0), 1, cz, mat, granat); Napis(new Vector3(0, 1.03f, 1.45f), Quaternion.Euler(80, 180, 0), .85f, cz, mat, granat);
     }
@@ -39,15 +44,15 @@ public class Radiowoz : MonoBehaviour
     /// <summary>Ludzie w środku widoczni tylko, gdy policjanci siedzą w aucie.</summary>
     public void Zaloga(bool tak) { foreach (var g in ludzie) g.SetActive(tak); }
 
-    void Napis(Vector3 p, Quaternion q, float szer, Font cz, Material mat, Color k)
+    void Napis(Vector3 p, Quaternion q, float szer, Font cz, Material mat, Color k, float wys = .24f, bool lustro = false)
     {
-        var g = new GameObject("Napis_policja"); g.transform.SetParent(nadwozie, false); g.transform.localPosition = p; g.transform.localRotation = q; Napisy.Tekst(g.transform, "POLICJA", cz, mat, k, szer, .24f, 0);
+        var g = new GameObject("Napis_auta"); g.transform.SetParent(nadwozie, false); g.transform.localPosition = p; g.transform.localRotation = q; if (lustro) g.transform.localScale = new Vector3(-1, 1, 1); Napisy.Tekst(g.transform, napis, cz, mat, k, szer, wys, 0);
     }
 
     public void Wlacz(bool tak)
     {
         Sygnal = tak;
-        if (tak && !syrena) { syrena = gameObject.AddComponent<AudioSource>(); syrena.clip = Dzwiek.Nagranie("syrena"); syrena.loop = true; syrena.spatialBlend = 1; syrena.minDistance = 9; syrena.maxDistance = 220; syrena.dopplerLevel = .6f; syrena.volume = .5f; }
+        if (tak && !syrena) { syrena = gameObject.AddComponent<AudioSource>(); syrena.clip = Dzwiek.Nagranie(dzwiek); syrena.loop = true; syrena.spatialBlend = 1; syrena.minDistance = 9; syrena.maxDistance = 220; syrena.dopplerLevel = .6f; syrena.volume = .5f; }
         if (!syrena) return; if (tak && !syrena.isPlaying) syrena.Play(); else if (!tak) syrena.Stop();
     }
     /// <summary>Po zatrzymaniu lampy świecą dalej, a syrena cichnie.</summary>
@@ -81,6 +86,7 @@ public class Radiowoz : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (prowadzony) { if (++krok % 10 == 0 && Sygnal) Przeszkody(); return; }      // jazdą zajmuje się Samochod
         float dt = Time.fixedDeltaTime, cel = 0, vPrzed = v; Vector3 p = rb.position;
         // Porzucony pojazd gracza na drodze zostaje odsunięty na bok
         if (rower.Pieszo && v > .5f) { Vector3 l = transform.InverseTransformPoint(rower.transform.position); if (Mathf.Abs(l.x) < 1.6f && l.z > -2.6f && l.z < 5 && Mathf.Abs(l.y) < 2) { var q = rower.transform.position + transform.right * ((l.x < 0 ? -1 : 1) * 4 * dt); rower.transform.position = q; rower.Cialo.position = q; } }
@@ -120,7 +126,7 @@ public class Radiowoz : MonoBehaviour
         Vector3 oko = transform.position + Vector3.up * .8f + transform.forward * (dlugosc / 2 + .2f); float droga = 3 + v * v / (2 * Hamowanie);
         przeszkoda = Physics.SphereCast(oko, .8f, transform.forward, out var h, droga, (1 << 8) | (1 << 9), QueryTriggerInteraction.Ignore) && !(rower.Pieszo && h.rigidbody == rower.Cialo) ? Mathf.Sqrt(2 * Hamowanie * Mathf.Max(0, h.distance - 2)) : 99;
         if (!Sygnal) return;
-        foreach (var r in ruch) if (r && (r.transform.position - transform.position).sqrMagnitude < 24 * 24) r.Ustap();
+        foreach (var r in ruch) if (r && !r.pirat && (r.transform.position - transform.position).sqrMagnitude < 24 * 24) r.Ustap();
     }
 
     void Update()

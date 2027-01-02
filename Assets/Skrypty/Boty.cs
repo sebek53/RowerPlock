@@ -41,7 +41,17 @@ public class Boty : MonoBehaviour
         int odciete = ZostawNajwieksza(); Gotowe = true; if (Test.Uruchomiony) Debug.Log($"[BOTY] odcinki {d.k.Length / 2}, zagrodzone {zle}, odcięte węzły {odciete}, po {Time.timeSinceLevelLoad:0.0} s");
     }
 
-    bool Gotowe;
+    public bool Gotowe { get; private set; }
+
+    readonly List<Bot> zWezwan = new List<Bot>();
+    /// <summary>Ludzie z wezwań policyjnych: poszukiwani i zaginieni.</summary>
+    public IEnumerable<Zdalny> ZWezwan => zWezwan.Select(b => b.z);
+    public Bot Dodaj(int postac, Typ typ, Color bluza, int wezel, bool czeka)
+    {
+        var z = Instantiate(siec.wzor); z.name = "Z_wezwania"; z.boiska = boiska; z.samochody = pieszy.samochody; z.typ = typ; z.gameObject.SetActive(true); z.UstawKolor(bluza); z.BezKasku(); var b = new Bot(this, z, typ, postac, 0); b.ZWezwania(wezel, czeka); zWezwan.Add(b); return b;
+    }
+    public void Usun(Bot b) { zWezwan.Remove(b); b.z.Usun(); }
+
     Vector3 NaZiemi(int i) => DaneZycia.NaZiemi(new Vector3(wezly[i].x, 0, wezly[i].y));
 
     /// <summary>Usuwa kawałki sieci odcięte od reszty, żeby z każdego miejsca dało się dojechać wszędzie.</summary>
@@ -65,7 +75,7 @@ public class Boty : MonoBehaviour
         while (boty.Count > ma) { boty[boty.Count - 1].z.Usun(); boty.RemoveAt(boty.Count - 1); }
         if (boty.Count < ma) boty.Add(Nowy(boty.Count));        // najwyżej jeden na klatkę
         if (petardy.Wybuchy != wybuchow) { wybuchow = petardy.Wybuchy; foreach (var b in boty) if ((b.P - Gracz).magnitude < 28) b.Uciekaj(Gracz, 9, "Petarda! Wiejemy!"); }
-        foreach (var b in boty) b.Krok();
+        foreach (var b in boty) b.Krok(); foreach (var b in zWezwan) b.Krok();
     }
 
     Bot Nowy(int i)
@@ -119,7 +129,7 @@ public class Boty : MonoBehaviour
 /// <summary>Jeden bot. Dziesięć razy na sekundę liczy, dokąd jechać, a płynny obraz robi z tego Zdalny.</summary>
 public class Bot
 {
-    public enum Zajecie { Jedzie, Stoi, Ucieka, DoPilki, Gra, Wraca, Lezy }
+    public enum Zajecie { Jedzie, Stoi, Ucieka, DoPilki, Gra, Wraca, Lezy, Czeka }
     const float Rytm = .1f, Grawitacja = 9.81f, Promien = .32f;
 
     readonly Boty b; public readonly Zdalny z; readonly Typ typ; readonly int postac; readonly List<int> droga = new List<int>();
@@ -128,18 +138,20 @@ public class Bot
     Vector3 p, skadUcieka; float kat, v, vy, obrot, zegar, doKonca, doSkoku, lot, czasLotu, korba, utknal, bezBoku, niePowtarzaj, chod, kop = -1, omija; int krok, trik, zRzedu; Vector3 ostatnioTu, gdzieUtknal; ushort numer; bool jest, pieszo, kopnal; Vector3 normalna = Vector3.up, rowerP; float rowerKat; Pilka pilka;
 
     float Predkosc => Pojazd.Wszystkie[(int)typ].vMax * .68f;
-    float Ucieczka => Pojazd.Wszystkie[(int)typ].vSprint * .82f;
+    float Ucieczka => Pojazd.Wszystkie[(int)typ].vSprint * .82f * (zmeczenie > 35 ? .7f : 1);
+    bool zWezwania, zakuty; float zmeczenie; public int Postac => postac;
 
     public Bot(Boty boty, Zdalny zdalny, Typ t, int kto, int nr) { b = boty; z = zdalny; typ = t; postac = kto; zegar = nr * Rytm / 4; doSkoku = 3 + nr * 2; }
 
     public void Krok()
     {
         if (jest) Potracenie(); zegar += Time.unscaledDeltaTime; if (zegar < Rytm) return; int ile = Mathf.Min(5, (int)(zegar / Rytm)); zegar -= ile * Rytm; if (zegar > Rytm) zegar = 0; float dt = ile * Rytm;
-        if (!jest || (p - b.Gracz).magnitude > 130 && !b.NaWidoku(p)) { if (!Postaw() && !jest) return; }
+        if (!jest || !zWezwania && (p - b.Gracz).magnitude > 130 && !b.NaWidoku(p)) { if (!Postaw() && !jest) return; }
         Reaguj(dt);
         switch (Co)
         {
             case Zajecie.Lezy: if ((doKonca -= dt) <= 0) { Co = Zajecie.Jedzie; z.Powiedz(Jeden("Ej!", "Ała, moje kolano!", "Uważaj, jak jedziesz!")); if (Random.value < .5f) Uciekaj(b.Gracz, 7, null); } break;
+            case Zajecie.Czeka: break;
             case Zajecie.Stoi: v = Mathf.MoveTowards(v, 0, 6 * dt); if ((doKonca -= dt) <= 0) NowyCel(); Jedz(dt); break;
             case Zajecie.DoPilki: case Zajecie.Gra: case Zajecie.Wraca: Pieszo(dt); break;
             default: Prowadz(dt); break;
@@ -155,12 +167,21 @@ public class Bot
         p = DaneZycia.NaZiemi(new Vector3(b.Wezly[w].x, 0, b.Wezly[w].y)); if (jest) Przeniesien++; jest = true; pieszo = false; pilka = null; v = vy = lot = 0; kat = Random.Range(0, 360f); Co = Zajecie.Jedzie; NowyCel(w); if (droga.Count > 1) kat = Kurs(Punkt(1)); return true;
     }
 
+    /// <summary>Osoba z wezwania: uciekinier jeździ po okolicy i ucieka przed policją, zaginiony czeka w miejscu.</summary>
+    public void ZWezwania(int w, bool czeka)
+    {
+        zWezwania = jest = true; p = DaneZycia.NaZiemi(new Vector3(b.Wezly[w].x, 0, b.Wezly[w].y)); kat = Random.Range(0, 360f); if (czeka) Stan(); else { NowyCel(w); if (droga.Count > 1) kat = Kurs(Punkt(1)); } Nadaj(1);
+    }
+    void Stan() { pilka = null; droga.Clear(); v = chod = obrot = lot = vy = 0; trik = 0; if (!pieszo) { rowerP = p; rowerKat = kat; p += Quaternion.Euler(0, kat, 0) * Vector3.left * .6f; } pieszo = true; Co = Zajecie.Czeka; }
+    public void Poddaj(string co) { Stan(); z.Powiedz(co); }
+    public void Zakuj() { zakuty = true; z.Powiedz("No dobra, moja wina"); }
+
     void NowyCel(int skad = -1)
     {
         Co = Zajecie.Jedzie; if (skad < 0) skad = b.Najblizszy(p, true); krok = 0; pilka = null;
         // Raz na jakiś czas piłka, poza tym jazda po okolicy, często w stronę gracza
-        if (Random.value < .3f && SzukajPilki(skad)) return;
-        for (int i = 0; i < 4; i++) { int d = Random.value < .6f ? b.Losowy(b.Gracz, 5, 28) : b.Losowy(b.Gracz, 20, 75); if (d >= 0 && d != skad && b.Droga(skad, d, droga)) { PominCofanie(); return; } }
+        if (!zWezwania && Random.value < .3f && SzukajPilki(skad)) return;
+        for (int i = 0; i < 4; i++) { int d = zWezwania ? b.Losowy(p, 25, 80) : Random.value < .6f ? b.Losowy(b.Gracz, 5, 28) : b.Losowy(b.Gracz, 20, 75); if (d >= 0 && d != skad && b.Droga(skad, d, droga)) { PominCofanie(); return; } }
         droga.Clear(); Co = Zajecie.Stoi; doKonca = 2;
     }
 
@@ -193,7 +214,7 @@ public class Bot
 
     public void Uciekaj(Vector3 skad, float ile, string krzyk)
     {
-        if (Co == Zajecie.Lezy || Co == Zajecie.Ucieka) { doKonca = Mathf.Max(doKonca, ile); return; }
+        if (Co == Zajecie.Czeka) return; if (Co == Zajecie.Lezy || Co == Zajecie.Ucieka) { doKonca = Mathf.Max(doKonca, ile); return; }
         if (krzyk != null && z.Dymek == "") z.Powiedz(krzyk); Ucieczek++; if (pieszo) { pieszo = false; p = rowerP; kat = rowerKat; }
         skadUcieka = skad; pilka = null; Co = Zajecie.Ucieka; doKonca = ile; krok = 0; Vector3 od = p - skad; od.y = 0; od = od.sqrMagnitude < .1f ? Quaternion.Euler(0, kat, 0) * Vector3.forward : od.normalized;
         int d = b.Losowy(p + od * 65, 0, 35); if (d < 0 || !b.Droga(b.Najblizszy(p, true), d, droga)) droga.Clear(); else PominCofanie();
@@ -201,7 +222,14 @@ public class Bot
 
     void Reaguj(float dt)
     {
-        niePowtarzaj -= dt; if (b.GraczSchowany || Co == Zajecie.Lezy) return; Vector3 d = b.Gracz - p; d.y = 0; Vector3 vg = b.PredkoscGracza; vg.y = 0; float odl = d.magnitude;
+        niePowtarzaj -= dt; if (b.GraczSchowany || Co == Zajecie.Lezy || Co == Zajecie.Czeka) return; Vector3 d = b.Gracz - p; d.y = 0; Vector3 vg = b.PredkoscGracza; vg.y = 0; float odl = d.magnitude;
+        if (zWezwania)
+        {
+            if (Co == Zajecie.Ucieka) { zmeczenie += dt; if (odl < 45) doKonca = Mathf.Max(doKonca, 4); }
+            else { zmeczenie = Mathf.Max(0, zmeczenie - dt / 2); if (odl < 30 && !Physics.Linecast(p + Vector3.up * 1.4f, b.Gracz + Vector3.up * 1.4f, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) Uciekaj(b.Gracz, 9, Jeden("O nie, policja!", "Nie złapiecie mnie!", "Spadam!")); }
+            return;
+        }
+        if (b.gra.sluzba.Trwa) { if (Co != Zajecie.Ucieka && niePowtarzaj <= 0 && odl < 7 && vg.magnitude < 2) { niePowtarzaj = 60; z.Powiedz(Jeden("Dzień dobry!", "Ja nic nie zrobiłem!", "Kogo szukacie?")); } return; }
         if (b.PolicjaObok(p)) { Uciekaj(b.policja.policjanciGdzie, 10, Jeden("Policja! Spadamy!", "Wiejemy!", "To nie ja!")); return; }
         // Berek: gracz siedzi na ogonie, więc bot próbuje mu uciec
         if (Co == Zajecie.Jedzie && niePowtarzaj <= 0 && odl < 5 && vg.magnitude > 3 && Vector3.Dot(d, Przod) < 0 && Vector3.Dot(vg.normalized, Przod) > .6f) { niePowtarzaj = 45; if (Random.value < .6f) Uciekaj(b.Gracz, 12, Jeden("Nie złapiesz mnie!", "Goń mnie!", "Kto pierwszy?")); }
@@ -211,7 +239,7 @@ public class Bot
     /// <summary>Rozpędzony gracz przewraca bota. Liczy się miejsce, w którym bota widać, a nie wyliczone naprzód.</summary>
     void Potracenie()
     {
-        if (Co == Zajecie.Lezy || b.GraczSchowany || b.rower.Rozbity) return; Vector3 d = z.Miejsce - Vector3.up * 1.6f - b.Gracz, vg = b.PredkoscGracza; if (Mathf.Abs(d.y) > 1.3f) return; d.y = vg.y = 0;
+        if (Co == Zajecie.Lezy || Co == Zajecie.Czeka || b.GraczSchowany || b.rower.Rozbity) return; Vector3 d = z.Miejsce - Vector3.up * 1.6f - b.Gracz, vg = b.PredkoscGracza; if (Mathf.Abs(d.y) > 1.3f) return; d.y = vg.y = 0;
         if (d.magnitude < (b.pieszy.Auto ? 1.7f : .95f) && vg.magnitude > 3.4f && Vector3.Dot(d, vg) > 0) Przewroc(vg);
     }
 
@@ -339,7 +367,7 @@ public class Bot
         numer += (ushort)ile; bool lezy = Co == Zajecie.Lezy, ziemia = lot <= 0; float ster = Mathf.Clamp(Mathf.Atan(obrot * Mathf.Deg2Rad * 1.02f / Mathf.Max(1.5f, v)) * Mathf.Rad2Deg, -35, 35);
         var s = new Zdalny.Stan { numer = numer, typ = (byte)typ, p = p, v = Przod * (pieszo ? chod : v) + Vector3.up * (ziemia ? 0 : vy), skret = ster, przysiad = ziemia ? doSkoku < .25f && v > 3.2f ? .7f : .1f : .35f, korba = korba, pilka = -1 };
         s.flagi = (byte)((ziemia ? 1 : 0) | (lezy ? 2 : 0) | (v > .6f && ziemia && Co != Zajecie.Stoi ? 4 : 0) | (Co == Zajecie.Ucieka ? 16 : 0) | (postac == 1 ? 32 : 0));
-        if (pieszo) { s.pieszo = true; s.q = Quaternion.Euler(0, kat, 0); s.chod = chod; s.pojazd = rowerP; s.katPojazdu = rowerKat; if (kop >= 0) { s.akcja = (byte)(kop < .5f ? Akcja.ZamachNoga : Akcja.Kop); s.postep = kop < .5f ? kop * 2 : kop * 2 - 1; } }
+        if (pieszo) { s.pieszo = true; s.kuca = zakuty; s.q = Quaternion.Euler(0, kat, 0); s.chod = chod; s.pojazd = rowerP; s.katPojazdu = rowerKat; if (kop >= 0) { s.akcja = (byte)(kop < .5f ? Akcja.ZamachNoga : Akcja.Kop); s.postep = kop < .5f ? kop * 2 : kop * 2 - 1; } }
         else
         {
             float przechyl = ziemia ? Mathf.Clamp(-Mathf.Atan(v * obrot * Mathf.Deg2Rad / Grawitacja) * Mathf.Rad2Deg, -30, 30) : 0; Vector3 f = Vector3.ProjectOnPlane(Przod, normalna).normalized;

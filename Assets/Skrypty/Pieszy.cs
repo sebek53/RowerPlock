@@ -79,10 +79,21 @@ public class Pieszy : MonoBehaviour
     /// <summary>Gracz wsiada do zaparkowanego auta. Zielone wolno wypożyczyć, każde inne to kradzież.</summary>
     public void WsiadzDoAuta(int i)
     {
-        if (Auto || !Aktywny) return; Kucaj(false); PuscPilke(Vector3.zero); Zamach = 0; zamach = Rodzaj.Brak; nrAuta = i; bool moje = parking.NaMinuty(i); Vector3 p = parking.Miejsce(i); parking.Zabierz(i); Auto = samochody[parking.Typ(i)];
-        foreach (var a in Auto.GetComponentsInChildren<Collider>()) { foreach (var b in rower.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(a, b); foreach (var q in policja.ludzie) Physics.IgnoreCollision(a, q.GetComponent<Collider>()); }
-        Auto.Przejmij(p, parking.Obrot(i), parking.Kolor16(i), rower.postac); cc.enabled = false; poziom = Vector3.zero; pion = 0; jezdziec.Ukryj(true); Dzwiek.Graj("drzwi", p, .8f); rower.chod = default; rower.chod.wAucie = true; Podpowiedz = "";
+        if (Auto || !Aktywny) return; Kucaj(false); PuscPilke(Vector3.zero); Zamach = 0; zamach = Rodzaj.Brak; nrAuta = i; bool moje = parking.NaMinuty(i); Vector3 p = parking.Miejsce(i); parking.Zabierz(i); Zajmij(samochody[parking.Typ(i)], p, parking.Obrot(i), parking.Kolor16(i));
         if (!moje) { parking.Wyj(p); policja.Zglos("kradzież auta", p); } Debug.Log($"[AUTO] wsiada nr {i} typ {parking.Typ(i)} na minuty={moje}");
+    }
+
+    void Zajmij(Samochod s, Vector3 p, Quaternion q, int lakier)
+    {
+        Auto = s;
+        foreach (var a in Auto.GetComponentsInChildren<Collider>()) { foreach (var b in rower.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(a, b); foreach (var l in policja.ludzie) Physics.IgnoreCollision(a, l.GetComponent<Collider>()); }
+        Auto.Przejmij(p, q, lakier, rower.postac); cc.enabled = false; poziom = Vector3.zero; pion = 0; jezdziec.Ukryj(true); Dzwiek.Graj("drzwi", p, .8f); rower.chod = default; rower.chod.wAucie = true; Podpowiedz = "";
+    }
+
+    /// <summary>Radiowóz na służbie nie należy do parkingu, więc po wyjściu stoi tam, gdzie stanął.</summary>
+    public void WsiadzDoRadiowozu(Samochod s)
+    {
+        if (Auto || !Aktywny) return; Kucaj(false); PuscPilke(Vector3.zero); Zamach = 0; zamach = Rodzaj.Brak; nrAuta = -1; Zajmij(s, s.transform.position, s.transform.rotation, 0);
     }
 
     /// <summary>Auto zostaje na miejscu, a gracz staje obok. Bez przymusu trzeba najpierw zwolnić.</summary>
@@ -95,7 +106,7 @@ public class Pieszy : MonoBehaviour
             miejsce = Physics.Raycast(c + Vector3.up * 1.2f, Vector3.down, out var h, 4, Teren & ~(1 << 10), QueryTriggerInteraction.Ignore) ? h.point : c; break;
         }
         var q = Quaternion.LookRotation(Vector3.ProjectOnPlane(t.forward, Vector3.up)); Physics.Raycast(t.position + Vector3.up, Vector3.down, out var z, 3, DaneZycia.Podloze, QueryTriggerInteraction.Ignore); Vector3 n = z.collider ? z.normal : Vector3.up;
-        Auto.gameObject.SetActive(false); parking.Odstaw(nrAuta, z.collider ? z.point : t.position, Quaternion.FromToRotation(Vector3.up, n) * q); Auto = null; rower.chod = default; jezdziec.Ukryj(false); Przenies(miejsce + Vector3.up * .03f, q.eulerAngles.y); czasSkoku = 0; poprzSkok = poprzAkcja = poprzKamien = true; Dzwiek.Graj("drzwi", miejsce, .8f); return true;
+        if (nrAuta < 0) Auto.Zaparkuj(); else Auto.gameObject.SetActive(false); if (nrAuta >= 0) parking.Odstaw(nrAuta, z.collider ? z.point : t.position, Quaternion.FromToRotation(Vector3.up, n) * q); Auto = null; rower.chod = default; jezdziec.Ukryj(false); Przenies(miejsce + Vector3.up * .03f, q.eulerAngles.y); czasSkoku = 0; poprzSkok = poprzAkcja = poprzKamien = true; Dzwiek.Graj("drzwi", miejsce, .8f); return true;
     }
 
     /// <summary>Gracz siedzi w aucie: postać jedzie razem z nim.</summary>
@@ -189,6 +200,7 @@ public class Pieszy : MonoBehaviour
     {
         if (we.uzyj)
         {
+            if (!Trzymana && gra.sluzba.Uzyj(transform.position)) return;
             var p = PilkaObok; float doPojazdu = DoPojazdu;
             if (Trzymana) PuscPilke(poziom + transform.forward * .5f);
             else if (klatka.Uzyj(transform.position)) { Kucaj(false); return; }
@@ -256,7 +268,7 @@ public class Pieszy : MonoBehaviour
     void Podpowiedzi(bool plot)
     {
         var p = PilkaObok;
-        Podpowiedz = Trzymana ? Idealnie > 0 ? "Przytrzymaj F i puść na znaczniku: rzut do kosza" : "F: rzut   E: odłóż piłkę"
+        string sluzba = gra.sluzba.Podpowiedz(transform.position); Podpowiedz = sluzba != "" ? sluzba : Trzymana ? Idealnie > 0 ? "Przytrzymaj F i puść na znaczniku: rzut do kosza" : "F: rzut   E: odłóż piłkę"
             : zamach == Rodzaj.Petarda ? "Lont się pali! Puść Z, żeby rzucić"
             : klatka.Podpowiedz(transform.position) is var kl && (kl != "" || Klatka.Gdzie != Klatka.Strefa.Dwor) ? kl
             : plot ? "Spacja: przejdź przez siatkę"

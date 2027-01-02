@@ -1,6 +1,6 @@
 # RowerPlock
 
-Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po Osiedlu Tysiąclecia w Płocku, samemu lub ze znajomymi. Są triki, a po zejściu z pojazdu piłka nożna, koszykówka i rzucanie kamieniami. Do tego wyzwania na czas, 30 złotych kapsli do znalezienia, przechodnie i gołębie. Można grać chłopakiem albo dziewczyną.
+Gra w Unity: jazda rowerem, hulajnogą, hulajnogą elektryczną i deskorolką po Osiedlu Tysiąclecia i Starym Mieście w Płocku, samemu lub ze znajomymi. Są triki, a po zejściu z pojazdu piłka nożna, koszykówka i rzucanie kamieniami. Do tego wyzwania na czas, 30 złotych kapsli do znalezienia, przechodnie i gołębie. Można grać chłopakiem albo dziewczyną.
 
 Ludzie reagują na to, co robisz. Za potrącenie, rzucanie w ludzi albo niszczenie aut i szyb świadek zadzwoni na policję. Można uciec, schować się w krzakach, na drzewie albo w bloku, zejść do kanału. Co jakiś czas po osiedlu chodzi lub jeździ patrol.
 
@@ -27,7 +27,7 @@ Można wejść do bloków: schodami albo windą na górę i przez właz na dach.
 | N | plan osiedla | plan osiedla |
 | U I O P | triki na hulajnogach i deskorolce | |
 | R | powrót po upadku | powrót na pojazd |
-| V, 1–8, C, J, H, M | pojazd, miejsce, kamera, jakość, pomoc, menu | to samo |
+| V, 1–9 i 0, C, J, H, M | pojazd, miejsce, kamera, jakość, pomoc, menu | to samo |
 
 Mysz w czasie jazdy rusza głową: postać i kamera patrzą w bok, a pojazd jedzie swoim torem. Skręca się klawiszami A i D. Lewy przycisk to gaz, prawy hamulec.
 
@@ -46,6 +46,25 @@ Przy budowaniu: 1–9 i 0 wybierają element, Q obraca, F stawia, X rozbiera, B 
 7. Do bloku, do którego weszło się na ich oczach, jeden wejdzie za tobą, a drugi popilnuje drzwi. Spod drzewa też nie odejdą, jeśli widzieli, jak wchodzisz.
 8. Pościg kończy się, gdy policja dość długo cię nie widzi. Pomagają krzaki, drzewa, klatki schodowe i kanały: studzienki są połączone, więc wychodzi się w innym miejscu. Jeśli policjant widział, jak schodzisz, pójdzie za tobą.
 
+## Tryb policjanta
+
+Włącza go przycisk „Tryb policjanta” w menu. Dostajesz mundur i radiowóz, a pseudonimy graczy znikają. Po chwili dyżurny zgłasza sprawę:
+
+- **poszukiwany**: na karcie jest jego portret i opis, trzeba go znaleźć, dogonić i zakuć w kajdanki,
+- **zaginiony**: ktoś zgubił się w okolicy i czeka na pomoc,
+- **pirat drogowy**: dogoń auto na sygnale, zatrzymaj je i skontroluj kierowcę,
+- **wypadek**: dojedź przed karetką i pilnuj miejsca, aż zabierze rannego.
+
+Strzałka i plan pokazują okolicę. Q włącza sygnał, E wsiada, zakuwa i kontroluje, R stawia radiowóz obok ciebie. Za każdą sprawę są punkty, więcej za szybką, a za kolejne sprawy awans od posterunkowego do inspektora. Skargi na policjanta zabierają punkty.
+
+## Karetka
+
+Gdy potrącony człowiek sam nie wstaje, przyjeżdża karetka na sygnale. Ratownicy opatrują go, kładą na noszach i odjeżdżają. Auta na ulicach zjeżdżają jej z drogi.
+
+## Stare Miasto
+
+Mapa ciągnie się od osiedla do Wisły, bez ekranu ładowania po drodze. Są tam Stary Rynek z ratuszem i fontanną, fara z dzwonnicą, Tumska, katedra, zamek, amfiteatr, plaża, przystań i molo. Kto wpadnie do Wisły, wraca na brzeg. Na start można wybrać Stary Rynek (9) albo molo (0).
+
 ## Auta
 
 Zielone auta są na minuty i wolno je brać. Każde inne ma właściciela, więc to kradzież. Policja przyjedzie też za przekroczenie prędkości, jazdę po trawniku albo chodniku, stłuczkę i potrącenie. Obowiązujący limit pokazuje znak przy prędkościomierzu.
@@ -62,7 +81,7 @@ Kręte tunele łączą studzienki, a między nimi są hale. Jest ciemno, więc p
 
 ## Odkrywanie
 
-Plan osiedla odsłania się tam, gdzie gracz był. Do odkrycia jest 46 miejsc i 20 skrzyń. Kliknięcie odkrytego miejsca na planie przenosi do niego.
+Plan osiedla odsłania się tam, gdzie gracz był. Do odkrycia jest 65 miejsc i 20 skrzyń. Kliknięcie odkrytego miejsca na planie przenosi do niego.
 
 ## Baza, petardy i trawniki
 
@@ -80,16 +99,17 @@ Niebieska bramka to start wyzwania: wjedź w nią albo wybierz trasę w menu, po
 | teren | NMT, geoportal.gov.pl |
 | ogródek jordanowski | odrysowany z ortofotomapy |
 | Cmentarz Stary | obrys, alejki i bramy z OpenStreetMap, kwatery i drzewa z ortofotomapy |
+| Stare Miasto | obrysy budynków i ulice z OpenStreetMap, bruk, zieleń, auta i kolory dachów z ortofotomapy, wygląd zabytków na podstawie zdjęć z Wikimedia Commons |
 | trawniki, drzewa, auta na parkingach | odczytane z ortofotomapy 10 cm, geoportal.gov.pl |
 
-Kolory elewacji, część pięter i gatunki drzew są przybliżone. Skatepark i góra są zmyślone. Nagrobki na cmentarzu są wzorcowe i nie mają nazwisk, a muru i wyglądu bram nie dało się odczytać z map.
+Kolory kamienic i układ ich okien są zmyślone, a ratusz, fara i katedra uproszczone. Kolory elewacji, część pięter i gatunki drzew są przybliżone. Skatepark i góra są zmyślone. Nagrobki na cmentarzu są wzorcowe i nie mają nazwisk, a muru i wyglądu bram nie dało się odczytać z map.
 
 ## Jak zbudować
 
 Potrzebne: Unity 6000.6.10f1 (moduł WebGL), Blender 5.2, Python 3 z `numpy`, `opencv-python`, `pillow`, `networkx`. Duże pliki pośrednie nie są w repozytorium, tworzą je skrypty. Polecenia uruchamiaj w Git Bash z katalogu projektu.
 
-1. Pobierz dane: `cd Narzedzia && python pobierz.py`
-2. Przygotuj opis osiedla i tekstury: `python przygotuj.py && python tekstury.py`
+1. Pobierz dane: `cd Narzedzia && python pobierz.py && python pobierz_miasto.py`
+2. Przygotuj opis osiedla, śródmieścia i tekstury: `python przygotuj.py && python przygotuj.py miasto && python tekstury.py`
 3. Wymodeluj osiedle i wróć do katalogu projektu: `blender -b -P osiedle.py -- --bez-podgladu && cd ..`
 4. Złóż scenę i program do testów (`Gra/`, nie jest wydawany): `bash Narzedzia/unity.sh Budowa.Wszystko`
 5. Zbuduj wersję do przeglądarki (`WebGL/`): `bash Narzedzia/unity.sh Budowa.Przegladarka webgl -buildTarget WebGL`
@@ -97,7 +117,7 @@ Potrzebne: Unity 6000.6.10f1 (moduł WebGL), Blender 5.2, Python 3 z `numpy`, `o
 
 Trasy wyzwań, kapsle i chodniki przechodniów liczy `python Narzedzia/zycie.py` (wynik jest w repozytorium). Po zmianach na mapie uruchom go, zbuduj grę, sprawdź przeszkody przez `bash Narzedzia/test.sh chodniki` i uruchom go ponownie.
 
-Ogródek i cmentarz opisują `Narzedzia/ogrodek.py` i `Narzedzia/cmentarz.py`, a mundury policjantów maluje `Narzedzia/mundur.py`.
+Kamienice, zabytki i molo buduje `Narzedzia/miasto.py`, a teren i rzekę liczy `Narzedzia/opis_miasta.py`. Ogródek i cmentarz opisują `Narzedzia/ogrodek.py` i `Narzedzia/cmentarz.py`, a mundury policjantów i ratowników maluje `Narzedzia/mundur.py`.
 
 Postacie robią `Narzedzia/postac.py` (Blender) i `Narzedzia/postac_tekstury.py` z plików Microsoft Rocketbox `Male_Child_01` i `Female_Child_01` w `Narzedzia/dane/postacie/`. Gotowe modele są w repozytorium, więc do budowania gry nie są potrzebne.
 
@@ -109,7 +129,7 @@ Płynność mierzy gra otwarta z adresem `gra/?pomiar=1`: co 2 sekundy wypisuje 
 
 Testy działają też w przeglądarce, na własnym komputerze: `python -m http.server 8137 -d WebGL`, potem `http://localhost:8137/?arg=-test,postoj,-pojazd,0`. Wynik jest w konsoli. Przed wydaniem uruchom tak przynajmniej `postoj` (pojazd ma stać nieruchomo w każdym miejscu startu) i `jazda`.
 
-`bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`, `prosto`, `trik:3`, `plot:1` (siatka i kosze), `noga:3` (bramka, kamień), `auta` (modele), `wyzwanie` (trasa z `OPCJE="-trasa 0"`), `kapsle`, `ludzie`, `golebie`, `potracenie`, `szkody`, `swiadek` (od telefonu do kary, krócej z `OPCJE="-kara 4 -dojazd 8"`), `policja`, `ucieczka` (kanałem), `krzaki`, `baza`, `petarda`, `balkony` (czy da się przez nie przejść), `trawnik2` (kupy i kretowiska), `prowadz` (auto, przepisy, kradzież), `podziemie`, `lampy`, `plecak`, `plac` (ogródek), `cmentarz`, `przeszkody` (bieg i przeskakiwanie). Dziewczyna: `OPCJE="-postac 1"`. Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
+`bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`, `prosto`, `trik:3`, `plot:1` (siatka i kosze), `noga:3` (bramka, kamień), `auta` (modele), `wyzwanie` (trasa z `OPCJE="-trasa 0"`), `kapsle`, `ludzie`, `golebie`, `potracenie`, `szkody`, `swiadek` (od telefonu do kary, krócej z `OPCJE="-kara 4 -dojazd 8"`), `policja`, `policjant` (służba, cztery sprawy), `karetka`, `miasto` (widoki Starego Miasta), `rynek`, `molo`, `woda` (kąpiel w Wiśle), `ucieczka` (kanałem), `krzaki`, `baza`, `petarda`, `balkony` (czy da się przez nie przejść), `trawnik2` (kupy i kretowiska), `prowadz` (auto, przepisy, kradzież), `podziemie`, `lampy`, `plecak`, `plac` (ogródek), `cmentarz`, `przeszkody` (bieg i przeskakiwanie). Dziewczyna: `OPCJE="-postac 1"`. Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
 
 Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj proba" SUFIKS=A bash Narzedzia/test.sh siec:1`. Piłki i chodzenie: jedna kopia z `noga:3`, druga z `patrz:0`, obie z `OPCJE="-siec proba"`. Pokój na hasło: dwie kopie z `-haslo kot` mają się widzieć, a trzecia, uruchomiona kilka sekund później bez hasła albo ze złym, ma dostać odmowę. Test `pokoje` sprawdza szyfrowanie i pokazuje listę pokojów. Test `czat` (dwie kopie, `-siec proba`, z hasłem i bez) sprawdza rozmowę, filtr i blokady.
 
@@ -132,6 +152,9 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Pomiar.cs` | pomiar płynności i drżenia |
 | `Assets/Skrypty/Boty.cs` | czterech graczy sterowanych przez komputer |
 | `Assets/Skrypty/Policja.cs`, `Radiowoz.cs`, `Policjant.cs`, `Nawigacja.cs` | zgłoszenie, pościg, zatrzymanie i szukanie drogi |
+| `Assets/Skrypty/Sluzba.cs`, `Gra_Sluzba.cs` | tryb policjanta: wezwania, portret, nagrody, karta sprawy na ekranie |
+| `Assets/Skrypty/Karetka.cs` | wezwanie karetki, ratownicy i nosze |
+| `Assets/Skrypty/Woda.cs` | wpadnięcie do Wisły i powrót na brzeg |
 | `Assets/Skrypty/Kanaly.cs`, `Krzaki.cs` | studzienki z tunelami i kryjówki w krzakach |
 | `Assets/Skrypty/Bazy.cs`, `Petardy.cs`, `Niespodzianki.cs` | budowanie baz, petardy, kupy i kretowiska |
 | `Assets/Skrypty/Gra.cs` | sterowanie, menu, punkty, ekran |

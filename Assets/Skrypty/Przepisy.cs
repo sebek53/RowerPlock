@@ -36,6 +36,6 @@ public class Przepisy : MonoBehaviour
 
     void Zlam(int nr, string co)
     {
-        if (Time.time - ostatnio[nr] < Przerwa) return; ostatnio[nr] = Time.time; Zlamane++; Debug.Log($"[PRZEPISY] {co}"); policja.Zglos(co, pieszy.Auto.transform.position); if (policja.Teraz != Policja.Stan.Zgloszenie) gra.Komunikat("Wykroczenie: " + co, 3);
+        if (Time.time - ostatnio[nr] < Przerwa) return; ostatnio[nr] = Time.time; Zlamane++; Debug.Log($"[PRZEPISY] {co}"); policja.Zglos(co, pieszy.Auto.transform.position); if (policja.Teraz != Policja.Stan.Zgloszenie && !gra.sluzba.Trwa) gra.Komunikat("Wykroczenie: " + co, 3);
     }
 }

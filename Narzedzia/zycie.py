@@ -7,9 +7,11 @@ from pathlib import Path
 import networkx as nx
 
 import cmentarz
+import miasto
 
 TU = Path(__file__).parent
 D = json.loads((TU / "dane" / "opis.json").read_text(encoding="utf-8"))
+miasto.dolacz(D)
 os_ = json.loads((TU.parent / "Assets/Modele/osiedle.json").read_text(encoding="utf-8"))
 SRODEK, ZASIEG = (-250, -110), 330
 PIESZE = {"footway", "pedestrian", "path", "living_street", "cycleway"}
@@ -28,28 +30,39 @@ AUTA = [(-p[0], -p[2], math.radians(p[3]), os_["auta"][int(p[4])]) for p in zip(
 PNIE = [(-t[0], -t[2]) for t in zip(*[iter(os_["drzewa"])] * 8)]
 
 
+def w_kratki(lista, bok=8):
+    """Dzieli punkty na kwadraty, żeby przy każdym odcinku nie przeglądać całego miasta."""
+    k = {}
+    for e in lista:
+        k.setdefault((int(e[0] // bok), int(e[1] // bok)), []).append(e)
+    return lambda x, y: [e for a in (-1, 0, 1) for b in (-1, 0, 1) for e in k.get((int(x // bok) + a, int(y // bok) + b), ())]
+
+
+auta_przy, pnie_przy = w_kratki(AUTA), w_kratki(PNIE)
+
+
 def wolny(p, q, luz=.6):
     """Czy da się przejechać: bez zaparkowanych aut, pni i przeszkód wykrytych przez grę. Luz to połowa szerokości pojazdu."""
     if tuple(gra(p) + gra(q)) in ZASTAWIONE or tuple(gra(q) + gra(p)) in ZASTAWIONE:
         return False
     sx, sy = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
     probki = [(p[0] + (q[0] - p[0]) * i / 6, p[1] + (q[1] - p[1]) * i / 6) for i in range(7)]
-    for x, y, kat, a in AUTA:
+    for x, y, kat, a in auta_przy(sx, sy):
         if abs(x - sx) < 7 and abs(y - sy) < 7:
             for u, v in probki:
                 dx, dz = x - u, y - v                       # w grze obie osie są odwrócone
                 if abs(dx * math.sin(kat) + dz * math.cos(kat)) < a["l"] / 2 + luz and abs(dx * math.cos(kat) - dz * math.sin(kat)) < a["w"] / 2 + luz:
                     return False
-    return not any(abs(x - sx) < 5 and abs(y - sy) < 5 and min(math.dist((x, y), s) for s in probki) < luz + .25 for x, y in PNIE)
+    return not any(abs(x - sx) < 5 and abs(y - sy) < 5 and min(math.dist((x, y), s) for s in probki) < luz + .25 for x, y in pnie_przy(sx, sy))
 
 
 def gra(p):
     return [round(-p[0], 2), round(-p[1], 2)]
 
 
-def graf(rodzaje, wszystkie=False, luz=.6, zasieg=ZASIEG, szerokie=99, zachod=False):
+def graf(rodzaje, wszystkie=False, luz=.6, zasieg=ZASIEG, szerokie=99, zachod=False, srodmiescie=False):
     """Punkty bliższe niż 1,5 m to jedno skrzyżowanie; długie odcinki dzielone co 6 m. Inne drogi wchodzą, gdy są szerokie."""
-    g, kratka = nx.Graph(), {}; w_zasiegu = lambda p: math.dist(p, SRODEK) < zasieg or zachod and cmentarz.w_zachodzie(p)
+    g, kratka = nx.Graph(), {}; w_zasiegu = lambda p: math.dist(p, SRODEK) < zasieg or zachod and cmentarz.w_zachodzie(p) or srodmiescie and (miasto.w_miescie(p, D) or miasto.wewn(p, D["kadr"]))
 
     def wezel(p):
         i, j = round(p[0] / 1.5), round(p[1] / 1.5)
@@ -125,9 +138,10 @@ def skroty(g):
 
 
 calosc = graf(JEZDNE, True)
+cale_miasto = graf(JEZDNE, True, srodmiescie=True)
 trawa = skroty(calosc)
-(TU.parent / "Logi/odcinki.csv").write_text("\n".join(",".join(map(str, gra(p) + gra(q))) for p, q in [*calosc.edges, *trawa]))
-piesze, jezdne = graf(PIESZE), calosc.copy()
+(TU.parent / "Logi/odcinki.csv").write_text("\n".join(",".join(map(str, gra(p) + gra(q))) for p, q in [*cale_miasto.edges, *trawa]))
+piesze, jezdne, piesze_miasta = graf(PIESZE), calosc.copy(), graf(PIESZE, srodmiescie=True)
 jezdne.remove_edges_from([e for e in calosc.edges if not wolny(*e)])
 jezdne.add_edges_from([(p, q, dict(w=2.5 * math.dist(p, q) + 4)) for p, q in trawa if wolny(p, q)])
 jezdne = jezdne.subgraph(max(nx.connected_components(jezdne), key=len)).copy()
@@ -159,11 +173,11 @@ kapsle = [gra(p) for p in kapsle] + [[round(x - px, 2), round(z - pz, 2)] for x,
 golebie = [gra(bliski(piesze, *p)) for p in (skwer, (skwer[0] - 14, skwer[1] + 9), (aleja[0] + 6, aleja[1] + 25), (250, 150), (120, 170), wieze, (330, 10), (400, 40))]
 
 # Policja: radiowóz jeździ ulicami i szerokimi alejami, policjanci biegają wszędzie, gdzie da się przejść
-ulice = graf(ULICE, luz=1.05, zasieg=470, szerokie=3.9)
-(TU.parent / "Logi/odcinki_auto.csv").write_text("\n".join(",".join(map(str, gra(p) + gra(q))) for p, q in graf(ULICE, True, zasieg=470, szerokie=3.9).edges))
+ulice = graf(ULICE, luz=1.05, zasieg=470, szerokie=3.9, srodmiescie=True)
+(TU.parent / "Logi/odcinki_auto.csv").write_text("\n".join(",".join(map(str, gra(p) + gra(q))) for p, q in graf(ULICE, True, zasieg=470, szerokie=3.9, srodmiescie=True).edges))
 ulice.remove_edges_from([(p, q) for p, q in list(ulice.edges) if {tuple(gra(p) + gra(q)), tuple(gra(q) + gra(p))} & ZASTAWIONE_AUTO])
 ulice = ulice.subgraph(max(nx.connected_components(ulice), key=len)).copy()
-biegowe = graf(JEZDNE | ULICE, True, zasieg=400, zachod=True)
+biegowe = graf(JEZDNE | ULICE, True, zasieg=400, zachod=True, srodmiescie=True)
 biegowe.remove_edges_from([e for e in list(biegowe.edges) if not wolny(*e, .35) or any(cmentarz.odleglosc(b, *e) < 1.5 for b in D["cmentarz"]["boczne"])])
 biegowe.add_edges_from([(p, q, dict(w=1.3 * math.dist(p, q))) for p, q in skroty(biegowe) if wolny(p, q, .35) and not any(cmentarz.wewn(e, D["cmentarz"]["p"]) for e in (p, q))])
 biegowe = biegowe.subgraph(max(nx.connected_components(biegowe), key=len)).copy()
@@ -200,13 +214,15 @@ def do_odcinka(p, a, b):
 limity = [min(odcinki, key=lambda o: do_odcinka(p, *o[:2]))[2] for p in ulice]
 
 # Miejsca do odkrycia: z nazw budynków i z tego, co zbudowaliśmy sami
-kx, ky = ([p[i] for p in D["kadr"] + D["cmentarz"]["p"]] for i in (0, 1))
-DO_ODKRYCIA = {"SDK Spółdzielczy": "Spółdzielczy Dom Kultury", "Top Market": None, "Galeria Mosty": None, "Bricomarché": None, "Hotel Płock": "Hotel Płock", "Cortez": None, "Biedronka": None, "Urząd Pocztowy": "Poczta", "Teatr Dramatyczny": "Teatr Dramatyczny",
+kx, ky = ([p[i] for p in D["kadr"] + D["cmentarz"]["p"] + D["miasto"]["obszar"]] for i in (0, 1))
+DO_ODKRYCIA = {"Urząd Miasta": "Ratusz", "Kościół pw. Świętego Bart": "Fara św. Bartłomieja", "Katedra pw": "Katedra Płocka", "Muzeum Diec": "Muzeum Diecezjalne", "Odwach": None, "Amfiteatr": None, "Molo Cafe": "Molo", "NoveKino": "Kino Przedwiośnie",
+               "Kościół św. Dom": "Kościół św. Dominika", "Muzeum Żyd": "Muzeum Żydów Mazowieckich", "Hotel Tumski": None, "Archiwum": "Archiwum Państwowe", "Książnica": "Książnica Płocka", "C.H. Tayger": "Galeria Tayger",
+               "SDK Spółdzielczy": "Spółdzielczy Dom Kultury", "Top Market": None, "Galeria Mosty": None, "Bricomarché": None, "Hotel Płock": "Hotel Płock", "Cortez": None, "Biedronka": None, "Urząd Pocztowy": "Poczta", "Teatr Dramatyczny": "Teatr Dramatyczny",
                "Zespół Szkół Centrum": "Centrum Edukacji", "Omni Centrum": None, "PKO BP": None, "Świątynia": "Świątynia Miłosierdzia", "Petromedika": None, "Aldi": None, "Aquapark": None, "Delikatesy": "Delikatesy Centrum", "Przychodnia": None}
 
 
 def w_kadrze(p):
-    k = D["kadr"]; return len({(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0 for a, b in zip(k, k[1:] + k[:1])}) == 1
+    k = D["kadr"]; return miasto.w_miescie(p, D) or len({(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0 for a, b in zip(k, k[1:] + k[:1])}) == 1
 
 
 miejsca, uzyte = [], set()
@@ -220,19 +236,27 @@ for b in D["budynki"]:
 mapa_ = json.loads((TU.parent / "Assets/Modele/mapa.json").read_text(encoding="utf-8"))["starty"]; ox, _, oz = os_["przesuniecie"]
 inne = [("Ogródek Jordanowski", -352, -183, 30), ("Cmentarz Stary", *D["cmentarz"]["brama"], 22)] + [(n, -(mapa_[i]["p"][0] + ox), -(mapa_[i]["p"][2] + oz), r) for n, i, r in (("Skatepark", 1, 32), ("Wieża startowa", 2, 14), ("Góra", 3, 30))]
 miejsca += [dict(nazwa=n, x=round(-x, 1), z=round(-y, 1), r=r) for n, x, y, r in inne]
-miejsca += [dict(nazwa=s["nazwa"], x=s["p"][0], z=s["p"][2], r=16) for s in os_["starty"]] + [dict(nazwa="Boisko piłkarskie" if b["noga"] else f"Boisko do kosza {i}" if i > 1 else "Boisko do kosza", x=b["p"][0], z=b["p"][2], r=20) for i, b in enumerate(sorted(os_["boiska"], key=lambda b: not b["noga"]))]
+miejsca += [dict(nazwa=s["nazwa"], x=s["p"][0], z=s["p"][2], r=16) for s in os_["starty"] + os_["startyMiasta"]] + [dict(nazwa="Boisko piłkarskie" if b["noga"] else f"Boisko do kosza {i}" if i > 1 else "Boisko do kosza", x=b["p"][0], z=b["p"][2], r=20) for i, b in enumerate(sorted(os_["boiska"], key=lambda b: not b["noga"]))]
 
 
-def rysuj_mape(bok=1024):
+def rysuj_mape(bok=1536):
     """Plan osiedla na obrazku; zwraca jego rogi w metrach mapy."""
     from PIL import Image, ImageDraw
     xs, ys = kx + [-m["x"] for m in miejsca], ky + [-m["z"] for m in miejsca]; x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys); w = max(x1 - x0, y1 - y0) + 20; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; x0, y0 = cx - w / 2, cy - w / 2; sk = bok * 2 / w
     ob = Image.new("RGB", (bok * 2, bok * 2), (118, 146, 92)); r = ImageDraw.Draw(ob); P = lambda p: ((p[0] - x0) * sk, (w - (p[1] - y0)) * sk)
-    barwy = {"chodnik": (214, 200, 188), "aleja": (232, 222, 204), "rower": (196, 132, 118), "asfalt": (150, 152, 158), "rdzen": (150, 152, 158), "parking": (172, 172, 174), "kostka": (202, 192, 182), "zwir": (206, 194, 166), "kwatery": (172, 176, 160), "boisko": (176, 104, 84), "plac": (226, 170, 90), "bieznia": (176, 104, 84), "woda": (110, 170, 205), "trawa": (128, 158, 98)}
-    for k in ("trawa", "kostka", "parking", "asfalt", "rdzen", "zwir", "bieznia", "boisko", "plac", "chodnik", "rower", "aleja", "woda"):
+    barwy = {"chodnik": (214, 200, 188), "aleja": (232, 222, 204), "rower": (196, 132, 118), "asfalt": (150, 152, 158), "rdzen": (150, 152, 158), "parking": (172, 172, 174), "kostka": (202, 192, 182), "zwir": (206, 194, 166), "kwatery": (172, 176, 160), "boisko": (176, 104, 84), "plac": (226, 170, 90), "bieznia": (176, 104, 84), "woda": (110, 170, 205), "trawa": (128, 158, 98), "luka": (128, 158, 98), "wyspa": (202, 192, 182), "plaza": (236, 220, 176), "rynek": (226, 220, 210)}
+    for k in ("trawa", "kostka", "luka", "wyspa", "plaza", "parking", "asfalt", "rdzen", "zwir", "bieznia", "boisko", "plac", "chodnik", "rower", "aleja", "woda", "rynek"):
         for s in D["sciany"]:
             if s[0].split("_")[0] == k and len(s[1]) > 2:
                 r.polygon([P(q) for q in s[1]], fill=barwy[k])
+    t = D["teren"]                                       # Wisła: wszystko poniżej poziomu wody
+    for j in range(t["ny"] - 1):
+        for i in range(t["nx"] - 1):
+            if t["z"][j * t["nx"] + i] < D["miasto"]["woda"]:
+                x, y = t["x0"] + i * t["krok"], t["y0"] + j * t["krok"]; x = x if i else x - 300; r.polygon([P(q) for q in ((x - 5, y - 5), (t["x0"] + i * t["krok"] + 5.5, y - 5), (t["x0"] + i * t["krok"] + 5.5, y + 5.5), (x - 5, y + 5.5))], fill=(104, 142, 168))
+    for m in D["miasto"]["mola"]:
+        if len(m["p"]) > 7:
+            r.polygon([P(q) for q in m["p"]], fill=(226, 220, 210))
     g = D["cmentarz"]; r.polygon([P(q) for q in g["p"]], fill=(150, 166, 132), outline=(96, 104, 92), width=4)
     for l in D["linie"]:
         if any(cmentarz.wewn(q, g["p"]) for q in l["p"]):
@@ -247,8 +271,10 @@ def rysuj_mape(bok=1024):
     cel = TU.parent / "Assets/Tekstury/mapa.png"; ob.resize((bok, bok), Image.LANCZOS).save(cel); return [round(v, 2) for v in (x0, y0, x0 + w, y0 + w)]
 
 
-nr = {p: i for i, p in enumerate(piesze)}
-dane = dict(wezly=[c for p in piesze for c in gra(p)], krawedzie=[nr[x] for e in piesze.edges for x in e], wyzwania=wyzwania, kapsle=[c for p in kapsle for c in p], golebie=[c for p in golebie for c in p],
+# Najpierw punkty osiedla, potem śródmieście: gra losuje znaleziska tylko z pierwszej części
+punkty = [p for p in piesze_miasta if p in piesze] + [p for p in piesze_miasta if p not in piesze]
+nr = {p: i for i, p in enumerate(punkty)}
+dane = dict(wezly=[c for p in punkty for c in gra(p)], naOsiedlu=sum(p in piesze for p in piesze_miasta), krawedzie=[nr[x] for e in piesze_miasta.edges for x in e], wyzwania=wyzwania, kapsle=[c for p in kapsle for c in p], golebie=[c for p in golebie for c in p],
             ulice=siec(ulice) | dict(v=limity), biegowe=siec(biegowe), miejsca=miejsca, mapa=rysuj_mape(), wlazy=[c for p in wlazy for c in gra(p)], tunele=[x for e in tunele for x in e], nazwyWlazow=[miejsce(p) for p in wlazy])
 (TU.parent / "Assets/Modele/zycie.json").write_text(json.dumps(dane, ensure_ascii=False), encoding="utf-8")
 print("MIEJSCA", [(m["nazwa"], m["x"], m["z"]) for m in miejsca], "LIMITY", {v: limity.count(v) for v in set(limity)})

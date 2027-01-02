@@ -60,6 +60,8 @@ public class Dzwiek : MonoBehaviour
         probki["fanfara"] = Probka("fanfara", 1.2f, i => { float hz = T(i) < .15f ? 523 : T(i) < .3f ? 659 : T(i) < .45f ? 784 : 1047; return (Ton(i, hz) + Ton(i, hz * 2) * .4f + Ton(i, hz * 3) * .15f) * .33f * Mathf.Min(1, (1.2f - T(i)) * 2.2f); });
         float e = 0; probki["trzepot"] = Probka("trzepot", 1.1f, i => { e += (szum() - e) * .22f; float m = Mathf.Max(0, Mathf.Sin(2 * Mathf.PI * 13 * T(i))); return e * 1.6f * m * m * Mathf.Exp(-T(i) * 2.2f); });
         // Policja, ludzie, szkody, kanały i bazy
+        // Karetka: dwa tony na zmianę
+        probki["syrena_karetki"] = Probka("syrena_karetki", 1.2f, i => { float hz = T(i) < .6f ? 960 : 770, o = Mathf.Min(1, Mathf.Min(T(i) % .6f, .6f - T(i) % .6f) * 60); return Mathf.Clamp(Ton(i, hz) * 1.5f + Ton(i, 2 * hz) * .35f, -.7f, .7f) * .6f * o; });
         probki["syrena"] = Probka("syrena", 2, i => { float f = 2 * Mathf.PI * (980 * T(i) - 360 / Mathf.PI * (Mathf.Cos(Mathf.PI * T(i)) - 1)); return Mathf.Clamp(Mathf.Sin(f) * 1.5f + Mathf.Sin(2 * f) * .3f, -.7f, .7f) * .6f; });
         float g = 0; probki["krzyk"] = Probka("krzyk", .42f, i =>
         {

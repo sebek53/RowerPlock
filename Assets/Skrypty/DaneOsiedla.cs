@@ -16,7 +16,7 @@ public class DaneOsiedla
     public float[] cisza;                            // obrys cmentarza: x, z kolejnych rogów
     public Boisko[] boiska;
     public Napis[] napisy; public Ruchomy[] ruchome;
-    public int maskaX, maskaY, maskaN, terenX, terenY, terenKrok, terenNx, terenNy;
+    public int maskaX, maskaY, maskaN, terenX, terenY, terenKrok, terenNx, terenNy; public float woda;      // woda: poziom Wisły
 #pragma warning restore 649
     [System.NonSerialized] byte[] maska;
 

@@ -16,7 +16,7 @@ public class Niespodzianki : MonoBehaviour
         // Psy załatwiają się blisko chodników, krety kopią dalej, po kilka kopców obok siebie
         for (int i = 0; i < 6000 && (Kup < IleKup || Kopcow < IleKopcow); i++)
         {
-            int w = los.Next(d.wezly.Length / 2); bool kopiec = i % 2 == 0; float kat = L(0, 6.28f), r = kopiec ? L(4, 14) : L(1.3f, 5), x = d.wezly[2 * w] + Mathf.Cos(kat) * r, z = d.wezly[2 * w + 1] + Mathf.Sin(kat) * r;
+            int w = los.Next(d.naOsiedlu); bool kopiec = i % 2 == 0; float kat = L(0, 6.28f), r = kopiec ? L(4, 14) : L(1.3f, 5), x = d.wezly[2 * w] + Mathf.Cos(kat) * r, z = d.wezly[2 * w + 1] + Mathf.Sin(kat) * r;
             if (!kopiec) { if (Kup < IleKup && dane.Trawa(x, z)) { Dodaj(x, z, L(.85f, 1.3f), L(0, 360), false); Kup++; } continue; }
             for (int j = los.Next(2, 6); j > 0 && Kopcow < IleKopcow; j--) { float x2 = x + L(-1.8f, 1.8f), z2 = z + L(-1.8f, 1.8f); if (dane.Trawa(x2, z2) && dane.Trawa(x2 + .4f, z2) && dane.Trawa(x2 - .4f, z2)) { Dodaj(x2, z2, L(.7f, 1.25f), L(0, 360), true); Kopcow++; } }
         }

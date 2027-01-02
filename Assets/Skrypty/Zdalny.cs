@@ -30,6 +30,11 @@ public class Zdalny : Jazda
         Color k = Color.HSVToRGB((h & 255) / 255f, .75f, .8f); jez.UstawKolor(k, Color.Lerp(k, Color.white, .15f));
     }
 
+    public void UstawKolor(Color k) => jez.UstawKolor(k, k);
+    public void BezKasku() { foreach (var r in GetComponentsInChildren<Renderer>(true)) if (r.name == "Kask") r.gameObject.SetActive(false); }
+    /// <summary>Środek głowy widocznej postaci.</summary>
+    public Vector3 Glowa => jez.SrodekGlowy;
+
     /// <summary>Zwraca false, gdy stan jest powtórzony albo starszy.</summary>
     public bool Przyjmij(Stan s)
     {

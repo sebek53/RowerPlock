@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>Wejście gracza, punkty za triki, pomiar zjazdu, powrót po upadku i ekran.</summary>
 [DefaultExecutionOrder(-50)]
-public class Gra : MonoBehaviour
+public partial class Gra : MonoBehaviour
 {
     public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec; public Jakosc jakosc; public Pieszy pieszy; public Boiska boiska; public Wyzwania wyzwania; public Kapsle kapsle; public Policja policja; public Boty boty; public Kanaly kanaly; public Przechodnie przechodnie; public Bazy bazy; public Niespodzianki niespodzianki; public Przepisy przepisy; public Odkrycia odkrycia; public Plecak plecak;
     public string[] nazwyStartow; public Vector3[] starty; public float[] katy; public Vector3[] zjazd; public Vector3 przesuniecie;
@@ -131,7 +131,7 @@ public class Gra : MonoBehaviour
         if (odkrycia.Otwarta) { rower.we = default; pieszy.we = default; if (Input.GetKeyDown(KeyCode.Escape)) odkrycia.Zamknij(); return; }
         if (pieszy.Aktywny) WejsciePieszo(); else WejscieJazdy();
         if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.JoystickButton3)) Wroc();
-        if (bazy.Buduje) WejscieBudowy(); else for (int i = 0; i < starty.Length; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i) && !Scigany()) Teleport(i);
+        if (bazy.Buduje) WejscieBudowy(); else for (int i = 0; i < starty.Length; i++) if (Input.GetKeyDown(i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i) && !Scigany() && !NaWezwaniu()) Teleport(i);
         if (Input.GetKeyDown(KeyCode.J)) Komunikat("Jakość obrazu: " + jakosc.Nastepny());
         if (Input.GetKeyDown(KeyCode.C)) kamera.Zmien();
         if (Input.GetKeyDown(KeyCode.Y)) { Mysz.Przelacz(); Komunikat(Mysz.Wlaczona ? "Sterowanie myszą włączone" : "Sterowanie myszą wyłączone"); }
@@ -215,6 +215,7 @@ public class Gra : MonoBehaviour
 
     void Wroc()
     {
+        if (sluzba.Trwa && pieszy.Aktywny) { sluzba.Ratuj(); return; }
         if (pieszy.Aktywny) { if (pieszy.Auto && Scigany()) return; if (kanaly.Trwa || Vector3.Distance(pieszy.transform.position, rower.transform.position) > 3 && Scigany()) return; pieszy.Wsiadz(); return; }
         if (bezpieczne.Count > 0) { var m = bezpieczne.Peek(); Postaw(m.p + Vector3.up * 0.2f, m.kat); }
         else Postaw(rower.transform.position + Vector3.up * 0.5f, rower.transform.eulerAngles.y);
@@ -285,7 +286,7 @@ public class Gra : MonoBehaviour
         if (Mathf.Max(kanaly.Ciemnosc, pieszy.klatka.Ciemnosc) is var ciemno && ciemno > 0) { GUI.color = new Color(0, 0, 0, ciemno); GUI.DrawTexture(new Rect(0, 0, sz, 1080), Texture2D.whiteTexture); GUI.color = Color.white; }
         if (odkrycia.Otwarta)
         {
-            var m = odkrycia.RysujDuzy(sz, ramka, maly, tabliczka, Strzalka); if (m != null && !Scigany()) { odkrycia.Zamknij(); wZjezdzie = false; miejsce = -1; var w = przepisy.Chodnik(m.p); Postaw(w, 0); Komunikat(m.nazwa); }
+            var m = odkrycia.RysujDuzy(sz, ramka, maly, tabliczka, Strzalka); if (m != null && !Scigany() && !NaWezwaniu()) { odkrycia.Zamknij(); wZjezdzie = false; miejsce = -1; var w = przepisy.Chodnik(m.p); Postaw(w, 0); Komunikat(m.nazwa); }
             if (komunikatCzas > 0) Cien(new Rect(sz / 2 - 600, 10, 1200, 50), komunikat, sredni, Color.white); return;
         }
         odkrycia.RysujMaly(new Rect(34, 128, 188, 188), ramka, Strzalka); plecak.RysujWskaznik(sz, maly); if (plecak.Otwarty) { plecak.Rysuj(sz, ramka, maly, przycisk); if (komunikatCzas > 0) Cien(new Rect(sz / 2 - 600, 112, 1200, 50), komunikat, sredni, Color.white); return; }
@@ -297,7 +298,7 @@ public class Gra : MonoBehaviour
         GUI.Label(new Rect(48, 30, 310, 42), $"<b>Punkty: {punkty}</b>", maly);
         GUI.Label(new Rect(48, 68, 310, 42), $"Rekord: {rekord}", maly); if (siec.Polaczona) GUI.Label(new Rect(262, 30, 188, 42), $"<color=#9df0a5>Gracze: {siec.Ilu + 1}</color>", maly);
         GUI.Label(new Rect(262, 68, 188, 42), $"Kapsle: {kapsle.Zebrane}/{kapsle.Wszystkie}", maly);
-        if (wyzwania.Trwa >= 0) RysujWyzwanie(sz); else if (policja.Poscig) RysujPoscig(sz); if (bazy.Buduje) RysujBudowe(sz);
+        if (wyzwania.Trwa >= 0) RysujWyzwanie(sz); else if (policja.Poscig) RysujPoscig(sz); else if (sluzba.Trwa) RysujSluzbe(sz); if (bazy.Buduje) RysujBudowe(sz);
         if (wZjezdzie) Cien(new Rect(sz / 2 - 200, 25, 400, 80), $"{czasZjazdu:0.00} s", duzy, Color.white);
         if (trikCzas > 0) Cien(new Rect(sz / 2 - 700, 210, 1400, 80), trik, duzy, trik == "UPADEK" ? new Color(1, .35f, .25f) : new Color(1, .8f, .25f));
         if (komunikatCzas > 0) Cien(new Rect(sz / 2 - 600, 130, 1200, 60), komunikat, sredni, Color.white);
@@ -319,8 +320,8 @@ public class Gra : MonoBehaviour
         if (siec.Wlaczona) GUI.Label(new Rect(sz - 920, 60, 900, 40), siec.Polaczona ? $"Pokój <b>{siec.Pokoj}</b>, graczy: {siec.Ilu + 1}{(siec.Zamkniety ? ", na hasło" : "")}. W całej grze: {Mathf.Max(siec.Wykaz.Razem, siec.Ilu + 1)}" : "Łączenie z pokojem...", prawy);
         GUI.Label(new Rect(sz - 860, 20, 840, 40), "Mapa: © OpenStreetMap contributors (ODbL), ortofoto i teren: GUGiK", prawy);
         if (siec.Wlaczona) siec.Czat.Rysuj(pomoc ? 790 : 35, bazy.Buduje ? 800 : 920, ramka, maly, przycisk, pole);
-        if (!pomoc) { GUI.Label(new Rect(35, 1030, 1100, 40), (pieszy.Auto ? "H: sterowanie   E: wysiądź   F: klakson   M: menu" : pieszy.Aktywny ? "H: sterowanie   E: wsiądź, weź   B: buduj   K: plecak   L: latarka   N: plan   M: menu" : "H: sterowanie   E: zejdź   V: zmień pojazd   N: plan   M: menu") + (siec.Wlaczona ? "   Enter: czat" : ""), maly); return; }
-        GUI.Box(new Rect(30, 330, 740, 720), GUIContent.none, ramka); GUI.Label(new Rect(55, 340, 710, 710), pieszy.Auto ? PomocAuta : pieszy.Aktywny ? PomocPieszo : PomocJazdy, maly);
+        if (!pomoc) { GUI.Label(new Rect(35, 1030, 1100, 40), (pieszy.Auto && sluzba.Trwa ? "H: sterowanie   Q: syrena   E: wysiądź   F: klakson   R: na ulicę   M: menu" : pieszy.Auto ? "H: sterowanie   E: wysiądź   F: klakson   M: menu" : pieszy.Aktywny ? "H: sterowanie   E: wsiądź, weź   B: buduj   K: plecak   L: latarka   N: plan   M: menu" : "H: sterowanie   E: zejdź   V: zmień pojazd   N: plan   M: menu") + (siec.Wlaczona ? "   Enter: czat" : ""), maly); return; }
+        GUI.Box(new Rect(30, 330, 740, 720), GUIContent.none, ramka); GUI.Label(new Rect(55, 340, 710, 710), sluzba.Trwa && pieszy.Aktywny ? PomocSluzby : pieszy.Auto ? PomocAuta : pieszy.Aktywny ? PomocPieszo : PomocJazdy, maly);
     }
 
     /// <summary>Czas, numer bramki i strzałka do następnej.</summary>
@@ -482,7 +483,7 @@ public class Gra : MonoBehaviour
     {
         const float x = 40, w = 700;
         GUI.Box(new Rect(x, 130, w, 900), GUIContent.none, ramka);
-        sredni.alignment = TextAnchor.MiddleLeft; GUI.Label(new Rect(x + 30, 140, w, 60), "Osiedle Tysiąclecia, Płock", sredni); sredni.alignment = TextAnchor.MiddleCenter;
+        sredni.alignment = TextAnchor.MiddleLeft; GUI.Label(new Rect(x + 30, 140, w, 60), "Płock: Tysiąclecia i Stare Miasto", sredni); sredni.alignment = TextAnchor.MiddleCenter;
         GUI.Label(new Rect(x + 30, 200, 600, 35), "<b>Na czym jedziesz?</b>", maly);
         for (int i = 0; i < Pojazd.Wszystkie.Length; i++)
         {
@@ -493,9 +494,9 @@ public class Gra : MonoBehaviour
         GUI.Label(new Rect(x + 30, 520, 600, 35), "<b>Skąd ruszasz?</b>", maly);
         for (int i = 0; i < starty.Length; i++)
         {
-            var r = new Rect(x + 30 + i % 2 * 325, 558 + i / 2 * 48, 315, 42);
-            if (GUI.Button(r, GUIContent.none, miejsce == i ? wybrany : przycisk) && !Scigany()) Teleport(i);
-            GUI.Label(new Rect(r.x + 12, r.y + 5, 300, 36), $"<size=20>{nazwyStartow[i]}</size>", maly);
+            var r = new Rect(x + 30 + i % 2 * 325, 558 + i / 2 * 41, 315, 37);
+            if (GUI.Button(r, GUIContent.none, miejsce == i ? wybrany : przycisk) && !Scigany() && !NaWezwaniu()) Teleport(i);
+            GUI.Label(new Rect(r.x + 12, r.y + 3, 300, 32), $"<size=20>{nazwyStartow[i]}</size>", maly);
         }
         if (GUI.Button(new Rect(x + 30, 768, 640, 44), GUIContent.none, wspolna ? wybrany : przycisk)) { wspolna = !wspolna; siec.Nasluchuj(wspolna); pokazPokoje = false; }
         GUI.Label(new Rect(x + 46, 773, 620, 40), wspolna ? "<b>Gra wspólna: tak</b>   <size=21>wpisz ksywkę, nie nazwisko</size>" : "<b>Gra wspólna: nie</b>   <size=21>jeździsz sam</size>", maly);
@@ -540,6 +541,7 @@ public class Gra : MonoBehaviour
         float x = Screen.width * 1080f / Screen.height - 420; GUI.Box(new Rect(x, 130, 380, 700), GUIContent.none, ramka); GUI.Label(new Rect(x + 25, 735, 330, 90), $"<b>Odkryte miejsca: {odkrycia.Odkryte} z {odkrycia.Miejsca.Count}</b>\n<size=20>Skrzynie: {odkrycia.OtwarteSkrzynie} z {odkrycia.IleSkrzynek}. Plan pod klawiszem N.</size>", maly);
         if (GUI.Button(new Rect(x, 842, 380, 48), GUIContent.none, boty.Wlaczone ? wybrany : przycisk)) boty.Przelacz();
         GUI.Label(new Rect(x + 20, 849, 350, 40), boty.Wlaczone ? $"<b>Boty: tak</b>   <size=21>do {Boty.Najwiecej}, jeżdżą z tobą</size>" : "<b>Boty: nie</b>", maly);
+        PrzyciskSluzby(x);
         GUI.Label(new Rect(x + 25, 145, 330, 35), "<b>Kim jesteś?</b>", maly);
         for (int i = 0; i < 2; i++)
         {
@@ -549,7 +551,7 @@ public class Gra : MonoBehaviour
         GUI.Label(new Rect(x + 25, 258, 330, 35), "<b>Wyzwania na czas</b>", maly);
         for (int i = 0; i < wyzwania.Lista.Length; i++)
         {
-            var r = new Rect(x + 25, 298 + i * 70, 330, 62); if (GUI.Button(r, GUIContent.none, przycisk)) { if (Scigany() || !MoznaWejsc()) return; var (p, kat) = wyzwania.Start(i); wZjezdzie = false; miejsce = -1; Postaw(p, kat); OtworzMenu(false); Komunikat("Wjedź w niebieską bramkę, żeby ruszył czas", 5); return; }
+            var r = new Rect(x + 25, 298 + i * 70, 330, 62); if (GUI.Button(r, GUIContent.none, przycisk)) { if (Scigany() || NaWezwaniu() || !MoznaWejsc()) return; var (p, kat) = wyzwania.Start(i); wZjezdzie = false; miejsce = -1; Postaw(p, kat); OtworzMenu(false); Komunikat("Wjedź w niebieską bramkę, żeby ruszył czas", 5); return; }
             float rek = wyzwania.Rekord(i); int m = rek > 0 ? wyzwania.Medal(i, rek) : 3; string kolor = m == 0 ? "#ffd24a" : m == 1 ? "#d5dbe2" : m == 2 ? "#e09a5a" : "#ffffff";
             GUI.Label(new Rect(r.x + 14, r.y + 3, 310, 60), $"<size=23>{wyzwania.Lista[i].nazwa}, {wyzwania.Lista[i].dlugosc:0} m</size>\n<size=19><color={kolor}>{(rek > 0 ? $"rekord {rek:0.0} s" : "jeszcze bez rekordu")}</color></size>", maly);
         }
@@ -569,11 +571,11 @@ public class Gra : MonoBehaviour
             if (!p.gameObject.activeSelf || p.Dymek == "") return; Vector3 e = kam.WorldToViewportPoint(p.transform.position + Vector3.up * 1.95f); if (e.z < .5f || e.z > 45) return;
             float x = e.x * Screen.width / s, y = (1 - e.y) * Screen.height / s, w = tabliczka.CalcSize(new GUIContent(p.Dymek)).x + 28; GUI.Box(new Rect(x - w / 2, y - 42, w, 42), GUIContent.none, ramka); Cien(new Rect(x - w / 2, y - 42, w, 42), p.Dymek, tabliczka, new Color(1, .93f, .6f));
         }
-        foreach (var z in Inni)
+        foreach (var z in Inni.Concat(boty.ZWezwan))
         {
             Vector3 e = kam.WorldToViewportPoint(z.Miejsce + Vector3.up * .35f);
             if (e.z < 1 || e.z > 160) continue;
-            Cien(new Rect(e.x * Screen.width / s - 200, (1 - e.y) * Screen.height / s - 40, 400, 40), z.Nick, tabliczka, Color.white);
+            if (!sluzba.Trwa) Cien(new Rect(e.x * Screen.width / s - 200, (1 - e.y) * Screen.height / s - 40, 400, 40), z.Nick, tabliczka, Color.white);      // policjant rozpoznaje ludzi po wyglądzie
             if (e.z > 60 || (z.Dymek != "" ? z.Dymek : siec.Czat.Mowi(z)) is not string mowi) continue;
             float w = tabliczka.CalcSize(new GUIContent(mowi)).x + 28, dx = e.x * Screen.width / s - w / 2, dy = (1 - e.y) * Screen.height / s - 86; GUI.Box(new Rect(dx, dy, w, 42), GUIContent.none, ramka); Cien(new Rect(dx, dy, w, 42), mowi, tabliczka, new Color(.8f, 1, .82f));
         }

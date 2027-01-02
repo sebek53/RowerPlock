@@ -1,6 +1,7 @@
 """Krok 1: z OSM, ortofotomapy i modelu terenu robi opis osiedla (dane/opis.json) dla Blendera.
 
-Uruchomienie: python przygotuj.py   (wymaga numpy i opencv)
+Uruchomienie: python przygotuj.py          (osiedle; wymaga numpy i opencv)
+              python przygotuj.py miasto   (Stare Miasto, wynik: dane/opis_miasto.json)
 Źródła: (c) OpenStreetMap contributors (ODbL); ortofotomapa i NMT: GUGiK, geoportal.gov.pl.
 """
 import collections
@@ -9,9 +10,23 @@ from dane import *
 
 os_ = __import__("os"); os_.environ["OPENCV_LOG_LEVEL"] = "ERROR"
 rng = np.random.default_rng(4)
-nd, tn, dr, tg, rel = osm()
+MIASTO = "miasto" in sys.argv[1:]
+nd, tn, dr, tg, rel = osm("dane/miasto.json") if MIASTO else osm()
 SK = 4                                              # piksele na metr obrazu roboczego
-orto = cv2.resize(cv2.imread("dane/orto10.png"), None, fx=SK / 10, fy=SK / 10, interpolation=cv2.INTER_AREA)
+if MIASTO:
+    # Wycinek nowego zdjęcia (5 px/m), Obiekty znane ze starego opisu odpadają
+    import dane
+    _, _, _, stare, _ = osm(); wszystkie = tg; tg = {w: t for w, t in tg.items() if w not in stare or "building" in t}
+    rogi_pl = do_pl(OBSZAR_MIASTA); dane.X0, dane.Y1 = math.floor(rogi_pl[:, 0].min()) - 10, math.ceil(min(520840, rogi_pl[:, 1].max() + 10))
+    x0_, y0_ = (dane.X0 - 545600) * 5, (520840 - dane.Y1) * 5; x1_, y1_ = int((rogi_pl[:, 0].max() + 10 - 545600) * 5), int((520840 - rogi_pl[:, 1].min() + 10) * 5)
+    zdjecie, ROZDZ = cv2.imread("dane/orto_miasto.png")[y0_:y1_, max(0, x0_):x1_].copy(), 5
+    w_obszarze = lambda p, zapas=0: cv2.pointPolygonTest(np.float32(OBSZAR_MIASTA), (float(p[0]), float(p[1])), True) >= -zapas
+else:
+    wszystkie = tg; zdjecie, ROZDZ = cv2.imread("dane/orto10.png"), 10; w_obszarze = lambda p, zapas=0: True
+def w_skali(s):
+    """Zdjęcie przeskalowane do s pikseli na metr."""
+    return zdjecie if s == ROZDZ else cv2.resize(zdjecie, None, fx=s / ROZDZ, fy=s / ROZDZ, interpolation=cv2.INTER_AREA)
+orto = w_skali(SK)
 H, W = orto.shape[:2]
 PROG = float(__import__("os").environ.get("PROG", 1.0))                                         # próg wykrycia auta
 px = lambda p: do_px(p) * SK / 10
@@ -68,7 +83,7 @@ zewn = [(w, t, [nd[i] for i in dr[w]]) for w, t in tg.items() if "building" in t
 for w, t, p in zewn:
     if p[0] != p[-1] or len(p) < 4: continue
     c = np.mean(p[:-1], 0)
-    if w_strefie(c, 12) or t["building"] in ("roof", "construction"): continue
+    if not w_obszarze(c, 220) or w_strefie(c, 12) or t["building"] in ("roof", "construction"): continue
     q = px(p); q0 = q.mean(0); w_kadrze = -20 < q0[0] < W + 20 and -20 < q0[1] < H + 20
     m = np.zeros((H, W), np.uint8); cv2.fillPoly(m, [q.astype(np.int32)], 255)
     pole = cv2.contourArea(np.float32(p)); m2 = cv2.erode(m, np.ones((9, 9)))
@@ -77,9 +92,9 @@ for w, t, p in zewn:
     czerw = dach[0] > dach[2] + 32 and dach[0] > 105 and pole < 1200
     try: pi = int(float(t.get("building:levels", 0)))
     except ValueError: pi = 0
-    pi = PIETRA.get(w) or pi or (5 if b == "apartments" else 3 if b == "school" or czerw and pole > 200 else 1 if pole < 160 or b in ("garages", "garage", "service") else 2)
+    pi = PIETRA.get(w) or pi or (5 if b == "apartments" else 3 if b == "school" or czerw and pole > 200 else 1 if pole < (50 if MIASTO else 160) or b in ("garages", "garage", "service") else 2)
     budynki.append(dict(id=w, p=p[:-1], pietra=pi, typ="blok" if b == "apartments" or czerw and pi >= 3 else b, dach=dach, spadzisty=bool(czerw),
-                        nr=t.get("addr:housenumber", ""), ulica=t.get("addr:street", ""), nazwa=t.get("name", ""), blisko=bool(w_kadrze)))
+                        nr=t.get("addr:housenumber", ""), ulica=t.get("addr:street", ""), nazwa=t.get("name", ""), blisko=bool(w_kadrze and w_obszarze(c))))
     if w_kadrze:
         wyp("bud", p)
         # Na zdjęciu dach wysokiego budynku jest odchylony od podstawy: na zachodzie w prawo, dalej w lewo
@@ -91,7 +106,7 @@ KOLORY = {"pitch": "boisko", "playground": "plac", "track": "bieznia"}
 barwy = {}
 for w, t in tg.items():
     p = [nd[i] for i in dr[w] if i in nd]
-    if len(p) < 2 or "building" in t or all(w_strefie(q) for q in p): continue
+    if len(p) < 2 or "building" in t or all(w_strefie(q) for q in p) or not any(w_obszarze(q) for q in p): continue
     zam = p[0] == p[-1] and len(p) > 3
     h = t.get("highway")
     if h and t.get("tunnel") != "yes" and h not in ("corridor", "proposed"):
@@ -124,7 +139,7 @@ for w, t in tg.items():
     if br in ("fence", "wall"): ploty.append(dict(p=p, mur=br == "wall"))
     if br == "hedge": zywoploty.append(p)
 for i, t in tn.items():
-    if i not in nd or w_strefie(nd[i]): continue
+    if i not in nd or w_strefie(nd[i]) or not w_obszarze(nd[i]): continue
     for k, v in (("amenity", "bench"), ("highway", "street_lamp"), ("amenity", "waste_basket"), ("natural", "tree"), ("highway", "bus_stop"),
                  ("highway", "traffic_signals"), ("barrier", "bollard"), ("amenity", "bicycle_parking"), ("amenity", "parcel_locker"), ("amenity", "waste_disposal")):
         if t.get(k) == v: slupy[v].append(dict(p=nd[i], nazwa=t.get("name", "")))
@@ -133,8 +148,8 @@ for i, t in tn.items():
 
 # Bieżnia wokół niebieskiego boiska Szkoły nr 16 (w OSM jest tylko linią)
 c = z_px([[764 * 5, 845 * 5]])[0]; k = np.arange(0, 24) / 23 * math.pi
-owal = [(c[0] + 15.5 * math.cos(a), c[1] + 17 + 15.5 * math.sin(a)) for a in k] + [(c[0] - 15.5 * math.cos(a), c[1] - 17 - 15.5 * math.sin(a)) for a in k]
-sciany.append(("bieznia_sp16", owal)); barwy["bieznia_sp16"] = [150, 72, 66]; wyp("inne", owal)
+if not MIASTO: owal = [(c[0] + 15.5 * math.cos(a), c[1] + 17 + 15.5 * math.sin(a)) for a in k] + [(c[0] - 15.5 * math.cos(a), c[1] - 17 - 15.5 * math.sin(a)) for a in k]
+if not MIASTO: sciany.append(("bieznia_sp16", owal)); barwy["bieznia_sp16"] = [150, 72, 66]; wyp("inne", owal)
 CMENTARZE = [np.float32([nd[i] for i in dr[w] if i in nd]) for w, t in tg.items() if t.get("landuse") == "cemetery"]
 na_cmentarzu = lambda p: any(cv2.pointPolygonTest(c, (float(p[0]), float(p[1])), False) >= 0 for c in CMENTARZE)
 
@@ -144,12 +159,20 @@ B, G, R = f[..., 0], f[..., 1], f[..., 2]
 exg = 2 * G - R - B
 utw = ((exg < 12) & (hsv[..., 2] > 112)).astype(np.uint8) * 255
 utw[(maska["trawa"] > 0) | (maska["dachy"] > 0)] = 0
+if MIASTO:                                                       # w śródmieściu bruk leży też w cieniu i pod ścianami, a trawa tylko tam, gdzie jest zielono
+    utw = ((exg < 12) & (hsv[..., 2] > 34)).astype(np.uint8) * 255; utw[maska["trawa"] > 0] = 0; utw[maska["bud"] > 0] = 255
 utw = cv2.morphologyEx(cv2.morphologyEx(utw, cv2.MORPH_CLOSE, np.ones((7, 7))), cv2.MORPH_OPEN, np.ones((9, 9)))
-for k in cv2.findContours(utw, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
-    if cv2.contourArea(k) < 30 * SK * SK: continue
-    k = cv2.approxPolyDP(k, 0.45 * SK, True)[:, 0]
+kontury, drzewko = cv2.findContours(utw, cv2.RETR_TREE if MIASTO else cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+def poziom(i):
+    """Ile konturów otacza ten kontur: 0 to bruk, 1 dziura z trawą, 2 bruk w tej dziurze."""
+    w = 0
+    while drzewko[0][i][3] >= 0: i = drzewko[0][i][3]; w += 1
+    return w
+for i, k in enumerate(kontury):
+    if cv2.contourArea(k) < 30 * SK * SK or poziom(i) > 2: continue
+    k = cv2.approxPolyDP(k, (.8 if MIASTO else .45) * SK, True)[:, 0]
     p = zpx(k)
-    if len(k) > 3 and not w_strefie(p.mean(0), 5) and not na_cmentarzu(p.mean(0)): sciany.append(("kostka", p[::-1]))
+    if len(k) > 3 and not w_strefie(p.mean(0), 5) and not na_cmentarzu(p.mean(0)): sciany.append((("kostka", "luka", "wyspa")[poziom(i)], p[::-1]))
 
 # ---- Drzewa: zielona, "szorstka" faktura korony
 sz = cv2.cvtColor(orto, cv2.COLOR_BGR2GRAY).astype(np.float32)
@@ -196,8 +219,7 @@ for s in slupy.pop("tree", []):
     if 0 < q[0] < W and 0 < q[1] < H: dodaj(q[0], q[1], 2.4, [95, 120, 60])
 
 # ---- Auta zaparkowane: jasne lub kolorowe plamy wielkości auta, potem sąsiedzi w rzędzie
-o8 = cv2.resize(cv2.imread("dane/orto10.png"), None, fx=.8, fy=.8, interpolation=cv2.INTER_AREA); S8 = 8
-par = np.zeros(o8.shape[:2], np.uint8)
+S8 = 8; par = np.zeros([round(v * S8 / ROZDZ) for v in zdjecie.shape[:2]], np.uint8)
 for kl, p in sciany:
     if kl in ("parking", "kostka", "asfalt", "kostka_j"): cv2.fillPoly(par, [(do_px(p) * .8).astype(np.int32)], 255)
 for l in linie:                                                  # auta stoją po obu stronach uliczek osiedlowych
@@ -212,7 +234,7 @@ for l in linie:                                                  # ulice z ruche
         cv2.polylines(par, [(do_px(l["p"]) * .8).astype(np.int32)], False, 0, int((l["s"] + .4) * S8))
 par[cv2.dilate(cv2.resize(maska["bud"], (par.shape[1], par.shape[0])), np.ones((9, 9))) > 0] = 0
 par[cv2.resize(maska["dachy"], (par.shape[1], par.shape[0])) > 0] = 0
-S5 = 5; o5 = cv2.resize(cv2.imread("dane/orto10.png"), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+S5 = 5; o5 = w_skali(S5)
 par5 = cv2.resize(par, (o5.shape[1], o5.shape[0]), interpolation=cv2.INTER_NEAREST)
 par5[cv2.dilate(cv2.resize(kor, (o5.shape[1], o5.shape[0])), np.ones((3, 3))) > 0] = 0
 # Obrys auta: mocne krawędzie na dwóch długich bokach i na końcach; logarytm wyrównuje cień i słońce
@@ -255,6 +277,68 @@ def sasiedzi(a): return sum(1 for b in auta if b is not a and abs(a[0] - b[0]) <
 auta = [a for a in auta if sasiedzi(a) >= 1]
 ziarna = [round(float(v), 2) for v in np.percentile(naj[yy, xx], (50, 80, 90, 95, 98))] if len(yy) else 0
 
+r2 = lambda p: [[round(float(a), 3), round(float(b), 3)] for a, b in p]
+def podglad(nazwa):
+    """Zdjęcie z naniesionymi drzewami i autami, do sprawdzenia na oko."""
+    im = orto.copy()
+    for x, y, r, *k in drzewa: c = px([[x, y]])[0]; cv2.circle(im, (int(c[0]), int(c[1])), int(r * SK), (0, 255, 255), 1)
+    for x, y, k, *_ in auta:
+        c = px([[x, y]])[0]; q = px([[x + math.cos(k), y + math.sin(k)]])[0] - c; cv2.polylines(im, [cv2.boxPoints(((float(c[0]), float(c[1])), (4.3 * SK, 1.75 * SK), math.degrees(math.atan2(q[1], q[0])))).astype(np.int32)], True, (0, 0, 255), 1)
+    return im, nazwa
+
+
+# ---- Trasy aut: pętla wokół osiedla w obu kierunkach
+import networkx as nx
+g = nx.DiGraph(); war = {}
+for w, t in wszystkie.items():
+    if t.get("highway") not in ("tertiary", "secondary", "secondary_link", "construction") + (("residential",) if MIASTO else ()): continue
+    for a, b in zip(dr[w], dr[w][1:]):
+        l = math.dist(nd[a], nd[b]) * (1 if t["highway"] != "construction" else 1.15); jed = t.get("oneway") == "yes"
+        pasy = int(t.get("lanes", 0) or 0) or (1 if jed else 2); od = (pasy * 1.65 - 1.65) if jed else (1.75 if pasy <= 2 else 1.65 * (pasy // 2 * 2 - 1) )
+        g.add_edge(a, b, w=l, od=od)
+        if not jed: g.add_edge(b, a, w=l, od=od)
+rogi = [(150, 235), (1690, 600), (1225, 1150), (75, 925)]              # NW, NE, SE, SW na podglądzie 0,5 m/px
+rogi = [z_px([[x * 5, y * 5]])[0] for x, y in rogi] if not MIASTO else [(-225, -650), (205, -905), (440, -980), (-20, -706)]      # Kwiatka, Kolegialna i powrót Sienkiewicza
+def petla(kol):
+    def okoliczne(c): return sorted((n for n in g if math.dist(nd[n], c) < 80), key=lambda n: math.dist(nd[n], c))[:40]
+    kr = [okoliczne(c) for c in kol]; naj = None
+    for s in kr[0]:
+        stan = {s: (0, [s])}
+        for nast in kr[1:] + [[s]]:
+            nowy = {}
+            for a, (k, sc) in stan.items():
+                d, pp = nx.single_source_dijkstra(g, a, weight="w", cutoff=1500)
+                for b in nast:
+                    if b in d and d[b] > 60 and (b not in nowy or k + d[b] < nowy[b][0]): nowy[b] = (k + d[b], sc + pp[b][1:])
+            stan = nowy
+        if s in stan and (naj is None or stan[s][0] < naj[0]): naj = stan[s]
+    return naj
+trasy = []
+for kol in (rogi, rogi[::-1]) if not MIASTO else (rogi,):
+    n = petla(kol)
+    if not n:                                       # przebudowa zamyka jeden kierunek: jedź pod prąd tylko tam, gdzie trzeba
+        for a, b, e in list(g.edges(data=True)):
+            if not g.has_edge(b, a): g.add_edge(b, a, w=e["w"] * 4, od=1.7)
+        n = petla(kol)
+    ids = n[1]; pk = []
+    for i, (a, b) in enumerate(zip(ids, ids[1:])):
+        pa, pb = np.array(nd[a]), np.array(nd[b]); t = (pb - pa) / max(.01, math.dist(pa, pb)); nr = np.array([t[1], -t[0]]) * g[a][b]["od"]
+        L_ = math.dist(pa, pb)
+        for q in np.arange(min(1.5, L_ / 2), L_, 4): pk.append(pa + t * q + nr)
+    pk = np.array(pk); okno = np.array([1, 2, 3, 2, 1]) / 9
+    for _ in range(2): pk = np.stack([np.convolve(np.r_[pk[-2:, j], pk[:, j], pk[:2, j]], okno, "valid") for j in (0, 1)], 1)
+    trasy.append(np.vstack([pk, pk[:1]]).round(2).tolist()); print("petla", round(n[0]), "m", len(pk))
+
+if MIASTO:
+    import opis_miasta
+    opis = opis_miasta.zloz(nd, dr, tg, rel, w_obszarze, r2, dict(sciany=sciany, barwy=barwy, budynki=budynki, linie=linie, przejscia=przejscia, ploty=ploty, zywoploty=zywoploty, slupy=slupy, drzewa=drzewa, auta=auta, trasy=trasy))
+    json.dump(opis, open("dane/opis_miasto.json", "w", encoding="utf8"), ensure_ascii=False)
+    print("ściany", collections.Counter(k.split("_")[0] for k, _ in sciany)); print("budynki", len(budynki), "drzewa", ile_foto, len(drzewa), "auta", ziarna, len(auta), {k: len(v) for k, v in slupy.items()}, "przejścia", len(przejscia))
+    im, _ = podglad("miasto")
+    for k, p in sciany:
+        if k == "kostka": cv2.polylines(im, [px(p).astype(np.int32)], True, (255, 120, 0), 1)
+    cv2.imwrite("dane/kontrola_miasto.jpg", im); sys.exit()
+
 # ---- Cmentarz Stary: teren leży poza pobranym wycinkiem zdjęcia, więc drzewa i kraniec kwater są odczytane z podglądu
 import cmentarz
 pl_podgladu = lambda x, y: z_pl([[545934 + (x - 269) * 208 / 674, 520828 - y * 280 / 908]])[0]
@@ -278,49 +362,6 @@ zp = float(teren([BOISKO])[0] - z0)
 d = np.hypot(np.maximum(0, np.maximum(STREFA[0] - siat[:, 0], siat[:, 0] - STREFA[2])), np.maximum(0, np.maximum(STREFA[1] - siat[:, 1], siat[:, 1] - STREFA[3])))
 u = np.clip((d - 12) / 45, 0, 1); u = u * u * (3 - 2 * u); zz = zp * (1 - u) + zz * u
 
-# ---- Trasy aut: pętla wokół osiedla w obu kierunkach
-import networkx as nx
-g = nx.DiGraph(); war = {}
-for w, t in tg.items():
-    if t.get("highway") not in ("tertiary", "secondary", "secondary_link", "construction"): continue
-    for a, b in zip(dr[w], dr[w][1:]):
-        l = math.dist(nd[a], nd[b]) * (1 if t["highway"] != "construction" else 1.15); jed = t.get("oneway") == "yes"
-        pasy = int(t.get("lanes", 0) or 0) or (1 if jed else 2); od = (pasy * 1.65 - 1.65) if jed else (1.75 if pasy <= 2 else 1.65 * (pasy // 2 * 2 - 1) )
-        g.add_edge(a, b, w=l, od=od)
-        if not jed: g.add_edge(b, a, w=l, od=od)
-rogi = [(150, 235), (1690, 600), (1225, 1150), (75, 925)]              # NW, NE, SE, SW na podglądzie 0,5 m/px
-rogi = [z_px([[x * 5, y * 5]])[0] for x, y in rogi]
-def petla(kol):
-    def okoliczne(c): return sorted((n for n in g if math.dist(nd[n], c) < 80), key=lambda n: math.dist(nd[n], c))[:40]
-    kr = [okoliczne(c) for c in kol]; naj = None
-    for s in kr[0]:
-        stan = {s: (0, [s])}
-        for nast in kr[1:] + [[s]]:
-            nowy = {}
-            for a, (k, sc) in stan.items():
-                d, pp = nx.single_source_dijkstra(g, a, weight="w", cutoff=1500)
-                for b in nast:
-                    if b in d and d[b] > 60 and (b not in nowy or k + d[b] < nowy[b][0]): nowy[b] = (k + d[b], sc + pp[b][1:])
-            stan = nowy
-        if s in stan and (naj is None or stan[s][0] < naj[0]): naj = stan[s]
-    return naj
-trasy = []
-for kol in (rogi, rogi[::-1]):
-    n = petla(kol)
-    if not n:                                       # przebudowa zamyka jeden kierunek: jedź pod prąd tylko tam, gdzie trzeba
-        for a, b, e in list(g.edges(data=True)):
-            if not g.has_edge(b, a): g.add_edge(b, a, w=e["w"] * 4, od=1.7)
-        n = petla(kol)
-    ids = n[1]; pk = []
-    for i, (a, b) in enumerate(zip(ids, ids[1:])):
-        pa, pb = np.array(nd[a]), np.array(nd[b]); t = (pb - pa) / max(.01, math.dist(pa, pb)); nr = np.array([t[1], -t[0]]) * g[a][b]["od"]
-        L_ = math.dist(pa, pb)
-        for q in np.arange(min(1.5, L_ / 2), L_, 4): pk.append(pa + t * q + nr)
-    pk = np.array(pk); okno = np.array([1, 2, 3, 2, 1]) / 9
-    for _ in range(2): pk = np.stack([np.convolve(np.r_[pk[-2:, j], pk[:, j], pk[:2, j]], okno, "valid") for j in (0, 1)], 1)
-    trasy.append(np.vstack([pk, pk[:1]]).round(2).tolist()); print("petla", round(n[0]), "m", len(pk))
-
-r2 = lambda p: [[round(float(a), 3), round(float(b), 3)] for a, b in p]
 rogi_kadru = r2(z_px([[0, 0], [9600, 0], [9600, 7200], [0, 7200]]))
 opis = dict(przes=PRZES.tolist(), strefa=list(STREFA), z_parku=zp, kadr=rogi_kadru,
             cmentarz=CMENTARZ, teren=dict(x0=-800, y0=-900, krok=krok, nx=len(gx), ny=len(gy), z=[round(float(v), 3) for v in zz]),
@@ -331,9 +372,6 @@ json.dump(opis, open("dane/opis.json", "w", encoding="utf8"), ensure_ascii=False
 print("ściany", collections.Counter(k.split("_")[0] for k, _ in sciany)); print("budynki", len(budynki), "drzewa", ile_foto, len(drzewa), "auta", ziarna, len(auta), {k: len(v) for k, v in slupy.items()}, "przejścia", len(przejscia), "strefa", [round(v) for v in STREFA], "z", round(zp, 2))
 
 # Podgląd kontrolny
-im = orto.copy()
-for x, y, r, *k in drzewa: c = px([[x, y]])[0]; cv2.circle(im, (int(c[0]), int(c[1])), int(r * SK), (0, 255, 255), 1)
-for x, y, k, *_ in auta:
-    c = px([[x, y]])[0]; q = px([[x + math.cos(k), y + math.sin(k)]])[0] - c; cv2.polylines(im, [cv2.boxPoints(((float(c[0]), float(c[1])), (4.3 * SK, 1.75 * SK), math.degrees(math.atan2(q[1], q[0])))).astype(np.int32)], True, (0, 0, 255), 1)
+im, _ = podglad("osiedle")
 for t in trasy: cv2.polylines(im, [px(t).astype(np.int32)], True, (255, 0, 255), 2)
 cv2.imwrite("dane/kontrola.jpg", im)

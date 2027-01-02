@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>Ludzie na chodnikach wokół gracza. Chodzą po sieci chodników z mapy, przystają i odskakują przed rozpędzonym graczem.</summary>
 public class Przechodnie : MonoBehaviour
 {
-    public Rower rower; public Pieszy pieszy; public Przechodzien wzor; public TextAsset json; public Policja policja; public Mesh telefon; public Material material;
+    public Rower rower; public Pieszy pieszy; public Przechodzien wzor; public TextAsset json; public Policja policja; public Karetka karetka; public Mesh telefon; public Material material;
     const float Blisko = 32, Daleko = 75; Vector2[] wezly; List<int>[] sasiedzi; readonly List<Przechodzien> ludzie = new List<Przechodzien>(); readonly List<int> wZasiegu = new List<int>(); int kolej;
     public IReadOnlyList<Przechodzien> Ludzie => ludzie; public int Uskoki { get; private set; }
 
@@ -42,7 +42,7 @@ public class Przechodnie : MonoBehaviour
         for (int i = 0; i < ludzie.Count; i++)
         {
             var p = ludzie[i]; Vector3 d = p.transform.position - ja; d.y = 0;
-            if (p.lezy > 0) { if ((p.lezy -= dt) <= 0) Podnies(p, ja); continue; }
+            if (p.ranny) { p.lezy = 1; continue; } if (p.lezy > 0) { if ((p.lezy -= dt) <= 0) Podnies(p, ja); continue; }
             // Zniknięcie i pojawienie się tylko daleko od gracza, po jednej osobie na klatkę
             if (!p.gameObject.activeSelf || d.sqrMagnitude > Daleko * Daleko) { if (i == kolej) Postaw(p, ja); if (!p.gameObject.activeSelf) continue; }
             if (!Kanaly.Wewnatrz && Potracony(p, ja)) continue;
@@ -62,7 +62,7 @@ public class Przechodnie : MonoBehaviour
         if (rower.Rozbity) return false; if (pieszy.Auto) return PodAutem(p); Vector3 v = rower.Pieszo ? pieszy.Predkosc : rower.PredkoscLiniowa, d = p.transform.position - ja; float dy = d.y; v.y = d.y = 0; if (Mathf.Abs(dy) > 1.3f || v.sqrMagnitude < 2) return false;
         Vector3 os = (rower.Pieszo ? pieszy.transform : rower.transform).forward; float wzdluz = Vector3.Dot(d, os), wBok = (d - os * wzdluz).magnitude; if (wBok > .42f || Mathf.Abs(wzdluz) > (rower.Pieszo ? .45f : 1.05f) || Vector3.Dot(d, v) < 0) return false;
         if (rower.Pieszo || v.magnitude < 2.4f) { if (p.Dymek == "") { Krzyk(p, rower.Pieszo ? "Ej, uważaj!" : "Ej! Patrz, jak jedziesz!"); p.postoj = 1.5f; p.gapi = 1.5f; } return false; }
-        Potracenia++; Przewroc(p, v * .8f + Vector3.up * 1.3f); Dzwiek.Graj("odbicie", p.transform.position, 1, .55f);
+        Potracenia++; Przewroc(p, v * .8f + Vector3.up * 1.3f, v.magnitude > 7.5f); Dzwiek.Graj("odbicie", p.transform.position, 1, .55f);
         var c = rower.Cialo; if (v.magnitude > 7) rower.Rozbij(c.linearVelocity * .6f); else c.linearVelocity *= .5f;
         policja.Zglos("potrącenie człowieka", p.transform.position); return true;
     }
@@ -73,10 +73,11 @@ public class Przechodnie : MonoBehaviour
     {
         var a = pieszy.Auto; Vector3 l = a.transform.InverseTransformPoint(p.transform.position), v = a.Cialo.linearVelocity; if (Mathf.Abs(l.x) > a.szerokosc / 2 + .22f || Mathf.Abs(l.z) > a.dlugosc / 2 + .2f || Mathf.Abs(l.y) > 1.3f) return false;
         float sz = v.magnitude; if (sz < 1.2f) { p.uskok = Mathf.Sign(l.x) * 1.2f; return false; }
-        Potracenia++; Przewroc(p, Vector3.ClampMagnitude(v * .45f, 5) + a.transform.right * (Mathf.Sign(l.x) * 1.8f) + Vector3.up * 1.6f); Dzwiek.Graj("odbicie", p.transform.position, 1, .55f); a.Cialo.linearVelocity = v * .55f; policja.Zglos("potrącenie człowieka autem", p.transform.position); return true;
+        Potracenia++; Przewroc(p, Vector3.ClampMagnitude(v * .45f, 5) + a.transform.right * (Mathf.Sign(l.x) * 1.8f) + Vector3.up * 1.6f, sz > 5); Dzwiek.Graj("odbicie", p.transform.position, 1, .55f); a.Cialo.linearVelocity = v * .55f; policja.Zglos("potrącenie człowieka autem", p.transform.position); return true;
     }
 
-    void Przewroc(Przechodzien p, Vector3 v) { Krzyk(p, Jeden(Krzyki), 1.1f); p.chod.predkosc = 0; p.lezy = Random.Range(2.4f, 3.4f); p.jez.Przewroc(v); }
+    /// <summary>Przewraca człowieka. Ciężko ranny sam nie wstanie i czeka na karetkę.</summary>
+    void Przewroc(Przechodzien p, Vector3 v, bool ciezko = false) { Krzyk(p, Jeden(Krzyki), 1.1f); p.chod.predkosc = 0; p.lezy = Random.Range(2.4f, 3.4f); p.jez.Przewroc(v); if (ciezko && karetka) karetka.Wezwij(p); }
 
     void Podnies(Przechodzien p, Vector3 ja)
     {
@@ -116,7 +117,7 @@ public class Przechodnie : MonoBehaviour
         foreach (var p in ludzie)
         {
             if (!p.gameObject.activeSelf || p.lezy > 0) continue; Vector3 d = p.transform.position - gdzie; float l = d.magnitude; if (l > 20) continue; ktos |= l < 14; d.y = 0;
-            if (l < 2.4f && !Physics.Linecast(gdzie + Vector3.up * .3f, p.transform.position + Vector3.up, DaneZycia.Podloze)) { Trafieni++; Przewroc(p, d.normalized * 2.4f + Vector3.up * 1.6f); continue; }
+            if (l < 2.4f && !Physics.Linecast(gdzie + Vector3.up * .3f, p.transform.position + Vector3.up, DaneZycia.Podloze)) { Trafieni++; Przewroc(p, d.normalized * 2.4f + Vector3.up * 1.6f, l < 1.1f); continue; }
             Uciekaj(p, gdzie, Random.Range(7, 12f)); p.postoj = Random.Range(0, .35f); if (krzyczy++ < 3) Krzyk(p, Jeden(Krzyki));
         }
         return ktos;
@@ -154,10 +155,15 @@ public class Przechodnie : MonoBehaviour
         }
     }
 
-    /// <summary>Omijanie stojącego radiowozu: kierunek kroku w bok; true, gdy maska jest tuż przed człowiekiem i trzeba najpierw zejść na bok.</summary>
+    /// <summary>Omijanie stojącego radiowozu i karetki: kierunek kroku w bok; true, gdy maska jest tuż przed człowiekiem i trzeba najpierw zejść na bok.</summary>
     bool Obejdz(Vector3 tu, Vector3 k, out Vector3 obok)
     {
-        obok = Vector3.zero; var auto = policja.radiowoz; if (!auto || !auto.gameObject.activeSelf) return false;
+        return Obejdz(policja.radiowoz, tu, k, out obok) || obok == Vector3.zero && karetka && Obejdz(karetka.auto, tu, k, out obok);
+    }
+
+    static bool Obejdz(Radiowoz auto, Vector3 tu, Vector3 k, out Vector3 obok)
+    {
+        obok = Vector3.zero; if (!auto || !auto.gameObject.activeSelf) return false;
         Vector3 l = Quaternion.Inverse(auto.transform.rotation) * (tu - auto.transform.position); if (Mathf.Abs(l.x) > 1.4f || Mathf.Abs(l.z) > 3.6f || Mathf.Abs(l.y) > 2) return false;
         obok = auto.transform.right * (l.x >= 0 ? 1 : -1); obok.y = 0; Vector3 dalej = Quaternion.Inverse(auto.transform.rotation) * (tu + k * .5f - auto.transform.position); return Mathf.Abs(dalej.x) < 1.2f && Mathf.Abs(dalej.z) < 2.8f;
     }

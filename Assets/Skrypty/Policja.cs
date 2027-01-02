@@ -63,7 +63,7 @@ public class Policja : MonoBehaviour
     /// <summary>Gracz coś przeskrobał. Świadkowie przez chwilę mówią policji, gdzie jest.</summary>
     public void Zglos(string czyn, Vector3 gdzie)
     {
-        if (Trzyma) return; bool naOczach = Teraz == Stan.Spokoj && (Pieszych || radiowoz.gameObject.activeSelf) && Patrza(); if (!Powod.Contains(czyn)) Powod = Powod == "" ? czyn : Powod + ", " + czyn;
+        if (gra.sluzba.Trwa) { gra.sluzba.Skarga(czyn); return; } if (Trzyma) return; bool naOczach = Teraz == Stan.Spokoj && (Pieszych || radiowoz.gameObject.activeSelf) && Patrza(); if (!Powod.Contains(czyn)) Powod = Powod == "" ? czyn : Powod + ", " + czyn;
         przechodnie.Swiadkowie(gdzie); if (Teraz != Stan.Poscig || radiowoz.gameObject.activeSelf) { odCzynu = 0; niewidziany = 0; ostatnio = Gracz; } if (Poscig) return;
         if (naOczach || patrol != Patrol.Brak && !Kanaly.Wewnatrz && (policjanciGdzie - gdzie).sqrMagnitude < 30 * 30) { Przejmij(czyn, naOczach, naOczach ? "Patrol to widział" : "Patrol to usłyszał"); return; }
         Teraz = Stan.Zgloszenie; miejsce = gdzie; Swiadek = null; rozmowa = 0; czeka = 1.2f; odjazd = 0; gra.Komunikat($"{char.ToUpper(czyn[0])}{czyn.Substring(1)}!", 3); Debug.Log($"[POLICJA] czyn: {czyn}");
