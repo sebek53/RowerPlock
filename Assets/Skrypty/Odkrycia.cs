@@ -107,7 +107,7 @@ public class Odkrycia : MonoBehaviour
         void Punkt(Vector3 p, Color k, float w) { Vector2 q = NaPlanie(p) - s; if (Mathf.Abs(q.x) > pol || Mathf.Abs(q.y) > pol) return; GUI.color = k; GUI.DrawTexture(new Rect(r.center.x + q.x / pol * r.width / 2 - w / 2, r.center.y - q.y / pol * r.height / 2 - w / 2, w, w), Texture2D.whiteTexture); GUI.color = Color.white; }
         foreach (var m in Miejsca) if (!m.hala) Punkt(m.p, m.odkryte ? new Color(1, .8f, .2f) : new Color(1, 1, 1, .8f), 8);
         if (policja.Poscig) { foreach (var p in policja.ludzie) if (p.gameObject.activeSelf) Punkt(p.transform.position, new Color(.15f, .4f, 1), 9); if (policja.radiowoz.gameObject.activeSelf) Punkt(policja.radiowoz.transform.position, new Color(.15f, .4f, 1), 13); }
-        foreach (var z in gra.siec.Gracze) Punkt(z.Miejsce, KolorGracza, 10);
+        foreach (var z in gra.Inni) Punkt(z.Miejsce, KolorGracza, 10);
         Strzalka(r.center, strzalka, 30);
     }
 
@@ -128,11 +128,11 @@ public class Odkrycia : MonoBehaviour
             if (!m.hala && GUI.Button(k, GUIContent.none, GUIStyle.none)) wybrane = m;
         }
         foreach (var s in skrzynie) if (s.otwarta) { Vector2 c = Na(s.p); GUI.color = new Color(.6f, .35f, .15f); GUI.DrawTexture(new Rect(c.x - 5, c.y - 4, 10, 8), Texture2D.whiteTexture); GUI.color = Color.white; }
-        foreach (var z in gra.siec.Gracze) { Vector2 c = Na(z.Miejsce); if (!r.Contains(c)) continue; GUI.color = KolorGracza; GUI.DrawTexture(new Rect(c.x - 8, c.y - 8, 16, 16), Texture2D.whiteTexture); GUI.color = Color.black; GUI.Label(new Rect(c.x - 149, c.y - 35, 300, 26), z.Nick, tabliczka); GUI.color = KolorGracza; GUI.Label(new Rect(c.x - 150, c.y - 36, 300, 26), z.Nick, tabliczka); GUI.color = Color.white; }
+        foreach (var z in gra.Inni) { Vector2 c = Na(z.Miejsce); if (!r.Contains(c)) continue; GUI.color = KolorGracza; GUI.DrawTexture(new Rect(c.x - 8, c.y - 8, 16, 16), Texture2D.whiteTexture); GUI.color = Color.black; GUI.Label(new Rect(c.x - 149, c.y - 35, 300, 26), z.Nick, tabliczka); GUI.color = KolorGracza; GUI.Label(new Rect(c.x - 150, c.y - 36, 300, 26), z.Nick, tabliczka); GUI.color = Color.white; }
         Strzalka(Na(Gracz), strzalka, 38); float x = r.xMax + 20;
         if (gra.siec.Wlaczona)
         {
-            var wykaz = gra.siec.Wykaz; var s = new System.Text.StringBuilder($"<b>Gracze na mapie: {gra.siec.Ilu + 1}</b>\n<size=20>Zielone kwadraty to inni z pokoju.\n"); for (int i = 0; i < Mathf.Min(6, wykaz.Lista.Count); i++) { var p = wykaz.Lista[i]; s.Append($"\n{p.nazwa}{(p.zamkniety ? " (na hasło)" : "")}: <b>{p.graczy}</b>"); }
+            var wykaz = gra.siec.Wykaz; var s = new System.Text.StringBuilder($"<b>Gracze na mapie: {gra.siec.Ilu + 1}</b>{(gra.boty.Ile > 0 ? $", boty: {gra.boty.Ile}" : "")}\n<size=20>Zielone kwadraty to inni z pokoju i boty.\n"); for (int i = 0; i < Mathf.Min(6, wykaz.Lista.Count); i++) { var p = wykaz.Lista[i]; s.Append($"\n{p.nazwa}{(p.zamkniety ? " (na hasło)" : "")}: <b>{p.graczy}</b>"); }
             GUI.Label(new Rect(x, 730, 370, 280), s.Append("</size>").ToString(), maly);
         }
         GUI.Label(new Rect(x, 70, 370, 900), $"<size=36><b>Plan osiedla</b></size>\n\nOdkryte miejsca: <b>{Odkryte}</b> z {Miejsca.Count}\nSkrzynie ze skarbami: <b>{OtwarteSkrzynie}</b> z {skrzynie.Count}\nPoznany teren: <b>{Procent:0}%</b>\n\n<size=22>Znak zapytania to miejsce,\nktórego jeszcze nie znasz.\nIdź tam i zobacz, co to jest.\n\nKliknij żółty punkt, żeby się\ntam przenieść.\n\nSkrzynie są schowane w trawie\ni pod ziemią.\n\nN: zamknij plan</size>", maly); return wybrane;

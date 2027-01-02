@@ -1,11 +1,12 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>Wejście gracza, punkty za triki, pomiar zjazdu, powrót po upadku i ekran.</summary>
 [DefaultExecutionOrder(-50)]
 public class Gra : MonoBehaviour
 {
-    public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec; public Jakosc jakosc; public Pieszy pieszy; public Boiska boiska; public Wyzwania wyzwania; public Kapsle kapsle; public Policja policja; public Kanaly kanaly; public Przechodnie przechodnie; public Bazy bazy; public Niespodzianki niespodzianki; public Przepisy przepisy; public Odkrycia odkrycia; public Plecak plecak;
+    public Rower rower; public Jezdziec jezdziec; public Kamera kamera; public Siec siec; public Jakosc jakosc; public Pieszy pieszy; public Boiska boiska; public Wyzwania wyzwania; public Kapsle kapsle; public Policja policja; public Boty boty; public Kanaly kanaly; public Przechodnie przechodnie; public Bazy bazy; public Niespodzianki niespodzianki; public Przepisy przepisy; public Odkrycia odkrycia; public Plecak plecak;
     public string[] nazwyStartow; public Vector3[] starty; public float[] katy; public Vector3[] zjazd; public Vector3 przesuniecie;
 
     // Punkty i triki
@@ -537,6 +538,8 @@ public class Gra : MonoBehaviour
     void RysujZabawy()
     {
         float x = Screen.width * 1080f / Screen.height - 420; GUI.Box(new Rect(x, 130, 380, 700), GUIContent.none, ramka); GUI.Label(new Rect(x + 25, 735, 330, 90), $"<b>Odkryte miejsca: {odkrycia.Odkryte} z {odkrycia.Miejsca.Count}</b>\n<size=20>Skrzynie: {odkrycia.OtwarteSkrzynie} z {odkrycia.IleSkrzynek}. Plan pod klawiszem N.</size>", maly);
+        if (GUI.Button(new Rect(x, 842, 380, 48), GUIContent.none, boty.Wlaczone ? wybrany : przycisk)) boty.Przelacz();
+        GUI.Label(new Rect(x + 20, 849, 350, 40), boty.Wlaczone ? $"<b>Boty: tak</b>   <size=21>do {Boty.Najwiecej}, jeżdżą z tobą</size>" : "<b>Boty: nie</b>", maly);
         GUI.Label(new Rect(x + 25, 145, 330, 35), "<b>Kim jesteś?</b>", maly);
         for (int i = 0; i < 2; i++)
         {
@@ -553,7 +556,10 @@ public class Gra : MonoBehaviour
         GUI.Label(new Rect(x + 25, 590, 330, 130), $"<b>Złote kapsle: {kapsle.Zebrane} z {kapsle.Wszystkie}</b>\n<size=20>{(kapsle.Komplet ? "Komplet! Masz złoty kask." : "Szukaj ich na chodnikach,\nboiskach i w skateparku.\nZa komplet jest złoty kask.")}</size>", maly);
     }
 
-    /// <summary>Pseudonimy nad innymi graczami.</summary>
+    /// <summary>Gracze z pokoju i boty.</summary>
+    public IEnumerable<Zdalny> Inni => siec.Gracze.Concat(boty.Widoczne);
+
+    /// <summary>Pseudonimy nad innymi graczami i botami.</summary>
     void Tabliczki(float s)
     {
         var kam = Camera.main;
@@ -563,12 +569,12 @@ public class Gra : MonoBehaviour
             if (!p.gameObject.activeSelf || p.Dymek == "") return; Vector3 e = kam.WorldToViewportPoint(p.transform.position + Vector3.up * 1.95f); if (e.z < .5f || e.z > 45) return;
             float x = e.x * Screen.width / s, y = (1 - e.y) * Screen.height / s, w = tabliczka.CalcSize(new GUIContent(p.Dymek)).x + 28; GUI.Box(new Rect(x - w / 2, y - 42, w, 42), GUIContent.none, ramka); Cien(new Rect(x - w / 2, y - 42, w, 42), p.Dymek, tabliczka, new Color(1, .93f, .6f));
         }
-        foreach (var z in siec.Gracze)
+        foreach (var z in Inni)
         {
             Vector3 e = kam.WorldToViewportPoint(z.Miejsce + Vector3.up * .35f);
             if (e.z < 1 || e.z > 160) continue;
             Cien(new Rect(e.x * Screen.width / s - 200, (1 - e.y) * Screen.height / s - 40, 400, 40), z.Nick, tabliczka, Color.white);
-            if (e.z > 60 || siec.Czat.Mowi(z) is not string mowi) continue;
+            if (e.z > 60 || (z.Dymek != "" ? z.Dymek : siec.Czat.Mowi(z)) is not string mowi) continue;
             float w = tabliczka.CalcSize(new GUIContent(mowi)).x + 28, dx = e.x * Screen.width / s - w / 2, dy = (1 - e.y) * Screen.height / s - 86; GUI.Box(new Rect(dx, dy, w, 42), GUIContent.none, ramka); Cien(new Rect(dx, dy, w, 42), mowi, tabliczka, new Color(.8f, 1, .82f));
         }
     }

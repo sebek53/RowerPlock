@@ -49,7 +49,7 @@ public class Test
             "klatka" => (75f, new float[0]),
             "patrol" => (85f, new float[0]),
             "kamera" => (16f, new[] { 4f, 8.3f, 10f }),
-            "jazda" => (16f, new[] { 3f, 5f }), "zakrety" => (400f, new float[0]),
+            "jazda" => (16f, new[] { 3f, 5f }), "zakrety" => (400f, new float[0]), "boty" => (70f, new[] { 6f, 14f, 22f, 30f, 38f, 46f }),
             "mysz" => (22f, new[] { 6f, 12f, 19f }),
             "czat" => (26f, new[] { 9f, 12f, 15.5f, 20f }),
             "siec" => (24f, new[] { 8f, 11f, 14f, 17f, 20f }),
@@ -361,6 +361,7 @@ public class Test
             case "mysz": Myszka(ref w); break;
             case "jazda": Zwrotnosc(ref w); break;
             case "zakrety": Zakrety(ref w); break;
+            case "boty": ZBotami(ref w); break;
             case "kamera": KlawiszeIMysz(ref w); break;
             case "drzewo": NaDrzewo(); break;
             case "patrol": Patrol(); break;
@@ -915,6 +916,40 @@ public class Test
         if (upadki > upadkiPrzed || te > skrec + 1.1f) { etap++; czasEtapu = 0; }
     }
     int upadkiPrzed;
+
+    /// <summary>Boty jeżdżą po okolicy: pomiar drogi, trików i utknięć, przenikania ścian, a potem ucieczka przed petardą i potrącenie.</summary>
+    void ZBotami(ref Polecenia w)
+    {
+        var l = g.boty.Lista; if (l.Count == 0) return; drogaBotow ??= new Dictionary<Bot, (Vector3 p, float d, float vmax)>();
+        foreach (var b in l)
+        {
+            if (!drogaBotow.TryGetValue(b, out var s)) s = (b.P, 0, 0); float d = (b.P - s.p).magnitude; if (d > .05f) { if (d < 3) { s.d += d; if (d > .3f && Physics.Linecast(s.p + Vector3.up * .8f, b.P + Vector3.up * .8f, out var h, DaneZycia.Podloze, QueryTriggerInteraction.Ignore) && h.normal.y < .5f) { przezSciane++; Debug.Log($"[BOTY] {b.z.Nick} przez {h.collider.name} {b.P}"); } } s.p = b.P; } s.vmax = Mathf.Max(s.vmax, b.V); drogaBotow[b] = s;
+            if (b.Utkniec != (utkniete.TryGetValue(b, out int u) ? u : 0)) { utkniete[b] = b.Utkniec; Debug.Log($"[BOTY] t={t:0.0} {b.z.Nick} utknięcie ({b.Co}) {b.P} przy {string.Join(",", Physics.OverlapSphere(b.P + Vector3.up, .9f, DaneZycia.Podloze | 1 << 10).Select(c => c.name).Distinct())}"); }
+            if (b.Co != (coRobil.TryGetValue(b, out var c) ? c : (Bot.Zajecie)99)) { coRobil[b] = b.Co; Debug.Log($"[BOTY] t={t:0.0} {b.z.Nick}: {b.Co}, {(b.P - r.transform.position).magnitude:0} m od gracza"); }
+        }
+        // Opcja -pilka: gracz staje przy boisku, a boty mają iść grać
+        if (Arg("-pilka", "0") != "0" && !przyBoisku) { var pi = g.boiska.Pilki.First(x => !x.doKosza); r.Ustaw(pi.transform.position + new Vector3(4, 1, 4), Quaternion.identity); przyBoisku = true; }
+        if (przyBoisku && t > 4 && t < 45 && Time.frameCount % 120 == 0) foreach (var b in l) if (b.Co == Bot.Zajecie.Jedzie && szukali.Add(b)) Debug.Log($"[TEST boty] META {b.z.Nick} do piłki: {b.NaBoisko()}");
+        // Opcja -za: kamera jedzie za wybranym botem
+        int za = int.Parse(Arg("-za", "-1")); if (trafiony && t < 19 && Time.frameCount % 40 == 0) ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/traf_{t:00.0}.png"); if (za >= 0 && za < l.Count)
+        {
+            var z = l[za].z; g.kamera.enabled = false; Vector3 c = z.Miejsce, v = l[za].z.PredkoscLiniowa; if (v.magnitude > 1) zaKier = Vector3.Slerp(zaKier, v.normalized, Time.deltaTime * 2); zaKier.y = 0;
+            Camera.main.transform.position = c - zaKier * 3.4f + Vector3.Cross(Vector3.up, zaKier) * 1.6f + Vector3.up * .5f; Camera.main.transform.LookAt(c - Vector3.up * .5f);
+            if (Time.time > nastZdjecie) { nastZdjecie = Time.time + 4; ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/za_{(int)t:00}.png"); }
+        }
+        // Opcja -traf: gracz z rozpędu wjeżdża w bota
+        if (Arg("-traf", "0") != "0")
+        {
+            if (!trafiony && t > 14) { var cel = l.FirstOrDefault(b => b.Co == Bot.Zajecie.Jedzie && b.V > 2); if (cel != null) { trafiony = true; Vector3 k = cel.z.transform.forward; k.y = 0; k.Normalize(); r.Ustaw(cel.z.transform.position - k * 3 + Vector3.up * .4f, Quaternion.LookRotation(k)); r.Cialo.linearVelocity = k * 13; Debug.Log($"[TEST boty] META gracz wjeżdża w: {cel.z.Nick}"); } }
+            if (trafiony && t < 17) w.gaz = 1;
+        }
+        // Kamera patrzy na najbliższego bota
+        var n = l.OrderBy(b => (b.P - r.transform.position).sqrMagnitude).First(); g.Mysz.Udawana = (new Vector2(Mathf.Clamp(Mathf.DeltaAngle(g.kamera.Kat, Mathf.Atan2(n.P.x - r.transform.position.x, n.P.z - r.transform.position.z) * Mathf.Rad2Deg), -90, 90) * Time.deltaTime * 4, 0), false, false);
+        if (etap == 0 && t > 50) { etap = 1; ucieczek = l.Sum(b => b.Ucieczek); foreach (var b in l) b.Uciekaj(r.transform.position, 9, "Petarda! Wiejemy!"); Debug.Log($"[TEST boty] META ucieczka, odległości {string.Join(" ", l.Select(b => (b.P - r.transform.position).magnitude.ToString("0")))}"); }
+        if (etap == 1 && t > 57) { etap = 2; ScreenCapture.CaptureScreenshot($"{Arg("-zrzuty", ".")}/ucieczka.png"); Debug.Log($"[TEST boty] META po 7 s odległości {string.Join(" ", l.Select(b => (b.P - r.transform.position).magnitude.ToString("0")))}"); }
+        if (t > 62) { foreach (var b in l) Debug.Log($"[TEST boty] META {b.z.Nick}: droga {drogaBotow[b].d:0} m, vmax {drogaBotow[b].vmax:0.0}, skoki {b.Skokow}, triki {b.Trikow}, kopnięcia {b.Kopniec}, utknięcia {b.Utkniec}, przeniesienia {b.Przeniesien}"); Debug.Log($"[TEST boty] META przez ścianę {przezSciane}"); Koniec(); }
+    }
+    Dictionary<Bot, (Vector3 p, float d, float vmax)> drogaBotow; readonly Dictionary<Bot, Bot.Zajecie> coRobil = new Dictionary<Bot, Bot.Zajecie>(); readonly Dictionary<Bot, int> utkniete = new Dictionary<Bot, int>(); int przezSciane, ucieczek; bool przyBoisku, trafiony; Vector3 zaKier = Vector3.forward; float nastZdjecie; readonly HashSet<Bot> szukali = new HashSet<Bot>();
 
     /// <summary>Jazda klawiszami z ręką na myszy: ruch myszy nie może skręcić pojazdu, a widok ma wrócić za plecy.</summary>
     void KlawiszeIMysz(ref Polecenia w)

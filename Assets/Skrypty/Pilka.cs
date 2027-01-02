@@ -33,6 +33,9 @@ public class Pilka : MonoBehaviour
 
     public void Kopnij(Vector3 v) { Pusc(v); Dzwiek.Graj("odbicie", transform.position, .9f, 1.15f); }
 
+    /// <summary>Kopnięcie przez bota: gol nie daje graczowi punktów.</summary>
+    public void KopnijObcy(Vector3 v) { if (Trzymana) return; Pusc(v); Moja = false; Dzwiek.Graj("odbicie", transform.position, .8f, 1.15f); }
+
     /// <summary>Wraca na środek boiska, np. po golu.</summary>
     public void NaSrodek() { Trzymana = false; Cialo.isKinematic = false; Cialo.linearVelocity = Cialo.angularVelocity = Vector3.zero; Cialo.position = start; transform.position = start; bezruch = 0; }
 

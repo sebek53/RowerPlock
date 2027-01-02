@@ -124,6 +124,7 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Odkrycia.cs`, `Ogrodek.cs`, `Listki.cs` | plan osiedla i skrzynie, huśtawki i trampolina, liście na wietrze |
 | `Assets/Skrypty/Wyzwania.cs`, `Kapsle.cs` | przejazdy na czas i znajdźki |
 | `Assets/Skrypty/Przechodnie.cs`, `Golebie.cs` | ludzie na chodnikach i stada gołębi |
+| `Assets/Skrypty/Boty.cs` | czterech graczy sterowanych przez komputer |
 | `Assets/Skrypty/Policja.cs`, `Radiowoz.cs`, `Policjant.cs`, `Nawigacja.cs` | zgłoszenie, pościg, zatrzymanie i szukanie drogi |
 | `Assets/Skrypty/Kanaly.cs`, `Krzaki.cs` | studzienki z tunelami i kryjówki w krzakach |
 | `Assets/Skrypty/Bazy.cs`, `Petardy.cs`, `Niespodzianki.cs` | budowanie baz, petardy, kupy i kretowiska |
@@ -135,6 +136,12 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Las.cs`, `Trawnik.cs`, `Napisy.cs` | drzewa, trawa, tabliczki |
 | `Assets/Skrypty/Jakosc.cs`, `Ekran.cs` | poziomy jakości z automatem, wygładzanie obrazu, cieniowanie zakamarków i poświata |
 | `Assets/Editor/Budowa.cs`, `Siatki.cs` | składanie sceny i budowanie |
+
+## Boty
+
+Kuba, Zuzia, Olek i Maja jeżdżą po osiedlu jak zwykli gracze: skaczą, robią triki, zsiadają pokopać piłkę, zaczepiają i uciekają przed tobą, policją i petardą. Można je przewrócić, jadąc szybko. Każdy prawdziwy gracz w pokoju zajmuje miejsce jednego bota. Boty liczy osobno każda kopia gry, więc dwie osoby widzą je w różnych miejscach. Wyłącza się je w menu, pod panelem wyzwań.
+
+Test: `OPCJE="-boty 1" bash Narzedzia/test.sh boty:0`. Opcja `-za 2` prowadzi kamerę za wybranym botem, `-pilka 1` zaczyna przy boisku, `-traf 1` sprawdza potrącenie.
 
 ## Gra wspólna
 
