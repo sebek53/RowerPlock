@@ -20,9 +20,10 @@ public class Test
         this.g = g; nazwa = n; folder = f; Uruchomiony = true;
         (koniec, zrzuty) = n switch
         {
+            "punkty" => (Punkty.Length * 1.2f + .6f, Enumerable.Range(0, Punkty.Length).Select(i => i * 1.2f + 1).ToArray()),
             "trzymaj" => (7f, new[] { 4f }),
             "prosto" => (OdcinekProsto * g.starty.Length, new[] { 4f, 13.2f, 13.7f, 16.9f, 17.2f, 44f, 55.6f }),
-            "trik" => (14f, new[] { 2.75f, 2.88f, 3.0f, 5.75f, 5.88f, 6.0f, 8.75f, 8.88f, 9.0f, 11.75f, 11.88f, 12.0f }),
+            "trik" => (20f, new[] { 2.75f, 2.88f, 3.0f, 5.75f, 5.88f, 6.0f, 8.75f, 8.88f, 9.0f, 11.75f, 11.88f, 12.0f, 14.75f, 14.88f, 15.0f, 17.75f, 17.88f, 18.0f }),
             "patrz" => (44f, new[] { 6f, 9f, 11f, 12.5f, 14f, 16f }), "kamien" => (9f, new[] { 3.2f, 5.5f }), "plot" => (48f, new[] { 1.2f }), "noga" => (42f, new[] { 1.2f }),
             "auta" => (AutaZblizenia.Length * 1.2f + 1, Enumerable.Range(0, AutaZblizenia.Length).Select(i => i * 1.2f + 1).ToArray()),
             "park" => (WidokiParku.Length * 1.2f + 1, Enumerable.Range(0, WidokiParku.Length).Select(i => i * 1.2f + 1).ToArray()),
@@ -62,7 +63,7 @@ public class Test
         switch (n)
         {
             case "ulica": case "osiedle": g.Teleport(0); break;
-            case "trik": g.Teleport(0); break;
+            case "trik": g.Teleport(0); foreach (var p in Object.FindObjectsByType<Jezdziec>()) if (!p.modelRoweru) p.gameObject.SetActive(false); break;       // bez przechodniów na drodze
             case "trawnik": break;
             case "bowl": g.Postaw(P(24.5f, 103), 60); break;
             case "polrura": g.Postaw(P(-56, 95), 90); break;
@@ -278,6 +279,8 @@ public class Test
     /// <summary>Opcje z wiersza poleceń, a w przeglądarce z adresu: ?arg=-test,klatka. Tylko na własnym komputerze, nie na stronie gry.</summary>
     static string[] Argumenty => argumenty ??= Application.platform != RuntimePlatform.WebGLPlayer ? System.Environment.GetCommandLineArgs() : Application.absoluteURL is var u && u.StartsWith("http://localhost:") && u.IndexOf("arg=") is var i && i > 0 ? u.Substring(i + 4).Split('&', '#')[0].Split(',') : new string[0];
     static string[] argumenty;
+    /// <summary>Miejsca do obejrzenia z bliska: -punkty x:y;x:y w układzie mapy.</summary>
+    static string[] Punkty => Arg("-punkty", "0:0").Split(';');
     static string Arg(string n, string inaczej) { string[] a = Argumenty; int i = System.Array.IndexOf(a, n); return i < 0 || i + 1 >= a.Length ? inaczej : a[i + 1]; }
 
     // Miejsca do zdjęć: x, wysokość nad terenem, z, obrót, nachylenie
@@ -318,6 +321,11 @@ public class Test
         {
             g.kamera.enabled = false; var w0 = Widoki[Mathf.Min(Widoki.Length - 1, (int)(t / 1.5f))]; var kam = Camera.main.transform; kam.GetComponent<Camera>().fieldOfView = 60;
             kam.SetPositionAndRotation(new Vector3(w0[0], Otoczenie.Dane.Teren(w0[0], w0[2]) + w0[1], w0[2]), Quaternion.Euler(w0[4], w0[3], 0));
+        }
+        if (nazwa == "punkty")
+        {
+            g.kamera.enabled = false; var q = Punkty[Mathf.Min(Punkty.Length - 1, (int)(t / 1.2f))].Split(':').Select(float.Parse).ToArray(); var c = new Vector3(-q[0], Otoczenie.Dane.Teren(-q[0], -q[1]) + .4f, -q[1]);
+            var kam = Camera.main.transform; kam.GetComponent<Camera>().fieldOfView = 60; kam.SetPositionAndRotation(c + new Vector3(4, 4.5f, 4), Quaternion.LookRotation(new Vector3(-4, -4.5f, -4)));
         }
         if (nazwa == "miasto")
         {
@@ -360,7 +368,7 @@ public class Test
                 w.gaz = t < 6.5f ? 1 : 0; w.hamulec = t > 7.2f ? 1 : 0; w.skok = t > 3.6f && t < 4f; w.manual = t > 5 && t < 6.4f;
                 break;
             case "trzymaj": w.gaz = w.pochyl = t < 5.5f ? 1 : 0; g.OdblokujTriki(ref w, w.pochyl, 0); break;
-            case "trik": w.gaz = 1; for (int i = 0; i < 4; i++) if (t > 2.5f + 3 * i && t < 2.6f + 3 * i) w.trik = i + 1; break;
+            case "trik": w.gaz = 1; for (int i = 0; i < 6; i++) if (t > 2.5f + 3 * i && t < 2.75f + 3 * i) w.trik = i + 1; break;
             case "plot": Plot(); break;
             case "noga": Noga(); break;
             case "kamien":

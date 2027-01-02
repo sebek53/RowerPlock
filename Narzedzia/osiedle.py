@@ -565,6 +565,33 @@ def lawka(x, y, kat):
     K.pudlo("Kolizja", (x, y, z), (1.8, .5, .46), (0, 0, 0), kat)
 
 
+PIESZE = [(V(a), V(b), l["s"]) for l in D["linie"] if l["rodzaj"] in ("footway", "path", "pedestrian") or l["aleja"] for a, b in zip(l["p"], l["p"][1:]) if math.dist(a, b) > .5]
+LAWKI = []
+
+
+def lawka_przy_chodniku(x, y, dosun=True):
+    """Ławka stoi na trawie tuż za krawędzią najbliższego chodnika, przodem do niego. Bez trawy obok staje przy brzegu chodnika."""
+    p = V((x, y)); naj = None
+    for a, b, s in PIESZE:
+        if abs(a.x - x) > 90 or abs(a.y - y) > 90: continue
+        d = b - a; u = min(1, max(0, (p - a).dot(d) / d.length_squared)); q = a + d * u; o = (p - q).length
+        if naj is None or o < naj[0]: naj = (o, q, d.normalized(), s)
+    if naj is None or naj[0] > 9: return False
+    _, q, t, s = naj; n = V((t.y, -t.x)); n = n if (p - q).dot(n) >= 0 else -n
+    naroza = lambda c, m: [c + t * u + m * w for u in (-.95, 0, .95) for w in (-.3, .34)]
+    wolne = lambda c, m: all(not w_budynku(*r) and not niska(*r) for r in naroza(c, m)) and w_kadrze(c) and all((c - r).length > 2.4 for r in LAWKI)
+    for wzdluz in (0, 2, -2, 4, -4, 6, -6):
+        for m in (n, -n):
+            for i in range(17):
+                c = q + t * wzdluz + m * (s / 2 + .2 + i * .2)
+                if all(trawnik(*r) for r in naroza(c, m)) and wolne(c, m): LAWKI.append(c); lawka(c.x, c.y, math.atan2(-m.x, m.y)); return True
+    for m in (n, -n):
+        c = q + m * max(.5, s / 2 - .4)
+        if dosun and wolne(c, m): LAWKI.append(c); lawka(c.x, c.y, math.atan2(-m.x, m.y)); BRZEG.append(c); return True
+    return False
+
+
+BRZEG = []
 PARKING = []                                            # zaparkowane auta: x, y, z, kierunek, typ, kolor; rysuje je Unity
 RODZAJE = ["hatchback"] * 6 + ["sedan"] * 5 + ["kombi"] * 4 + ["suv"] * 3 + ["dostawczy"] + ["miejskie"] * 4 + ["van"] * 2 + ["coupe"] * 2 + ["maluch", "pickup", "kurier", "taxi"]
 
@@ -652,10 +679,13 @@ def zbuduj_szczegoly():
             for q, t in lamana(l["p"], 24, 12):
                 c = q + V((t.y, -t.x)) * (l["s"] / 2 + .6)
                 if w_budynku(c.x, c.y) or niska(c.x, c.y) or not w_kadrze(c): continue
-                lawka(c.x, c.y, math.atan2(t.y, t.x) + math.pi); k = c + t * 1.5; S.pudlo("Metal", (k.x, k.y, z_terenu(*k) + PODN), (.4, .4, .85), (70, 96, 74))
+                if not lawka_przy_chodniku(c.x, c.y, False): continue
+                k = LAWKI[-1] + t * 1.5
+                if not w_budynku(*k) and not niska(*k): S.pudlo("Metal", (k.x, k.y, z_terenu(*k) + PODN), (.4, .4, .85), (70, 96, 74))
     for s in D["slupy"].get("bench", []):
         x, y = s["p"]
-        if w_kadrze((x, y)) and not w_budynku(x, y): lawka(x, y, los.choice((0, math.pi / 2, math.pi)))
+        if w_kadrze((x, y)) and not w_budynku(x, y): los.random(); lawka_przy_chodniku(x, y)
+    print("LAWKI", len(LAWKI), "na brzegu chodnika", len(BRZEG), [(round(q.x), round(q.y)) for q in LAWKI[::9]], [(round(q.x), round(q.y)) for q in BRZEG[:4]])
     for s in D["slupy"].get("street_lamp", []):
         if w_kadrze(s["p"]) and all((V(s["p"]) - q).length > 8 for q in sciezki): STARE_MIASTO.latarnia(*s["p"]) if miasto.zabytkowe(s["p"]) else latarnia(V(s["p"]), V((1, 0)), 5)
     drogi = [l for l in D["linie"] if l["rodzaj"] in ("tertiary", "secondary", "construction")]

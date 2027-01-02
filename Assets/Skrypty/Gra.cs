@@ -112,7 +112,7 @@ public partial class Gra : MonoBehaviour
     /// <summary>Mandat: zabiera punkty, ale nie rekord. Zwraca, ile naprawdę zabrał.</summary>
     public int Ukaraj(int ile) { ile = Mathf.Min(ile, punkty); punkty -= ile; return ile; }
 
-    static readonly KeyCode[] KlawiszeTrikow = { KeyCode.U, KeyCode.I, KeyCode.O, KeyCode.P };
+    static readonly KeyCode[] KlawiszeTrikow = { KeyCode.U, KeyCode.I, KeyCode.O, KeyCode.P, KeyCode.K, KeyCode.L };
 
     void Wejscie()
     {
@@ -400,14 +400,14 @@ public partial class Gra : MonoBehaviour
         }
     }
 
-    const string PomocMiejsca = "\n\n<b>MIEJSCA</b>\n<b>1</b> aleja spacerowa     <b>2</b> skwer z fontanną     <b>3</b> wieżowce\n<b>4</b> ul. Hermana     <b>5</b> skatepark     <b>6</b> wieża startowa\n<b>7</b> góra, zjazd na czas     <b>8</b> boiska przy szkole\n<b>Niebieska bramka</b>: wyzwanie na czas\n\n";
+    const string PomocMiejsca = "\n\n<b>MIEJSCA</b>\n<b>1</b> aleja spacerowa     <b>2</b> skwer z fontanną     <b>3</b> wieżowce\n<b>4</b> ul. Hermana     <b>5</b> skatepark     <b>6</b> wieża startowa\n<b>7</b> góra, zjazd na czas     <b>8</b> boiska przy szkole\n<b>9</b> Stary Rynek     <b>0</b> nabrzeże Wisły\n<b>Niebieska bramka</b>: wyzwanie na czas\n\n";
     static string PomocKoniec => "<b>C</b> kamera     <b>J</b> jakość     <b>N</b> plan     <b>H</b> ukryj     <b>M</b> menu\n<b>Enter</b> czat     <b>Y</b> mysz: tak / nie" + (Przegladarka ? "" : "     <b>F11</b> pełny ekran");
 
     string PomocJazdy
     {
         get
         {
-            string[] t = rower.Dane.triki; string wTriki = t.Length == 0 ? "" : $"\n<b>TRIKI</b> (z ziemi albo w locie)\n<b>U</b> {t[0]}     <b>I</b> {t[1]}     <b>O</b> {t[2]}     <b>P</b> {t[3]}\n";
+            string[] t = rower.Dane.triki; string wTriki = "\n<b>TRIKI</b> (z ziemi albo w locie)\n"; for (int i = 0; i < t.Length; i++) wTriki += $"<b>{KlawiszeTrikow[i]}</b> {t[i]}" + (i % 3 == 2 ? "\n" : "     ");
             return $"<b>{rower.Dane.nazwa.ToUpper()}</b>\n<b>W</b> {(rower.Dane.naped ? "gaz" : rower.typ == Typ.Rower ? "pedałuj" : "odpychaj się")}     <b>Shift</b> szybciej     <b>S</b> hamuj, potem cofaj\n<b>A / D</b> skręt     <b>{KlawiszManual}</b> jazda na tylnym kole\n" +
                 "<b>Spacja</b> przytrzymaj i puść: skok\n<b>E</b> zejdź i idź pieszo\n" + wTriki + "\n<b>W POWIETRZU</b>\n<b>S</b> salto w tył     <b>W</b> salto w przód (wciśnij w locie)\n<b>A / D</b> obrót     <b>Q / E</b> beczka\n" +
                 "Puść klawisze przed lądowaniem, pojazd się wyrówna.\n\n<b>MYSZ</b>\nRuch: rozglądasz się, pojazd jedzie prosto\n<b>Lewy przycisk</b> jedź     <b>prawy</b> hamuj" + PomocMiejsca + "<b>V</b> pojazd     <b>R</b> powrót     <b>Z</b> petarda     <b>T</b> pomoc w locie\n" + PomocKoniec;

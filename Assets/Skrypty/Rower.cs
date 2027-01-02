@@ -379,7 +379,7 @@ public class Rower : Jazda
     /// <summary>Trik z ziemi zaczyna się od pełnego wyskoku; w locie rusza od razu, a na dużych rampach można łączyć kilka.</summary>
     void Triki(float dt, bool ziemia)
     {
-        const float czas = .42f; int k = we.trik; bool nowy = k > 0 && poprzTrik == 0 && k <= Dane.triki.Length; poprzTrik = k; czekaNaLot -= dt;
+        float czas = Trik == PodwojnyTrik(typ) ? .6f : .42f; int k = we.trik; bool nowy = k > 0 && poprzTrik == 0 && k <= Dane.triki.Length; poprzTrik = k; czekaNaLot -= dt;
         if (nowy && ziemia && czekaNaLot <= 0 && czasStyku > .03f)
         {
             Vector3 kier = (NormalnaPodloza * .6f + Vector3.up * .4f).normalized; zamowiony = k; czekaNaLot = .3f; Ladowanie = 0;
@@ -389,6 +389,9 @@ public class Rower : Jazda
         if (Trik == 0 && (nowy || zamowiony > 0) && CzasLotu > .02f) { Trik = nowy ? k : zamowiony; PostepTriku = 0; zamowiony = 0; }
         if (Trik > 0 && (PostepTriku += dt / czas) >= 1) ZakonczTrik();
     }
+
+    /// <summary>Trik z dwoma pełnymi obrotami trwa dłużej.</summary>
+    public static int PodwojnyTrik(Typ t) => t == Typ.Rower ? -1 : t == Typ.Deskorolka ? 6 : 5;
 
     void ZakonczTrik() { int t = Trik; Trik = 0; PostepTriku = 0; WykonanoTrik?.Invoke(t); }
 

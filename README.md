@@ -25,7 +25,7 @@ Można wejść do bloków: schodami albo windą na górę i przez właz na dach.
 | B | | budowanie bazy |
 | K, L | | plecak, latarka |
 | N | plan osiedla | plan osiedla |
-| U I O P | triki na hulajnogach i deskorolce | |
+| U I O P K L | triki, na każdym pojeździe inne | |
 | R | powrót po upadku | powrót na pojazd |
 | V, 1–9 i 0, C, J, H, M | pojazd, miejsce, kamera, jakość, pomoc, menu | to samo |
 
