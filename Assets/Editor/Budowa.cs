@@ -39,7 +39,7 @@ public static class Budowa
     [MenuItem("Rower/Zbuduj wersję do przeglądarki")]
     public static void Przegladarka()
     {
-        PlayerSettings.WebGL.template = "PROJECT:Osiedle";
+        Ustawienia(); PlayerSettings.WebGL.template = "PROJECT:Osiedle";
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; PlayerSettings.WebGL.decompressionFallback = true;   // GitHub Pages nie wysyła nagłówka Content-Encoding
         PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly; PlayerSettings.WebGL.dataCaching = true; PlayerSettings.WebGL.nameFilesAsHashes = false;
         // Bez kaskad cienie liczą się od razu przy rysowaniu; z kaskadami cały świat rysuje się dodatkowy raz do bufora głębi
@@ -61,7 +61,7 @@ public static class Budowa
         PlayerSettings.companyName = "RowerPlock"; PlayerSettings.productName = "RowerPlock";
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.runInBackground = true; PlayerSettings.resizableWindow = true;
-        Time.fixedDeltaTime = 0.01f; PlayerSettings.bakeCollisionMeshes = true;
+        Time.fixedDeltaTime = Rower.KrokFizyki; PlayerSettings.bakeCollisionMeshes = true;
         QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1);
         QualitySettings.shadowDistance = 95; QualitySettings.shadowCascades = 4; QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
         QualitySettings.antiAliasing = 4; QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable; QualitySettings.vSyncCount = 1;
@@ -210,10 +210,12 @@ public static class Budowa
             if (typ == "Drzewo" || typ == "Auto" || os.pojazdy.Any(p => p.nazwa == typ)) continue;
             var g = new GameObject(kv.Key); g.transform.SetParent(osiedle.transform); g.isStatic = true; GameObjectUtility.SetStaticEditorFlags(g, 0);
             if (typ == "K") { g.AddComponent<MeshCollider>().sharedMesh = kv.Value; continue; }
-            g.AddComponent<MeshFilter>().sharedMesh = kv.Value; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat["O_" + typ];
             if (typ == "Szyba") { var sz = new GameObject("Szyby_trafienia") { layer = 14 }; sz.transform.SetParent(g.transform); sz.AddComponent<MeshCollider>().sharedMesh = kv.Value; }
+            if (Laczenie.Laczony(typ)) { if (g.transform.childCount == 0) UnityEngine.Object.DestroyImmediate(g); continue; }
+            g.AddComponent<MeshFilter>().sharedMesh = kv.Value; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat["O_" + typ];
             r.shadowCastingMode = bezCienia.Contains(typ) ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
         }
+        Laczenie.Zloz(siatki, mat, NowyMaterial("O_Osiedle", "Rower/Osiedle"), osiedle.transform, bezCienia);
 
         // Skatepark i góra ze starej mapy; jej drzewa zamieniamy na nowe
         var miasto = Wstaw("Miasto"); miasto.name = "Skatepark"; miasto.transform.position = przes; var gora = new List<float>(); var losD = new System.Random(11);

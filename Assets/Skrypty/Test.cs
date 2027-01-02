@@ -49,7 +49,7 @@ public class Test
             "klatka" => (75f, new float[0]),
             "patrol" => (85f, new float[0]),
             "kamera" => (16f, new[] { 4f, 8.3f, 10f }),
-            "jazda" => (16f, new[] { 3f, 5f }), "zakrety" => (400f, new float[0]), "boty" => (70f, new[] { 6f, 14f, 22f, 30f, 38f, 46f }),
+            "jazda" => (16f, new[] { 3f, 5f }), "postoj" => (CzasPostoju * g.starty.Length, new float[0]), "zakrety" => (400f, new float[0]), "boty" => (70f, new[] { 6f, 14f, 22f, 30f, 38f, 46f }),
             "mysz" => (22f, new[] { 6f, 12f, 19f }),
             "czat" => (26f, new[] { 9f, 12f, 15.5f, 20f }),
             "siec" => (24f, new[] { 8f, 11f, 14f, 17f, 20f }),
@@ -80,6 +80,7 @@ public class Test
             case "siec": g.Teleport(4); g.siec.Dolacz(Arg("-nick", "Test"), Arg("-pokoj", "test-lokalny"), Arg("-haslo", "")); break;
             case "mysz": g.Teleport(Arg("-boisko", "") != "" ? 7 : 0); break;
             case "jazda": g.Teleport(7); break;
+            case "postoj": break;
             case "kamera": g.Teleport(7); break;
             case "drzewo": case "patrol": case "klatka": g.Teleport(0); break;
             case "czat": g.Teleport(4); SprawdzFiltr(); break;
@@ -360,6 +361,7 @@ public class Test
             case "czat": Rozmowa(ref w); break;
             case "mysz": Myszka(ref w); break;
             case "jazda": Zwrotnosc(ref w); break;
+            case "postoj": Postoj(); break;
             case "zakrety": Zakrety(ref w); break;
             case "boty": ZBotami(ref w); break;
             case "kamera": KlawiszeIMysz(ref w); break;
@@ -796,6 +798,23 @@ public class Test
     Ruch[] ruch; float nurk, przysiad, bokiem;             // największe wychylenia aut w teście
 
     /// <summary>Gracz ma stać w kadrze nieruchomo także wtedy, gdy klatki trwają nierówno.</summary>
+    const float CzasPostoju = 3.5f; float katPostoju, sumaKata, najwPrzechyl, najwObrot; Vector3 miejscePostoju; int nrPostoju = -1;
+
+    /// <summary>Pojazd zostawiony sam sobie ma stać: nie może się obracać, chwiać ani odjeżdżać. Kolejno wszystkie miejsca startu.</summary>
+    void Postoj()
+    {
+        int i = Mathf.Min((int)(t / CzasPostoju), g.starty.Length - 1); float wMiejscu = t - i * CzasPostoju, kat = r.transform.eulerAngles.y;
+        if (i != nrPostoju) { Podsumuj(); nrPostoju = i; g.Teleport(i); katPostoju = r.transform.eulerAngles.y; sumaKata = najwPrzechyl = najwObrot = 0; return; }
+        if (wMiejscu < 1) { katPostoju = kat; miejscePostoju = r.transform.position; return; }         // przez pierwszą sekundę osiada na kołach
+        sumaKata += Mathf.DeltaAngle(katPostoju, kat); katPostoju = kat; najwObrot = Mathf.Max(najwObrot, r.Cialo.angularVelocity.magnitude * Mathf.Rad2Deg);
+        najwPrzechyl = Mathf.Max(najwPrzechyl, Mathf.Abs(Vector3.Dot(r.Cialo.angularVelocity, r.transform.forward)) * Mathf.Rad2Deg); if (t + Time.deltaTime > koniec) Podsumuj();
+    }
+    void Podsumuj()
+    {
+        if (nrPostoju < 0) return; float droga = Vector3.Distance(miejscePostoju, r.transform.position); bool zle = nrPostoju != 6 && (Mathf.Abs(sumaKata) > 1 || najwObrot > 3 || droga > .1f);      // góra jest stroma, tam zjazd jest w porządku
+        Debug.Log($"[TEST postoj] META miejsce {nrPostoju + 1}: obrót {sumaKata:0.0} st., chwianie {najwPrzechyl:0.0} st./s, obracanie {najwObrot:0.0} st./s, przesunięcie {droga * 100:0} cm, krok fizyki {Time.fixedDeltaTime * 1000:0} ms{(zle ? "  ŹLE" : "")}");
+    }
+
     void MierzKadr(Camera k)
     {
         Vector3 p = k.WorldToScreenPoint(r.transform.position + Vector3.up * .5f); float dl = Time.deltaTime;

@@ -15,7 +15,7 @@ public class Ekran : MonoBehaviour
     void LateUpdate()
     {
         Zakamarki(Jakosc.Teraz.zakamarki);
-        float s = Jakosc.Teraz.skala; int w = Mathf.Max(64, Mathf.RoundToInt(Screen.width * s)), h = Mathf.Max(64, Mathf.RoundToInt(Screen.height * s)), aa = Mathf.Max(1, Jakosc.Teraz.wygladzanie);
+        float s = Jakosc.Skala; int w = Mathf.Max(64, Mathf.RoundToInt(Screen.width * s)), h = Mathf.Max(64, Mathf.RoundToInt(Screen.height * s)), aa = Mathf.Max(1, Jakosc.Teraz.wygladzanie);
         if (obraz && obraz.width == w && obraz.height == h && obraz.antiAliasing == aa) return;
         swiat.targetTexture = null; if (obraz) { obraz.Release(); Destroy(obraz); }
         obraz = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = aa, filterMode = FilterMode.Bilinear };

@@ -27,7 +27,6 @@
   .guziki { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .graj { padding: 14px 30px; border-radius: 8px; background: #c94f07; color: #fff; font-weight: 700; font-size: 21px; text-decoration: none; }
   .graj:hover { background: #a94106; }
-  .pobierz { color: #fff; }
   section { padding: 56px 0 0; }
   h2 { margin: 0 0 18px; font-size: 30px; line-height: 1.2; text-wrap: balance; }
   .pojazdy { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
@@ -54,7 +53,7 @@
   <div class="srodek">
     <h1><small>Płock</small>Osiedle Tysiąclecia</h1>
     <p>Jeździsz po prawdziwym osiedlu odtworzonym z mapy i zdjęć lotniczych. Rowerem, hulajnogą albo deskorolką, samemu lub ze znajomymi. Możesz też zejść, pograć w piłkę, wsiąść do auta albo zwiedzać kanały z latarką.</p>
-    <div class="guziki"><a class="graj" href="gra/">Zagraj w przeglądarce</a><a class="pobierz" href="https://github.com/sebek53/RowerPlock/releases/latest">Pobierz na Windows</a></div>
+    <div class="guziki"><a class="graj" href="gra/">Zagraj w przeglądarce</a></div>
   </div>
 </header>
 <main class="srodek">
@@ -135,7 +134,6 @@
       <p>Gdy nikogo nie ma, jeżdżą z tobą boty: Kuba, Zuzia, Olek i Maja. Robią triki, grają w piłkę i uciekają, gdy je gonisz. Można je wyłączyć w menu.</p>
       <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. W menu gry, pod „Pokoje i hasło”, widać, ile osób gra i w których pokojach. Tam też zarezerwujesz pokój hasłem, wtedy nikt obcy nie wejdzie. Pokój <b>plock</b> jest zawsze otwarty dla wszystkich.</p>
       <p>Rozmowy otwiera <b>Enter</b>. Piszesz i wysyłasz też Enterem. Do otwartego pokoju może wejść każdy, więc nie podawaj nazwiska, adresu ani telefonu. Wulgaryzmy są zablokowane: najpierw ostrzeżenie, potem czat wyłącza się sam na 1, 5 i 30 minut. Każdego gracza można wyciszyć.</p>
-      <p>Można grać razem także wtedy, gdy jedni grają w przeglądarce, a inni w wersji na Windows.</p>
       <form id="pokoj"><label for="nazwa">Nazwa pokoju</label><input id="nazwa" maxlength="20" pattern="[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9\-]+" title="Litery, cyfry i myślnik" placeholder="np. blok17" required autocomplete="off"><button>Zrób link</button></form>
       <p id="link" aria-live="polite"></p>
       <p class="cichy">Gra wysyła do pokoju tylko pseudonim, wiadomości z czatu, ruch gracza i pojazdu oraz położenie piłek i rzuconych kamieni, przez publiczne serwery. W pokoju na hasło te dane są szyfrowane, w otwartym nie. Nazwy pokojów i liczbę graczy widzą wszyscy. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
@@ -157,7 +155,7 @@
         <dt><kbd>V</kbd></dt><dd>zmiana pojazdu</dd>
         <dt><kbd>1</kbd> do <kbd>8</kbd></dt><dd>przeniesienie w inne miejsce, 8 to boiska</dd>
         <dt><kbd>R</kbd></dt><dd>powrót po upadku</dd>
-        <dt><kbd>J</kbd></dt><dd>jakość obrazu, gdy gra zwalnia</dd>
+        <dt><kbd>J</kbd></dt><dd>jakość obrazu, gdy gra zwalnia. Na laptopie z dwiema kartami graficznymi wybierz w Windows: Ustawienia, System, Ekran, Grafika, twoja przeglądarka, „Wysoka wydajność”</dd>
         <dt><kbd>N</kbd></dt><dd>plan osiedla</dd>
         <dt>Mysz</dt><dd>rozglądasz się, a pojazd jedzie swoim torem. Lewy przycisk: jedź, prawy: hamuj, <kbd>Y</kbd> wyłącza</dd>
         <dt><kbd>Enter</kbd></dt><dd>czat</dd>

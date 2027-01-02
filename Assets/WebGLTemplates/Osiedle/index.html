@@ -31,8 +31,10 @@
   // przeglądarka gubi klatki: odstępy są wielokrotnością odświeżania, więc liczą się najkrótsze (trzeci, dla pewności).
   // Karta w tle dostaje klatkę raz na sekundę; takie odstępy nic nie mówią o ekranie
   const klatka = window.requestAnimationFrame.bind(window);
+  // Najkrótsze odstępy zawyżają wynik (165 Hz wychodziło jako 190), więc bierzemy najbliższe typowe odświeżanie nie większe od zmierzonego
+  const typowe = hz => [360, 240, 165, 144, 120, 100, 90, 75, 60, 50].find(x => x <= hz * 1.03) || hz;
   (function mierz(poprzednia, krotkie) { klatka(t => {
-    if (t - poprzednia > 2.7 && t - poprzednia < 40) { krotkie.push(t - poprzednia); krotkie.sort((a, b) => a - b).splice(3); if (krotkie[2]) window.odswiezanie = 1000 / krotkie[2]; }
+    if (t - poprzednia > 2.7 && t - poprzednia < 40) { krotkie.push(t - poprzednia); krotkie.sort((a, b) => a - b).splice(3); if (krotkie[2]) window.odswiezanie = typowe(1000 / krotkie[2]); }
     mierz(t, krotkie);
   }); })(performance.now(), []);
   // Równy rytm: gra rysuje co rytm-te odświeżenie ekranu. Ustawienie vSyncCount w Unity robi to w Firefoksie zegarem, obok odświeżania
@@ -48,7 +50,7 @@
   skrypt.onload = () => createUnityInstance(plotno, {
     dataUrl: 'Build/{{{ DATA_FILENAME }}}', frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}', codeUrl: 'Build/{{{ CODE_FILENAME }}}',
     streamingAssetsUrl: 'StreamingAssets', companyName: {{{ JSON.stringify(COMPANY_NAME) }}}, productName: {{{ JSON.stringify(PRODUCT_NAME) }}}, productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-    devicePixelRatio: Math.min(devicePixelRatio, 1.25), webglContextAttributes: { powerPreference: 'high-performance' }
+    devicePixelRatio: Math.min(devicePixelRatio, 1.5), webglContextAttributes: { powerPreference: 'high-performance' }
   }, p => {
     document.getElementById('postep').style.width = 100 * p + '%';
     if (p >= 0.9) opis.textContent = 'Uruchamiam…';

@@ -8,8 +8,8 @@ mergeInto(LibraryManager.library, {
       return /NVIDIA|GeForce|RTX|GTX|Radeon (RX|Pro)|Apple M|Arc/i.test(n) ? 0 : 1;
     } catch (e) { return 1; }
   },
-  // Rozdzielczość obrazu względem ekranu; mniejsza odciąża słabe karty graficzne
-  UstawPiksele: function (ile) { Module.devicePixelRatio = Math.min(window.devicePixelRatio || 1, ile); },
+  // Ile pikseli płótna przypada na piksel strony. Zmiana w trakcie gry zostawiała czarny pas, więc płótno jest stałe, a gra zmniejsza tylko obraz świata
+  PikseliStrony: function () { return Module.devicePixelRatio || window.devicePixelRatio || 1; },
   // Odświeżanie ekranu zmierzone przez stronę przed startem gry
   Odswiezanie: function () { return window.odswiezanie || 60; },
   UstawRytmKlatek: function (ile) { window.rytm = ile; },

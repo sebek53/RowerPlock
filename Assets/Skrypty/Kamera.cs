@@ -4,14 +4,14 @@ using UnityEngine;
 [DefaultExecutionOrder(100)]
 public class Kamera : MonoBehaviour
 {
-    public Rower rower; public Jezdziec jezdziec; public Pieszy pieszy; [System.NonSerialized] public bool podglad;   // menu: kamera krąży wokół gracza
+    public Rower rower; public Jezdziec jezdziec; public Pieszy pieszy; [System.NonSerialized] public bool podglad;   // menu: kamera stoi przed graczem
     const float Sztywnosc = 16; float kat, pochylenie, zaPojazdem, spojrzenie; int tryb; [System.NonSerialized] public Mysz mysz;
     /// <summary>Kierunek patrzenia w poziomie.</summary>
     public float Kat => kat;
     /// <summary>Gracz skręca klawiszami albo cofa, więc widok idzie za pojazdem.</summary>
     [System.NonSerialized] public bool klawisze;
-    const float Rozgladanie = 25, PowrotPo = .7f;     // stopnie na sekundę, sekundy
-    float tempoMyszy, rozgladal = -99;
+    const float Rozgladanie = 40, PowrotPo = .5f, NajdalejWBok = 70, CzuloscJazdy = .6f, SpokojPoStarcie = 1;     // stopnie na sekundę, sekundy, stopnie
+    float startJazdy, tempoMyszy, rozgladal = -99;
     Vector3 cel, poprz; Camera kam;
     static readonly Vector3[] Tryby = { new Vector3(0, 1.75f, 3.9f), new Vector3(0, 2.7f, 6.5f), new Vector3(0, 0.75f, 2.6f) }, ZaAutem = { new Vector3(0, 2.5f, 6.6f), new Vector3(0, 3.6f, 10), new Vector3(0, 1.45f, 4.6f) };
 
@@ -40,12 +40,12 @@ public class Kamera : MonoBehaviour
     {
         if (!podglad || rower.Rozbity) { Ustaw(Time.deltaTime); Trzes(); return; }
         // Gracz stoi w prawej części kadru, bo po lewej jest menu
-        cel = Gracz.position + Vector3.up * .85f; katMenu += 12 * Time.deltaTime;
-        var q = Quaternion.Euler(8, Gracz.eulerAngles.y + 150 + katMenu, 0); Vector3 kier = q * Vector3.back; float d = 3.6f;
+        cel = Gracz.position + Vector3.up * .85f; startJazdy = Time.time;
+        var q = Quaternion.Euler(8, Gracz.eulerAngles.y + 150, 0); Vector3 kier = q * Vector3.back; float d = 3.6f;
         if (Physics.SphereCast(cel, .2f, kier, out var h, d, Maska, QueryTriggerInteraction.Ignore)) d = Mathf.Max(1.4f, h.distance);
         transform.rotation = q; transform.position = cel + kier * d - q * Vector3.right * (d * .27f); kam.fieldOfView = 50;
     }
-    float katMenu; const int Maska = ~((1 << 8) | (1 << 9) | (1 << 11) | (1 << 12) | (1 << 2));
+    const int Maska = ~((1 << 8) | (1 << 9) | (1 << 11) | (1 << 12) | (1 << 2));
 
     void Ustaw(float dt)
     {
@@ -54,16 +54,18 @@ public class Kamera : MonoBehaviour
         Vector3 kier = rower.Rozbity ? Vector3.zero : pieszo || rower.NaZiemi ? (przod.magnitude > 0.35f ? przod : v) : (v.magnitude > 2.5f ? v : Vector3.zero);
         bool idzie = pieszo && !auto, krok = dt < .5f, rusza;
         Vector2 ruch = mysz != null && krok ? mysz.Ruch : Vector2.zero;
+        // Po kliknięciu „Jedź” ręka jeszcze przesuwa mysz; na pojeździe nie może to obrócić widoku
+        if (!idzie) ruch = Time.time - startJazdy < SpokojPoStarcie ? Vector2.zero : ruch * CzuloscJazdy;
         // W pojeździe drżenie ręki na myszy to jeszcze nie rozglądanie się, więc nie wstrzymuje powrotu widoku za plecy
         if (krok && dt > 1e-5f) { tempoMyszy = Mathf.Lerp(tempoMyszy, ruch.magnitude / dt, 1 - Mathf.Exp(-14 * dt)); if (tempoMyszy > Rozgladanie) rozgladal = Time.time; }
         rusza = mysz != null && !rower.Rozbity && (idzie ? mysz.Ruszana(3) : Time.time - rozgladal < PowrotPo);
-        pochylenie = Mathf.Clamp(pochylenie - ruch.y, -18, 50); if (!rusza && krok) pochylenie *= Mathf.Exp(-2 * dt);
+        pochylenie = Mathf.Clamp(pochylenie - ruch.y, idzie ? -18 : -8, idzie ? 50 : 25); if (!rusza && krok) pochylenie *= Mathf.Exp(-2 * dt);
         if (!idzie)
         {
             bool stoi = auto && v.magnitude < 1 && Mathf.Abs(pieszy.Auto.Predkosc) < 1 && krok;     // na postoju kamera zostaje tam, gdzie była
             if (!stoi && kier.sqrMagnitude > .05f) zaPojazdem = Mathf.LerpAngle(zaPojazdem, Mathf.Atan2(kier.x, kier.z) * Mathf.Rad2Deg, 1 - Mathf.Exp(-(auto ? 3.6f : rower.NaZiemi ? 5.5f : 1.6f) * dt));
             // Mysz rusza głową: widok się obraca, pojazd jedzie swoim torem
-            spojrzenie = Mathf.Clamp(spojrzenie + ruch.x, -170, 170); if (!stoi && krok) spojrzenie *= Mathf.Exp(-(rusza ? klawisze ? 1.5f : 0 : szybkosc > 1 ? 4 : 0) * dt); kat = zaPojazdem + spojrzenie;
+            spojrzenie = Mathf.Clamp(spojrzenie + ruch.x, -NajdalejWBok, NajdalejWBok); if (!stoi && krok) spojrzenie *= Mathf.Exp(-(rusza ? klawisze ? 1.5f : 0 : szybkosc > 1 ? 4 : 2.5f) * dt); kat = zaPojazdem + spojrzenie;
         }
         else if (!rusza)
         {

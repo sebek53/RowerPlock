@@ -41,7 +41,7 @@ public class Kanaly : MonoBehaviour
     readonly List<float> dno = new List<float>();
     public string Nazwa(int i) => s[i].nazwa;
 
-    void Start() => Zbuduj();
+    void Start() { Zbuduj(); Pokaz(false); }
 
     /// <summary>Budowa przy pierwszym użyciu, bo bazy potrzebują podziemi już na starcie.</summary>
     public void Zbuduj()
@@ -284,9 +284,12 @@ public class Kanaly : MonoBehaviour
     /// <summary>Światło otoczenia pod ziemią bez latarki.</summary>
     public static readonly Color Polmrok = new Color(.15f, .13f, .10f);
 
+    /// <summary>Z góry podziemi nie widać, a karta i tak dostawała setki ich części w każdej klatce.</summary>
+    void Pokaz(bool tak) { foreach (var r in podziemia.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = !tak; }
+
     void Przejdz(bool dol)
     {
-        if (dol == Wewnatrz) return; Wewnatrz = dol;
+        if (dol == Wewnatrz) return; Wewnatrz = dol; Pokaz(dol);
         if (dol) { tryb = RenderSettings.ambientMode; niebo = RenderSettings.ambientSkyColor; rownik = RenderSettings.ambientEquatorColor; ziemia = RenderSettings.ambientGroundColor; RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = Polmrok; }
         else { RenderSettings.ambientMode = tryb; RenderSettings.ambientSkyColor = niebo; RenderSettings.ambientEquatorColor = rownik; RenderSettings.ambientGroundColor = ziemia; Camera.main.farClipPlane = Jakosc.Teraz.dal; }
         slonce.enabled = !dol; Camera.main.clearFlags = dol ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox; Camera.main.backgroundColor = Color.black;

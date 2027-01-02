@@ -18,16 +18,18 @@ public class Jakosc : MonoBehaviour
         new Poziom { nazwa = "najwyższa", cienie = 95, drzewa = 1, trawa = 30, dal = 900, piksele = 2, skala = 1, kaskady = 4, wygladzanie = 4, miekkie = true, poswiata = true, zakamarki = true }
     };
     public static Poziom Teraz { get; private set; } = Poziomy[4];
+    /// <summary>Rozdzielczość obrazu świata względem okna. Napisy i menu są zawsze w pełnej.</summary>
+    public static float Skala { get; private set; } = 1;
     public static bool Przegladarka => Application.platform == RuntimePlatform.WebGLPlayer;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-    [DllImport("__Internal")] static extern void UstawPiksele(float ile);
+    [DllImport("__Internal")] static extern float PikseliStrony();
     [DllImport("__Internal")] static extern int SlabaKarta();
     [DllImport("__Internal")] static extern float Odswiezanie(); [DllImport("__Internal")] static extern void UstawRytmKlatek(int ile);
 #else
     static int SlabaKarta() => 0;
     static float Odswiezanie() => 60; static void UstawRytmKlatek(int ile) { }
-    static void UstawPiksele(float ile) { }
+    static float PikseliStrony() => 1;
 #endif
 
     float hz = 60; int rytm = 1, rytmStart = 1, spokojne, powroty;     // gra rysuje co rytm-te odświeżenie ekranu
@@ -119,11 +121,12 @@ public class Jakosc : MonoBehaviour
         QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1, true);
         QualitySettings.shadows = p.cienie <= 0 ? ShadowQuality.Disable : p.miekkie ? ShadowQuality.All : ShadowQuality.HardOnly;
         QualitySettings.shadowDistance = p.cienie; QualitySettings.shadowCascades = Mathf.Max(1, p.kaskady); QualitySettings.antiAliasing = p.wygladzanie;
-        QualitySettings.shadowResolution = nr == 4 ? ShadowResolution.VeryHigh : ShadowResolution.High;
+        QualitySettings.shadowResolution = nr == 4 ? ShadowResolution.VeryHigh : nr == 3 ? ShadowResolution.High : ShadowResolution.Medium;
         // Słabszy sprzęt dostaje prostsze oświetlenie i zwykłe filtrowanie tekstur
         Shader.globalMaximumLOD = nr >= 3 ? 1000 : 150; QualitySettings.anisotropicFiltering = nr >= 3 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Enable;
         Camera.main.farClipPlane = p.dal; RenderSettings.fogDensity = Mathf.Max(.0022f, 1.35f / p.dal);     // mgła zakrywa krawędź zasięgu
-        UstawPiksele(p.piksele);
+        Skala = Mathf.Min(1, p.skala * p.piksele / PikseliStrony());
+        QualitySettings.lodBias = nr >= 3 ? 2 : 1;                 // auta wcześniej tracą fotele i pasażerów, których z daleka nie widać
     }
 
     /// <summary>

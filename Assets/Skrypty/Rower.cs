@@ -18,13 +18,15 @@ public struct Polecenia
 public class Rower : Jazda
 {
     public const float R = 0.335f;                     // promień koła
+    /// <summary>Krok fizyki w sekundach. Sprężyny i opony są do niego dobrane: przy dwa razy dłuższym pojazd drga i kręci się w miejscu.</summary>
+    public const float KrokFizyki = .01f;
     const float Masa = 55f;                            // rower 13 kg + jeździec 42 kg
     const float SkokZaw = 0.33f;                       // ugięcie: opona + widelec + nogi jeźdźca
     static readonly Vector3[] Piasty = { new Vector3(0, 0.33f, 0.60f), new Vector3(0, 0.33f, -0.42f) };
 
     [Header("Opony i zawieszenie")]
     public float sprezyna = 10500f, progresja = 42000f, tlumienie = 820f;
-    public float sztywnoscBoczna = 700f, silaHamulca = 400f;
+    public float sztywnoscBoczna = 600f, silaHamulca = 400f;
     [Header("Powietrze")]
     public bool asysta = true;
 
@@ -52,6 +54,7 @@ public class Rower : Jazda
 
     void Awake()
     {
+        Time.fixedDeltaTime = KrokFizyki;              // ustawienia projektu nie trafiały do wersji przeglądarkowej
         Cialo = GetComponent<Rigidbody>();
         Cialo.mass = Masa;
         Cialo.centerOfMass = new Vector3(0, 0.80f, 0.0f);
@@ -235,7 +238,7 @@ public class Rower : Jazda
             float ham = cofanie ? 0 : we.hamulec * silaHamulca * (i == 0 ? 0.55f : 0.45f);
             // Hamulec i postój: siła nie większa niż potrzebna do zatrzymania
             if (we.gaz < 0.05f && !cofanie && Mathf.Abs(vWzdl) < 0.3f) ham = Mathf.Max(ham, 60f);
-            wzdl -= Mathf.Clamp(vWzdl * Masa * 0.4f / dt, -ham, ham);
+            wzdl -= Mathf.Clamp(vWzdl * Masa * 0.08f / dt, -ham, ham);      // mocniejszy chwyt przeskakiwał przez zero i kołysał pojazdem
             float poprz = -vBok * sztywnoscBoczna;
 
             // Koło tarcia: suma sił opony nie przekracza mi * N
@@ -278,6 +281,10 @@ public class Rower : Jazda
         // Podbicie koła na krawędzi płyty nie odbiera jeźdźcowi równowagi, dlatego część siły zostaje zawsze
         float docisk = Mathf.Lerp(.45f, 1, (kola[0].nacisk + kola[1].nacisk) / 260f);
         Cialo.AddTorque(przod * (docisk * Mathf.Clamp(blad * 2100f - w * 300f, -1500f, 1500f)));
+
+        // Na postoju noga na ziemi równoważy lekki spadek, więc pojazd nie pełznie
+        if (we.gaz < .05f && we.hamulec < .1f && Mathf.Abs(pr) < .3f && stromo < 12 && kola[0].styk && kola[1].styk)
+            Cialo.AddForce(-Vector3.Project(Physics.gravity * Masa, Vector3.ProjectOnPlane(przod, NormalnaPodloza)));
 
         // Jeździec dokręca biodrami: pojazd od razu słucha kierownicy i nie obraca się w poślizgu
         float zadany = pr * Mathf.Tan(KatSkretu * Mathf.Deg2Rad) / 1.02f, obrot = Vector3.Dot(Cialo.angularVelocity, NormalnaPodloza);

@@ -33,6 +33,8 @@ public class Siatki : ScriptableObject
         AssetDatabase.SaveAssets(); return w;
     }
 
+    /// <summary>Dokłada zasób bez zapisu na dysk; przy wielu naraz zapisuje się je na końcu.</summary>
+    public static void Dopisz(Object o) => AssetDatabase.AddObjectToAsset(o, Plik);
     public static void Dodaj(Mesh m) { AssetDatabase.AddObjectToAsset(m, Plik); AssetDatabase.SaveAssets(); }
 
     static Vector3[] Wektory(BinaryReader r, int n)

@@ -6,7 +6,7 @@ Ludzie reagują na to, co robisz. Za potrącenie, rzucanie w ludzi albo niszczen
 
 Można wejść do bloków: schodami albo windą na górę i przez właz na dach. Można też wsiąść do auta, zbierać rzeczy do plecaka, budować bazy na górze i pod ziemią oraz odkrywać miejsca na planie osiedla. Jest ogródek jordanowski z huśtawkami i Cmentarz Stary przy al. Kobylińskiego.
 
-**[Zagraj w przeglądarce](https://sebek53.github.io/RowerPlock/)** albo [pobierz wersję na Windows](https://github.com/sebek53/RowerPlock/releases/latest).
+**[Zagraj w przeglądarce](https://sebek53.github.io/RowerPlock/)**. Niczego nie trzeba instalować. Gdy gra zwalnia na laptopie z dwiema kartami graficznymi, wejdź w Windows w Ustawienia, System, Ekran, Grafika i wybierz dla swojej przeglądarki „Wysoka wydajność”, a potem uruchom ją od nowa.
 
 ![Osiedle](strona/img/osiedle.jpg)
 
@@ -91,7 +91,7 @@ Potrzebne: Unity 6000.6.10f1 (moduł WebGL), Blender 5.2, Python 3 z `numpy`, `o
 1. Pobierz dane: `cd Narzedzia && python pobierz.py`
 2. Przygotuj opis osiedla i tekstury: `python przygotuj.py && python tekstury.py`
 3. Wymodeluj osiedle i wróć do katalogu projektu: `blender -b -P osiedle.py -- --bez-podgladu && cd ..`
-4. Złóż scenę i wersję na Windows (`Gra/`): `bash Narzedzia/unity.sh Budowa.Wszystko`
+4. Złóż scenę i program do testów (`Gra/`, nie jest wydawany): `bash Narzedzia/unity.sh Budowa.Wszystko`
 5. Zbuduj wersję do przeglądarki (`WebGL/`): `bash Narzedzia/unity.sh Budowa.Przegladarka webgl -buildTarget WebGL`
 6. Opublikuj stronę (gałąź `gh-pages`): `bash Narzedzia/publikuj.sh`
 
@@ -104,6 +104,10 @@ Postacie robią `Narzedzia/postac.py` (Blender) i `Narzedzia/postac_tekstury.py`
 Unity w trybie bez okna wymaga zalogowanego i uruchomionego Unity Huba.
 
 ## Testy
+
+Płynność mierzy gra otwarta z adresem `gra/?pomiar=1`: co 2 sekundy wypisuje w konsoli przeglądarki czasy klatek, drżenie widoku i pojazdu oraz liczbę widocznych obiektów. Dodatek `&jakosc=0` do `4` ustawia poziom na stałe.
+
+Testy działają też w przeglądarce, na własnym komputerze: `python -m http.server 8137 -d WebGL`, potem `http://localhost:8137/?arg=-test,postoj,-pojazd,0`. Wynik jest w konsoli. Przed wydaniem uruchom tak przynajmniej `postoj` (pojazd ma stać nieruchomo w każdym miejscu startu) i `jazda`.
 
 `bash Narzedzia/test.sh nazwa:pojazd` uruchamia grę, która sama jedzie i zapisuje zrzuty oraz log w `Logi/`. Przykłady: `osiedle:1`, `wieza`, `quarter`, `gora`, `upadek`, `auto`, `bok:3`, `prosto`, `trik:3`, `plot:1` (siatka i kosze), `noga:3` (bramka, kamień), `auta` (modele), `wyzwanie` (trasa z `OPCJE="-trasa 0"`), `kapsle`, `ludzie`, `golebie`, `potracenie`, `szkody`, `swiadek` (od telefonu do kary, krócej z `OPCJE="-kara 4 -dojazd 8"`), `policja`, `ucieczka` (kanałem), `krzaki`, `baza`, `petarda`, `balkony` (czy da się przez nie przejść), `trawnik2` (kupy i kretowiska), `prowadz` (auto, przepisy, kradzież), `podziemie`, `lampy`, `plecak`, `plac` (ogródek), `cmentarz`, `przeszkody` (bieg i przeskakiwanie). Dziewczyna: `OPCJE="-postac 1"`. Pojazdy: 0 rower, 1 hulajnoga, 2 elektryczna, 3 deskorolka.
 
@@ -124,6 +128,8 @@ Test gry wspólnej to dwie kopie z tym samym pokojem: `OPCJE="-nick A -pokoj pro
 | `Assets/Skrypty/Odkrycia.cs`, `Ogrodek.cs`, `Listki.cs` | plan osiedla i skrzynie, huśtawki i trampolina, liście na wietrze |
 | `Assets/Skrypty/Wyzwania.cs`, `Kapsle.cs` | przejazdy na czas i znajdźki |
 | `Assets/Skrypty/Przechodnie.cs`, `Golebie.cs` | ludzie na chodnikach i stada gołębi |
+| `Assets/Skrypty/MaterialOsiedla.cs`, `Assets/Editor/Laczenie.cs` | wspólny materiał osiedla i łączenie siatek, żeby przeglądarka miała mniej do rysowania |
+| `Assets/Skrypty/Pomiar.cs` | pomiar płynności i drżenia |
 | `Assets/Skrypty/Boty.cs` | czterech graczy sterowanych przez komputer |
 | `Assets/Skrypty/Policja.cs`, `Radiowoz.cs`, `Policjant.cs`, `Nawigacja.cs` | zgłoszenie, pościg, zatrzymanie i szukanie drogi |
 | `Assets/Skrypty/Kanaly.cs`, `Krzaki.cs` | studzienki z tunelami i kryjówki w krzakach |
