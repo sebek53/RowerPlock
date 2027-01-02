@@ -155,7 +155,7 @@ public class Jezdziec : MonoBehaviour
         biodra = Vector3.Lerp(biodra, new Vector3(0, .765f, -.135f), siedzi); biodra = Vector3.Lerp(biodra, new Vector3(0, .80f + .015f * Mathf.Cos(2 * rower.KorbaObrazu), .02f), wstaje); biodra = Vector3.Lerp(biodra, new Vector3(.02f, .71f, .06f), podparcie);
         float luz = 1 - .7f * siedzi;                   // z siodełka ciało mniej się rusza
         biodra += new Vector3(cialo.x * .6f, cialo.y * 1.5f, cialo.z) * luz + new Vector3(-noga * Mathf.Lerp(.010f, .035f, wstaje) + bujanie * Mathf.Deg2Rad * .55f * wstaje - skretM * .03f * jazda + Szum(1) * .006f, Szum(2) * .004f, 0);
-        if (trik == 2) biodra += new Vector3(0, .20f, -.04f) * unies; biodra = Vector3.Lerp(biodra, new Vector3(0, 1.10f, -.50f), lezac);
+        if (trik == 2) biodra += new Vector3(0, .20f, -.04f) * unies; biodra = Vector3.Lerp(biodra, new Vector3(0, .97f, -.27f), lezac);
         float pochylT = Mathf.Lerp(Mathf.Lerp(40 + 20 * c - 9 * manual, 33, siedzi), 47, wstaje); pochylT = Mathf.Lerp(pochylT, 24, podparcie) + 1.2f * oddech + 1.5f * Szum(3); pochylT = Mathf.Lerp(Mathf.Lerp(pochylT, 12, bezRak), 78, lezac);
         // W zakręcie tułów kładzie się do środka, a barki idą za kierownicą; przy pedałowaniu barki pracują przeciwnie do bioder
         float przechylT = -skretM * 7 * jazda - cialo.x * 80 - bujanie * .7f - noga * Mathf.Lerp(1.5f, 4, wstaje), obrotT = rower.KatSkretu * .2f + noga * Mathf.Lerp(1.5f, 5, wstaje);
@@ -163,7 +163,7 @@ public class Jezdziec : MonoBehaviour
         var mied = kosci["Miednica"]; Vector3 kostkaL = Pedal("L", dt, out var stL), kostkaR = Pedal("R", dt, out var stR);
         // Tailwhip: stopy czekają w górze, aż rama wróci. Superman: nogi wyprostowane do tyłu
         if (trik == 2) { kostkaL = modelRoweru.TransformPoint(pedalL.localPosition + new Vector3(0, .09f + .30f * unies, -.07f)); kostkaR = modelRoweru.TransformPoint(pedalR.localPosition + new Vector3(0, .09f + .30f * unies, -.07f)); }
-        if (lezac > 0) { kostkaL = Vector3.Lerp(kostkaL, modelRoweru.TransformPoint(new Vector3(-.11f, 1.10f, -1.34f)), lezac); kostkaR = Vector3.Lerp(kostkaR, modelRoweru.TransformPoint(new Vector3(.11f, 1.16f, -1.36f)), lezac); stL = Quaternion.Slerp(stL, Quaternion.Euler(75, 0, 0), lezac); stR = Quaternion.Slerp(stR, Quaternion.Euler(75, 0, 0), lezac); }
+        if (lezac > 0) { kostkaL = Vector3.Lerp(kostkaL, modelRoweru.TransformPoint(new Vector3(-.11f, 1.02f, -1.10f)), lezac); kostkaR = Vector3.Lerp(kostkaR, modelRoweru.TransformPoint(new Vector3(.11f, 1.08f, -1.12f)), lezac); stL = Quaternion.Slerp(stL, Quaternion.Euler(75, 0, 0), lezac); stR = Quaternion.Slerp(stR, Quaternion.Euler(75, 0, 0), lezac); }
         for (int i = 0; i < 4; i++)
         {
             Ustaw("Miednica", Quaternion.Euler(pochylT * Mathf.Lerp(.45f, .95f, lezac), -noga * 3, noga * Mathf.Lerp(2, 5, wstaje) - bujanie * .4f)); mied.t.position = modelRoweru.TransformPoint(biodra); Siegaj(kostkaL, kostkaR);

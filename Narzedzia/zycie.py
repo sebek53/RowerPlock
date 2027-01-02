@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 
 import networkx as nx
+import numpy as np
 
 import cmentarz
 import miasto
@@ -188,7 +189,43 @@ wolne = [p for p in piesze if math.dist(p, SRODEK) < 275 and min(math.dist(p, q)
 wlazy = [min(wolne, key=lambda p: abs(math.dist(p, (-aleja[0], -aleja[1])) - 20))]
 while len(wlazy) < 16:
     wlazy.append(max(wolne, key=lambda p: min(math.dist(p, q) for q in wlazy)))
-tunele = [(i, j) for i, p in enumerate(wlazy) for j, q in enumerate(wlazy) if i < j and not any(max(math.dist(p, r), math.dist(q, r)) < math.dist(p, q) for r in wlazy)]
+
+
+def sasiedzi(w):
+    return [(i, j) for i, p in enumerate(w) for j, q in enumerate(w) if i < j and not any(max(math.dist(p, r), math.dist(q, r)) < math.dist(p, q) for r in w)]
+
+
+tunele = sasiedzi(wlazy); tunele_osiedla = len(tunele)
+
+# Stare Miasto i łącznik z osiedlem. Dopisane na końcu, bo zapisane u graczy lampy i hale mają numery po kolei.
+TEREN = np.array(os_["terenZ"]).reshape(os_["terenNy"], os_["terenNx"])
+
+
+def teren(x, y):
+    a, b = (x - os_["terenX"]) / os_["terenKrok"], (y - os_["terenY"]) / os_["terenKrok"]
+    i, j = min(max(int(a), 0), TEREN.shape[1] - 2), min(max(int(b), 0), TEREN.shape[0] - 2); a -= i; b -= j
+    return float((TEREN[j, i] * (1 - a) + TEREN[j, i + 1] * a) * (1 - b) + (TEREN[j + 1, i] * (1 - a) + TEREN[j + 1, i + 1] * a) * b)
+
+
+def zapas(p, q, bok=9):
+    """O ile metrów teren wystaje nad prostą łączącą studzienki; ujemne to niecka, w której tunel byłby za płytko. Sprawdza też pas zakrętów."""
+    l = math.dist(p, q); n = ((q[1] - p[1]) / l, (p[0] - q[0]) / l); zp, zq = teren(*p), teren(*q); ile = int(l / 5) + 1
+    return min(teren(p[0] + (q[0] - p[0]) * i / ile + n[0] * w, p[1] + (q[1] - p[1]) * i / ile + n[1] * w) - (zp + (zq - zp) * i / ile) for i in range(ile + 1) for w in (-bok, 0, bok))
+
+
+def pod_kanal(p):
+    """Płaskie miejsce nad skarpą, w śródmieściu albo w pasie między osiedlem a ulicą Bielską; nie pod autem ani drzewem."""
+    if abs(p[0]) > 450 or not (-1235 < p[1] < -560 or -560 <= p[1] < -290 and abs(p[0] + 25 + (p[1] + 267) * -.12) < 45) or teren(*p) < -7: return False
+    return min(teren(p[0] + a, p[1] + b) for a in (-12, 0, 12) for b in (-12, 0, 12)) - teren(*p) > -1 and all(math.dist(p, a[:2]) > 3.2 for a in AUTA) and all(math.dist(p, d) > 1.5 for d in PNIE)
+
+
+miejskie = [p for p in biegowe if pod_kanal(p)]
+RYNEK, POD_KATEDRA = (-160, -930), (170, -1190)
+wlazy += [min(miejskie, key=lambda p: math.dist(p, q)) for q in (RYNEK, POD_KATEDRA)]
+while len(wlazy) < 40:
+    wlazy.append(max(miejskie, key=lambda p: min(math.dist(p, q) for q in wlazy)))
+tunele += [(i, j) for i, j in sasiedzi(wlazy) if j >= 16 and math.dist(wlazy[i], wlazy[j]) < 260 and zapas(wlazy[i], wlazy[j]) > -1.2]
+assert nx.is_connected(nx.Graph(tunele)) and len(nx.Graph(tunele)) == len(wlazy), "kanały rozpadły się na osobne części"
 
 
 def miejsce(p):
@@ -275,7 +312,7 @@ def rysuj_mape(bok=1536):
 punkty = [p for p in piesze_miasta if p in piesze] + [p for p in piesze_miasta if p not in piesze]
 nr = {p: i for i, p in enumerate(punkty)}
 dane = dict(wezly=[c for p in punkty for c in gra(p)], naOsiedlu=sum(p in piesze for p in piesze_miasta), krawedzie=[nr[x] for e in piesze_miasta.edges for x in e], wyzwania=wyzwania, kapsle=[c for p in kapsle for c in p], golebie=[c for p in golebie for c in p],
-            ulice=siec(ulice) | dict(v=limity), biegowe=siec(biegowe), miejsca=miejsca, mapa=rysuj_mape(), wlazy=[c for p in wlazy for c in gra(p)], tunele=[x for e in tunele for x in e], nazwyWlazow=[miejsce(p) for p in wlazy])
+            ulice=siec(ulice) | dict(v=limity), biegowe=siec(biegowe), miejsca=miejsca, mapa=rysuj_mape(), wlazy=[c for p in wlazy for c in gra(p)], tunele=[x for e in tunele for x in e], tuneleOsiedla=tunele_osiedla, nazwyWlazow=[miejsce(p) for p in wlazy])
 (TU.parent / "Assets/Modele/zycie.json").write_text(json.dumps(dane, ensure_ascii=False), encoding="utf-8")
 print("MIEJSCA", [(m["nazwa"], m["x"], m["z"]) for m in miejsca], "LIMITY", {v: limity.count(v) for v in set(limity)})
 print("CHODNIKI", len(piesze), "wezlow, kapsli", len(kapsle))

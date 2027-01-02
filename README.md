@@ -77,7 +77,7 @@ Do 131 klatek w blokach z płaskim dachem da się wejść. W środku są schody,
 
 ## Kanały, plecak i latarka
 
-Kręte tunele łączą studzienki, a między nimi są hale. Jest ciemno, więc przy zejściu włącza się latarka. Jej bateria się zużywa, nowe leżą na osiedlu i w tunelach, a za trzy butelki też jest bateria. Do plecaka trafiają też jabłka, które dodają sił, i sześć rodzajów skarbów do kolekcji. Lampy w tunelach można zdjąć, postawić w bazie albo powiesić z powrotem.
+Kręte tunele łączą 40 studzienek od osiedla przez Stare Miasto aż pod katedrę, a między nimi są hale. Jest ciemno, więc przy zejściu włącza się latarka. Jej bateria się zużywa, nowe leżą na osiedlu i w tunelach, a za trzy butelki też jest bateria. Do plecaka trafiają też jabłka, które dodają sił, i sześć rodzajów skarbów do kolekcji. Lampy w tunelach można zdjąć, postawić w bazie albo powiesić z powrotem.
 
 ## Odkrywanie
 

@@ -511,7 +511,7 @@ public class Test
     /// <summary>Zejście do studzienki w czasie pościgu, przejście kanałem i wyjście sąsiednią.</summary>
     void Ucieczka()
     {
-        var p = g.pieszy; var k = g.kanaly; var w = new PoleceniaPieszego(); float te = t - czasEtapu; int nr = int.Parse(Arg("-wlaz", "0")), dokad = k.Sasiedzi(nr).First(); CoIle(etap == 2 || etap == 5 ? .35f : 3);
+        var p = g.pieszy; var k = g.kanaly; var w = new PoleceniaPieszego(); float te = t - czasEtapu; int nr = int.Parse(Arg("-wlaz", "0")), dokad = int.Parse(Arg("-dokad", k.Sasiedzi(nr).First().ToString())); CoIle(etap == 2 || etap == 5 ? .35f : 3);
         switch (etap)
         {
             case 0: if (t > .6f) { g.Postaw(k.Gora(nr) + new Vector3(3, .3f, 0), 0); Etap(1, "przy studzience"); } break;

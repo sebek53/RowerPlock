@@ -34,7 +34,8 @@ public class Odkrycia : MonoBehaviour
     void Ukryj(DaneZycia d)
     {
         var los = new System.Random(77); var teren = Otoczenie.Dane; var chodniki = new Nawigacja(new DaneZycia.Siec { w = d.wezly, k = d.krawedzie });
-        for (int i = 0; i < kanaly.Hale.Count; i += 4) { float a = 6.28f * (float)los.NextDouble(); skrzynie.Add(new Skrzynia { p = kanaly.Hale[i] + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 4.6f, q = Quaternion.Euler(0, a * Mathf.Rad2Deg + 180, 0) }); }
+        void WHali(int i) { float a = 6.28f * (float)los.NextDouble(); skrzynie.Add(new Skrzynia { p = kanaly.Hale[i] + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 4.6f, q = Quaternion.Euler(0, a * Mathf.Rad2Deg + 180, 0) }); }
+        for (int i = 0; i < d.tuneleOsiedla; i += 4) WHali(i);
         for (int proba = 0; proba < 8000 && skrzynie.Count < IleSkrzyn; proba++)
         {
             int i = los.Next(d.naOsiedlu); float a = 6.28f * (float)los.NextDouble(), r = 9 + 16 * (float)los.NextDouble(); var p = new Vector3(d.wezly[2 * i] + Mathf.Cos(a) * r, 0, d.wezly[2 * i + 1] + Mathf.Sin(a) * r); if (!teren.Trawa(p.x, p.z)) continue;
@@ -42,6 +43,7 @@ public class Odkrycia : MonoBehaviour
             bool blisko = false; foreach (var s in skrzynie) blisko |= (s.p - p).sqrMagnitude < 55 * 55; if (blisko || !Physics.Raycast(p + Vector3.up, Vector3.down, out var h, 2, DaneZycia.Podloze, QueryTriggerInteraction.Ignore)) continue;
             skrzynie.Add(new Skrzynia { p = h.point, q = Quaternion.FromToRotation(Vector3.up, h.normal) * Quaternion.Euler(0, 360 * (float)los.NextDouble(), 0) });
         }
+        for (int i = d.tuneleOsiedla; i < kanaly.Hale.Count; i += 4) WHali(i);      // na końcu, żeby zapis otwartych skrzyń pasował do starych numerów
     }
 
     // ------------------------------------------------------------ odkrywanie

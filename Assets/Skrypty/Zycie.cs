@@ -11,7 +11,7 @@ public class DaneZycia
     public float[] wezly, kapsle, golebie; public int[] krawedzie; public Wyzwanie[] wyzwania;
     public int naOsiedlu;                                        // tyle pierwszych punktów chodników leży na osiedlu, reszta w śródmieściu
     public Miejsce[] miejsca; public float[] mapa, skrzynie;      // miejsca do odkrycia, rogi obrazka mapy i ukryte skrzynie
-    public Siec ulice, biegowe; public float[] wlazy; public int[] tunele; public string[] nazwyWlazow;
+    public Siec ulice, biegowe; public float[] wlazy; public int[] tunele; public int tuneleOsiedla; public string[] nazwyWlazow;
 #pragma warning restore 649
     static DaneZycia wczytane;
     /// <summary>Plik czytany jest raz, dla wszystkich skryptów.</summary>

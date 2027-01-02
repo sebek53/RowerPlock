@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Studzienki na osiedlu i kręte kanały pod nim. Gracz otwiera właz, schodzi po drabince i wychodzi inną studzienką.
+/// Studzienki na osiedlu i na Starym Mieście oraz kręte kanały, które je łączą. Gracz otwiera właz, schodzi po drabince i wychodzi inną studzienką.
 /// W połowie drogi między studzienkami jest hala, w której zmieści się baza.
 /// Siatki kanałów powstają przy starcie z listy studzienek i tuneli (Narzedzia/zycie.py).
 /// </summary>
@@ -61,7 +61,7 @@ public class Kanaly : MonoBehaviour
             s[h] = new Studnia { r = 5.5f, strop = 4.4f, hala = true, dol = (s[a].dol + s[b].dol) / 2 + bok * (8 * (float)los.NextDouble() - 4), nazwa = "Hala " + (i + 1) }; s[h].gora = s[h].dol + Vector3.up * Glebokosc; Hale.Add(s[h].dol);
             foreach (int w in new[] { a, b }) { s[w].tunele.Add(h); s[h].tunele.Add(w); drogi.Add(Wytycz(w, h, drogi, los)); }
         }
-        foreach (var x in drogi) Tunel(x); WczytajLampy(); for (int i = 0; i < s.Length; i++) Komora(i); Polacz(drogi, los);
+        float start = Time.realtimeSinceStartup; foreach (var x in drogi) Tunel(x); WczytajLampy(); for (int i = 0; i < s.Length; i++) Komora(i); Polacz(drogi, los); Debug.Log($"[KANAL] siatki w {Time.realtimeSinceStartup - start:0.00} s");
     }
 
     // ------------------------------------------------------------ kręte drogi
@@ -90,7 +90,7 @@ public class Kanaly : MonoBehaviour
             float ra = s[a].r, rb = s[b].r, q = 0, dl = 0; for (int i = 1; i < p.Count; i++) dl += Plasko(p[i] - p[i - 1]).magnitude;
             for (int i = 0; i < p.Count; i++) { if (i > 0) q += Plasko(p[i] - p[i - 1]).magnitude; var v = p[i]; v.y = Mathf.Lerp(pa.y, s[b].dol.y, Mathf.Clamp01((q - ra) / (dl - ra - rb))); p[i] = v; }
             var x = new Droga(a, b, p); float odstep = 99;
-            foreach (var g in gotowe) for (float e = 12; e < dl - 6; e += 2) { Vector3 t = x.Punkt(e); for (float f = 12; f < g.dl - 6; f += 2) odstep = Mathf.Min(odstep, Plasko(t - g.Punkt(f)).magnitude); }
+            foreach (var g in gotowe) if (Plasko(x.Punkt(dl / 2) - g.Punkt(g.dl / 2)).magnitude < (dl + g.dl) / 2 + 20) for (float e = 12; e < dl - 6; e += 2) { Vector3 t = x.Punkt(e); for (float f = 12; f < g.dl - 6; f += 2) odstep = Mathf.Min(odstep, Plasko(t - g.Punkt(f)).magnitude); }
             if (odstep > ocena) { ocena = odstep; naj = x; }
         }
         if (ocena < 3.2f) Debug.LogWarning($"[KANAL] tunel {a}-{b} za blisko innego: {ocena:0.0} m"); gotoweOdstepy = Mathf.Min(gotoweOdstepy, ocena); return naj;
