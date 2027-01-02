@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>RowerPlock: jazda po Osiedlu Tysiąclecia i Starym Mieście w Płocku</title>
+<meta name="description" content="Darmowa gra w przeglądarce. Rower, hulajnoga i deskorolka na odwzorowanym Osiedlu Tysiąclecia i Starym Mieście w Płocku, także ze znajomymi.">
+<meta property="og:title" content="RowerPlock: Osiedle Tysiąclecia">
+<meta property="og:description" content="Rower, hulajnoga i deskorolka na odwzorowanym osiedlu w Płocku. Gra w przeglądarce, także ze znajomymi.">
+<meta property="og:image" content="https://sebek53.github.io/RowerPlock/img/osiedle.jpg">
+<style>
+  :root { --tabliczka: #0f4c9c; --tlo: #f3f5f1; --tekst: #1d262b; --cichy: #55636b; --linia: #cfd6d0; --akcent: #c94f07; --karta: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --tabliczka: #1b5fb8; --tlo: #151b1e; --tekst: #e8edea; --cichy: #a3b0b3; --linia: #33403f; --akcent: #f08a3c; --karta: #1d2529; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 18px/1.6 "Segoe UI", system-ui, sans-serif; }
+  a { color: inherit; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--akcent); outline-offset: 3px; }
+  .srodek { width: min(1080px, 100% - 40px); margin-inline: auto; }
+  header { position: relative; min-height: min(82vh, 760px); display: flex; align-items: flex-end; background: #2b3a2c url(img/osiedle.jpg) center / cover; }
+  header::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, #0b1210d0); }
+  header .srodek { position: relative; z-index: 1; padding: 0 0 48px; color: #fff; }
+  /* Tytuł jak emaliowana tabliczka z nazwą ulicy */
+  h1 { display: inline-block; margin: 0 0 18px; padding: 14px 26px 18px; background: #0f4c9c; border: 3px solid #fff; border-radius: 10px; box-shadow: 0 0 0 4px #0f4c9c, 0 10px 30px #0006; font-size: clamp(28px, 5.4vw, 54px); line-height: 1.1; text-wrap: balance; }
+  h1 small { display: block; font-size: .42em; font-weight: 500; }
+  header p { max-width: 34em; margin: 0 0 24px; font-size: 20px; }
+  .guziki { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .graj { padding: 14px 30px; border-radius: 8px; background: #c94f07; color: #fff; font-weight: 700; font-size: 21px; text-decoration: none; }
+  .graj:hover { background: #a94106; }
+  section { padding: 56px 0 0; }
+  h2 { margin: 0 0 18px; font-size: 30px; line-height: 1.2; text-wrap: balance; }
+  .pojazdy { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+  .pojazdy li { background: var(--karta); border-radius: 10px; overflow: hidden; }
+  .pojazdy img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+  .pojazdy div { padding: 12px 16px 16px; font-size: 16px; line-height: 1.45; }
+  .pojazdy strong { display: block; font-size: 19px; }
+  .dwa { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 40px; align-items: start; }
+  .dwa img { width: 100%; border-radius: 10px; display: block; }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 9px 18px; }
+  dt { font-weight: 600; } dd { margin: 0; color: var(--cichy); }
+  kbd { display: inline-block; min-width: 1.9em; padding: 0 .45em; border: 1px solid var(--linia); border-bottom-width: 3px; border-radius: 5px; background: var(--karta); font: inherit; font-weight: 600; font-size: 15px; text-align: center; color: var(--tekst); }
+  form { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 6px; }
+  label { width: 100%; font-weight: 600; }
+  input { flex: 1 1 200px; min-width: 0; padding: 11px 14px; border: 1px solid var(--linia); border-radius: 8px; background: var(--karta); color: inherit; font: inherit; }
+  button { padding: 11px 20px; border: 0; border-radius: 8px; background: var(--tabliczka); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  #link { overflow-wrap: anywhere; min-height: 1.6em; }
+  .cichy { color: var(--cichy); font-size: 16px; }
+  footer { margin-top: 64px; padding: 28px 0 48px; border-top: 1px solid var(--linia); color: var(--cichy); font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="srodek">
+    <h1><small>Płock</small>Tysiąclecia i Stare Miasto</h1>
+    <p>Jeździsz po prawdziwym osiedlu i Starym Mieście aż do Wisły, odtworzonych z mapy i zdjęć lotniczych. Rowerem, hulajnogą albo deskorolką, samemu lub ze znajomymi. Możesz też zejść, pograć w piłkę, wsiąść do auta albo zwiedzać kanały z latarką.</p>
+    <div class="guziki"><a class="graj" href="gra/">Zagraj w przeglądarce</a></div>
+  </div>
+</header>
+<main class="srodek">
+  <section>
+    <h2>Na czym jedziesz</h2>
+    <ul class="pojazdy">
+      <li><img src="img/pojazd0.jpg" alt="Chłopak w kasku na niebieskim rowerze" loading="lazy"><div><strong>Rower</strong>Najszybszy, do 55 km/h ze zjazdu. Najlepszy na skatepark.</div></li>
+      <li><img src="img/pojazd1.jpg" alt="Dziewczyna na zwykłej hulajnodze" loading="lazy"><div><strong>Hulajnoga</strong>Odpychasz się nogą. Zwrotna i skoczna.</div></li>
+      <li><img src="img/pojazd2.jpg" alt="Jazda na hulajnodze elektrycznej" loading="lazy"><div><strong>Hulajnoga elektryczna</strong>Sam gaz: 20 km/h, w trybie sport 32 km/h.</div></li>
+      <li><img src="img/pojazd3.jpg" alt="Chłopak na deskorolce" loading="lazy"><div><strong>Deskorolka</strong>Stoisz bokiem i skaczesz najwyżej.</div></li>
+    </ul>
+  </section>
+  <section class="dwa">
+    <img src="img/miasto.jpg" alt="Stary Rynek w Płocku: ratusz, fontanna i kamienice" loading="lazy">
+    <div>
+      <h2>Stare Miasto i Wisła</h2>
+      <p>Z osiedla dojedziesz bez przerwy na Stary Rynek, pod katedrę, na Tumską, a skarpą w dół do plaży, przystani i na molo. Kto wjedzie do Wisły, wraca mokry na brzeg.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Tryb policjanta</h2>
+      <p>Włącz go w menu, a dostaniesz mundur i radiowóz. Dyżurny wysyła cię na wezwania: szukasz człowieka z portretu, zaginionego, pirata drogowego albo zabezpieczasz wypadek. Pseudonimy innych graczy są wtedy ukryte. Za szybką robotę jest więcej punktów, a za kolejne sprawy awans.</p>
+    </div>
+    <img src="img/sluzba.jpg" alt="Policjant zatrzymuje chłopaka na hulajnodze, z boku karta z portretem poszukiwanego" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/wyzwanie.jpg" alt="Dziewczyna na rowerze jedzie do pomarańczowej bramki, u góry czas przejazdu" loading="lazy">
+    <div>
+      <h2>Wyzwania i kapsle</h2>
+      <p>Cztery trasy na czas prowadzą przez aleję, boiska i wieżowce. Wjedź w niebieską bramkę i jedź przez pomarańczowe. Każdy pojazd ma osobny rekord i medal.</p>
+      <p>Na osiedlu jest też 30 złotych kapsli. Za komplet dostaniesz złoty kask. Po chodnikach chodzą ludzie, a gołębie zrywają się, gdy podjedziesz.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Triki</h2>
+      <p>Każdy pojazd ma sześć trików. Na rowerze: barspin, tailwhip, x-up, no hander, superman i tabletop. Na hulajnogach: tailwhip, barspin, heelwhip, indy grab, double whip i no hander. Na deskorolce: kickflip, heelflip, 360 shove-it, 360 flip, laser flip i double kickflip. Jeden klawisz wybija pojazd i robi trik. W dłuższym locie zmieścisz kilka, a za serię jest więcej punktów. Za niski skok kończy się upadkiem.</p>
+    </div>
+    <img src="img/trik.jpg" alt="Kickflip na deskorolce" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/kosz.jpg" alt="Rzut do kosza na szkolnym boisku" loading="lazy">
+    <div>
+      <h2>Pieszo na boisko</h2>
+      <p>Zejdź z pojazdu, przejdź przez siatkę i graj. Na boisku piłkarskim prowadzisz piłkę przy nodze i strzelasz do bramki. Na boiskach do koszykówki kozłujesz i rzucasz: puść klawisz na zielonym znaczniku, a trafisz.</p>
+      <p>Można też rzucać kamieniami. Trafione jadące auto zatrąbi i stanie.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Ludzie i policja</h2>
+      <p>Przechodnie odskakują, krzyczą i uciekają. Gdy kogoś potrącisz, rzucisz w niego kamieniem albo zniszczysz auto, świadek zadzwoni na policję. Patrol przyjedzie na sygnale po kilkunastu sekundach. Kto da się złapać, siedzi 15 sekund w więzieniu, płaci mandat w punktach i dostaje wpis do kartoteki. Z każdym wpisem patrol przyjeżdża szybciej i szuka dłużej. Wpisy znikają, gdy zachowujesz się dobrze.</p>
+      <p>Gdy potrącony nie może wstać, przyjeżdża karetka na sygnale i zabiera go na noszach.</p>
+      <p>Można uciec: schowaj się w krzakach albo zejdź studzienką do kanału i wyjdź gdzie indziej. Tunele ciągną się od osiedla przez Stare Miasto aż pod katedrę. Jeśli policjant to zobaczy, zejdzie za tobą.</p>
+      <p>Po osiedlu krążą też patrole, piesze i w radiowozie. Możesz się przed nimi schować na drzewie albo w bloku. Gdy kucasz, nie słychać twoich kroków.</p>
+    </div>
+    <img src="img/policja.jpg" alt="Policjanci stoją nad zatrzymanym graczem obok radiowozu" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/kanal.jpg" alt="Chłopak z plecakiem świeci latarką w ceglanym tunelu" loading="lazy">
+    <div>
+      <h2>Kanały, plecak i latarka</h2>
+      <p>Pod osiedlem są kręte tunele i hale. Jest ciemno, więc pilnuj baterii w latarce. Do plecaka zbierasz baterie, jabłka, butelki i skarby. Lampę spod sufitu możesz zdjąć i postawić w swojej bazie.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Auta</h2>
+      <p>Zielone auta są na minuty, wsiadasz i jedziesz. Każde inne ma właściciela, więc to kradzież. Pilnuj znaku z ograniczeniem prędkości i nie jedź po trawniku, bo ktoś zadzwoni na policję.</p>
+    </div>
+    <img src="img/auto.jpg" alt="Zielone auto na minuty na alei osiedla" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/ogrodek.jpg" alt="Ogródek jordanowski: kolorowe place, wieżyczki i pergola" loading="lazy">
+    <div>
+      <h2>Odkrywanie osiedla</h2>
+      <p>Wejdź do klatki schodowej w bloku, schodami albo windą na górę i przez właz na dach. Widać stamtąd całe osiedle. Można też wspinać się na drzewa.</p>
+      <p>Plan odsłania się tam, gdzie już byłeś. Do odkrycia jest 65 miejsc i 20 skrzyń, między innymi ogródek jordanowski, w którym działają huśtawki, karuzela i trampolina. Przy al. Kobylińskiego jest Cmentarz Stary.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <img src="img/baza.jpg" alt="Budowanie bazy z desek: ściany i schody na piętro" loading="lazy">
+    <div>
+      <h2>Baza i petardy</h2>
+      <p>Zbieraj deski i inne znalezione rzeczy, a potem zbuduj z nich bazę: ściany, dach i schody na kolejne piętra. Można budować także pod ziemią. Baza czeka na ciebie przy następnej grze.</p>
+      <p>Petardę podpalasz i rzucasz. Po około trzech sekundach wybucha, płoszy gołębie i włącza alarmy w autach. Na trawie uważaj na kretowiska i psie kupy.</p>
+    </div>
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Granie ze znajomymi</h2>
+      <p>Gdy nikogo nie ma, jeżdżą z tobą boty: Kuba, Zuzia, Olek i Maja. Robią triki, grają w piłkę i uciekają, gdy je gonisz. Można je wyłączyć w menu.</p>
+      <p>Wymyślcie nazwę pokoju i wyślij link. Każdy, kto go otworzy, trafi do tego samego pokoju. W menu gry, pod „Pokoje i hasło”, widać, ile osób gra i w których pokojach. Tam też zarezerwujesz pokój hasłem, wtedy nikt obcy nie wejdzie. Pokój <b>plock</b> jest zawsze otwarty dla wszystkich.</p>
+      <p>Rozmowy otwiera <b>Enter</b>. Piszesz i wysyłasz też Enterem. Do otwartego pokoju może wejść każdy, więc nie podawaj nazwiska, adresu ani telefonu. Wulgaryzmy są zablokowane: najpierw ostrzeżenie, potem czat wyłącza się sam na 1, 5 i 30 minut. Każdego gracza można wyciszyć.</p>
+      <form id="pokoj"><label for="nazwa">Nazwa pokoju</label><input id="nazwa" maxlength="20" pattern="[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9\-]+" title="Litery, cyfry i myślnik" placeholder="np. blok17" required autocomplete="off"><button>Zrób link</button></form>
+      <p id="link" aria-live="polite"></p>
+      <p class="cichy">Gra wysyła do pokoju tylko pseudonim, wiadomości z czatu, ruch gracza i pojazdu oraz położenie piłek i rzuconych kamieni, przez publiczne serwery. W pokoju na hasło te dane są szyfrowane, w otwartym nie. Nazwy pokojów i liczbę graczy widzą wszyscy. Nie wpisuj prawdziwego nazwiska. Granie wspólne można wyłączyć w menu gry.</p>
+    </div>
+    <img src="img/razem.jpg" alt="Dwoje graczy na skateparku, nad drugim widać pseudonim" loading="lazy">
+  </section>
+  <section class="dwa">
+    <div>
+      <h2>Sterowanie</h2>
+      <dl>
+        <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>jazda, hamowanie i cofanie</dd>
+        <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>skręt, w powietrzu obrót</dd>
+        <dt><kbd>Shift</kbd></dt><dd>szybciej</dd>
+        <dt><kbd>Spacja</kbd></dt><dd>przytrzymaj i puść: skok</dd>
+        <dt><kbd>W</kbd> <kbd>S</kbd> w locie</dt><dd>salto w przód i w tył</dd>
+        <dt><kbd>Q</kbd> <kbd>E</kbd> w locie</dt><dd>beczka</dd>
+        <dt><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>P</kbd></dt><dd>triki na hulajnodze i deskorolce</dd>
+        <dt><kbd>F</kbd></dt><dd>jazda na tylnym kole</dd>
+        <dt><kbd>V</kbd></dt><dd>zmiana pojazdu</dd>
+        <dt><kbd>1</kbd> do <kbd>0</kbd></dt><dd>przeniesienie w inne miejsce, 9 to Stary Rynek, 0 to molo</dd>
+        <dt><kbd>R</kbd></dt><dd>powrót po upadku</dd>
+        <dt><kbd>J</kbd></dt><dd>jakość obrazu, gdy gra zwalnia. Na laptopie z dwiema kartami graficznymi wybierz w Windows: Ustawienia, System, Ekran, Grafika, twoja przeglądarka, „Wysoka wydajność”</dd>
+        <dt><kbd>N</kbd></dt><dd>plan osiedla</dd>
+        <dt>Mysz</dt><dd>rozglądasz się, a pojazd jedzie swoim torem. Lewy przycisk: jedź, prawy: hamuj, <kbd>Y</kbd> wyłącza</dd>
+        <dt><kbd>Enter</kbd></dt><dd>czat</dd>
+        <dt><kbd>M</kbd></dt><dd>menu</dd>
+      </dl>
+      <h3>Pieszo</h3>
+      <dl>
+        <dt><kbd>E</kbd></dt><dd>zejdź, wsiądź (też do auta), weź rzecz, otwórz studzienkę, wejdź na drzewo albo do bloku</dd>
+        <dt><kbd>X</kbd></dt><dd>kucnij albo wstań</dd>
+        <dt><kbd>Shift</kbd></dt><dd>sprint, po chwili męczy</dd>
+        <dt><kbd>K</kbd></dt><dd>plecak</dd>
+        <dt><kbd>L</kbd></dt><dd>latarka</dd>
+        <dt><kbd>Spacja</kbd></dt><dd>skok, przy siatce przejście na drugą stronę</dd>
+        <dt><kbd>F</kbd> albo lewy przycisk myszy</dt><dd>przytrzymaj i puść: strzał albo rzut piłką</dd>
+        <dt><kbd>G</kbd></dt><dd>przytrzymaj i puść: rzut kamieniem</dd>
+        <dt><kbd>Z</kbd></dt><dd>przytrzymaj i puść: petarda</dd>
+        <dt><kbd>B</kbd></dt><dd>budowanie: <kbd>1</kbd> do <kbd>0</kbd> element, <kbd>Q</kbd> obrót, <kbd>F</kbd> postaw, <kbd>X</kbd> rozbierz</dd>
+      </dl>
+      <p class="cichy">Potrzebny jest komputer z klawiaturą. Na telefonie gra się nie nada.</p>
+    </div>
+    <img src="img/ulica.jpg" alt="Ulica na osiedlu: jezdnia, drzewa i jadące auta" loading="lazy">
+  </section>
+  <section class="dwa">
+    <img src="img/zgory.jpg" alt="Osiedle z góry: bloki, boiska i aleja między drzewami" loading="lazy">
+    <div>
+      <h2>Co jest prawdziwe</h2>
+      <p>Budynki, ulice, chodniki, boiska i ukształtowanie terenu leżą tam, gdzie w rzeczywistości. Ponad dziewięć tysięcy drzew stoi w miejscach odczytanych ze zdjęcia lotniczego, a adresy pochodzą z mapy.</p>
+      <p>Ratusz, fara i katedra są uproszczone, a kolory i okna kamienic zmyślone. Kolory elewacji, liczba pięter części budynków i gatunki drzew są przybliżone. Skatepark i góra na południe od al. Kobylińskiego są zmyślone i zastępują stojące tam budynki.</p>
+    </div>
+  </section>
+</main>
+<footer><div class="srodek">
+  Dane mapy: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, licencja ODbL. Ortofotomapa i model terenu: Główny Urząd Geodezji i Kartografii, <a href="https://www.geoportal.gov.pl/">geoportal.gov.pl</a>.<br>
+  <a href="https://github.com/sebek53/RowerPlock">Kod gry na GitHubie</a>
+</div></footer>
+<script>
+  // Link do gry z nazwą pokoju; te same zasady co w grze: małe litery, cyfry, myślnik
+  document.getElementById('pokoj').addEventListener('submit', e => {
+    e.preventDefault();
+    const p = document.getElementById('nazwa').value.toLowerCase().replace(/[ąćęłńóśźż]/g, z => 'acelnoszz'['ąćęłńóśźż'.indexOf(z)]).replace(/[^a-z0-9-]/g, '');
+    if (!p) return;
+    const adres = new URL('gra/?pokoj=' + p, location.href).href, a = Object.assign(document.createElement('a'), { href: adres, textContent: adres });
+    document.getElementById('link').replaceChildren('Wyślij znajomym: ', a);
+  });
+</script>
+</body>
+</html>

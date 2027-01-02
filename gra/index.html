@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>RowerPlock: Osiedle Tysiąclecia</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14202b; color: #eef3f6; font: 17px/1.5 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+  #ladowanie { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #14202b; text-align: center; padding: 24px; }
+  #pasek { width: min(420px, 80vw); height: 10px; background: #2a3b49; border-radius: 5px; overflow: hidden; }
+  #postep { width: 0; height: 100%; background: #f08a24; }
+  #pelny { position: fixed; left: 50%; top: 10px; translate: -50% 0; padding: 7px 14px; border: 0; border-radius: 6px; background: #14202bb0; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+  #pelny:focus-visible { outline: 2px solid #f08a24; }
+  a { color: #7cc4f5; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<button id="pelny" hidden>Pełny ekran</button>
+<div id="ladowanie" role="status">
+  <strong id="opis">Wczytuję osiedle…</strong>
+  <div id="pasek"><div id="postep"></div></div>
+  <span id="uwaga">Pierwsze wczytanie trwa dłużej, potem pliki są w pamięci przeglądarki.</span>
+</div>
+<script>
+  const plotno = document.getElementById('unity-canvas'), opis = document.getElementById('opis'), uwaga = document.getElementById('uwaga'), pelny = document.getElementById('pelny');
+  if (matchMedia('(pointer: coarse) and (hover: none)').matches) uwaga.textContent = 'Uwaga: gra wymaga klawiatury, na telefonie nie da się sterować.';
+  // Odświeżanie ekranu w Hz: gra dobiera do niego równy rytm klatek. Mierzone cały czas, bo zajęta
+  // przeglądarka gubi klatki: odstępy są wielokrotnością odświeżania, więc liczą się najkrótsze (trzeci, dla pewności).
+  // Karta w tle dostaje klatkę raz na sekundę; takie odstępy nic nie mówią o ekranie
+  const klatka = window.requestAnimationFrame.bind(window);
+  // Najkrótsze odstępy zawyżają wynik (165 Hz wychodziło jako 190), więc bierzemy najbliższe typowe odświeżanie nie większe od zmierzonego
+  const typowe = hz => [360, 240, 165, 144, 120, 100, 90, 75, 60, 50].find(x => x <= hz * 1.03) || hz;
+  (function mierz(poprzednia, krotkie) { klatka(t => {
+    if (t - poprzednia > 2.7 && t - poprzednia < 40) { krotkie.push(t - poprzednia); krotkie.sort((a, b) => a - b).splice(3); if (krotkie[2]) window.odswiezanie = typowe(1000 / krotkie[2]); }
+    mierz(t, krotkie);
+  }); })(performance.now(), []);
+  // Równy rytm: gra rysuje co rytm-te odświeżenie ekranu. Ustawienie vSyncCount w Unity robi to w Firefoksie zegarem, obok odświeżania
+  window.rytm = 1;
+  let ostatnia = 0;
+  window.requestAnimationFrame = f => klatka(function kolej(t) {
+    if (t !== ostatnia && t - ostatnia < (rytm - 0.5) * 1000 / (window.odswiezanie || 60)) return klatka(kolej);
+    ostatnia = t; f(t);
+  });
+  const skrypt = document.createElement('script');
+  skrypt.src = 'Build/a78dabd3c3.loader.js';
+  skrypt.onerror = () => blad('Nie udało się pobrać gry. Odśwież stronę.');
+  skrypt.onload = () => createUnityInstance(plotno, {
+    dataUrl: 'Build/0aa6ed7401.data.unityweb', frameworkUrl: 'Build/2e8a0b7ac9.framework.js.unityweb', codeUrl: 'Build/659ff7fce1.wasm.unityweb',
+    streamingAssetsUrl: 'StreamingAssets', companyName: "RowerPlock", productName: "RowerPlock", productVersion: "1.0",
+    devicePixelRatio: Math.min(devicePixelRatio, 1.5), webglContextAttributes: { powerPreference: 'high-performance' }
+  }, p => {
+    document.getElementById('postep').style.width = 100 * p + '%';
+    if (p >= 0.9) opis.textContent = 'Uruchamiam…';
+  }).then(gra => {
+    document.getElementById('ladowanie').remove(); pelny.hidden = false; plotno.focus();
+    pelny.onclick = () => { gra.SetFullscreen(1); plotno.focus(); };
+    window.gra = gra;
+  }).catch(e => blad('Gra się nie uruchomiła: ' + e));
+  function blad(t) { opis.textContent = t; uwaga.innerHTML = '<a href="../">Wróć na stronę gry</a>'; }
+  document.body.append(skrypt);
+</script>
+</body>
+</html>
