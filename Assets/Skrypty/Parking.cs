@@ -19,11 +19,20 @@ public class Parking : MonoBehaviour
         {
             int k = i * 8; var p = new Vector3(d[k], d[k + 1], d[k + 2]);
             // Co któreś auto jest zielone: wolno je wypożyczyć, reszta ma właścicieli
-            var q = Quaternion.Euler(0, d[k + 3], 0); bool naMinuty = i % CoIle == 7; Color kolor = naMinuty ? Samochod.Lakiery[Samochod.NaMinuty] : Lakier(d[k + 5], d[k + 6], d[k + 7]);
+            var q = NaStoku(ref p, d[k + 3]); bool naMinuty = i % CoIle == 7; Color kolor = naMinuty ? Samochod.Lakiery[Samochod.NaMinuty] : Lakier(d[k + 5], d[k + 6], d[k + 7]);
             auta[i] = new Auto { p = p, typ = (int)d[k + 4], m = Matrix4x4.TRS(p, q, Vector3.one), kolor = kolor, lakier = naMinuty ? Samochod.NaMinuty : Podobny(kolor), bryla = Bryla((int)d[k + 4], p, q) };
         }
     }
     const int CoIle = 12;
+
+    /// <summary>Auto stoi na wszystkich kołach: pochyla się tak jak ulica pod nim. Zmienia też wysokość na średnią spod osi.</summary>
+    static Quaternion NaStoku(ref Vector3 p, float kat)
+    {
+        const float Os = 1.3f, Bok = .75f; var d = Otoczenie.Dane; Vector3 przod = Quaternion.Euler(0, kat, 0) * Vector3.forward, bok = new Vector3(przod.z, 0, -przod.x);
+        float H(Vector3 q) => d.Teren(q.x, q.z);
+        float a = H(p + przod * Os), b = H(p - przod * Os), c = H(p + bok * Bok), e = H(p - bok * Bok); p.y += (a + b) / 2 - H(p);
+        Vector3 wzdluz = przod * (2 * Os) + Vector3.up * (a - b), wszerz = bok * (2 * Bok) + Vector3.up * (c - e); return Quaternion.LookRotation(wzdluz, Vector3.Cross(wzdluz, wszerz));
+    }
 
     static int Podobny(Color k) { int naj = 0; float d = 9; for (int i = 0; i < Samochod.NaMinuty; i++) { Vector4 r = Samochod.Lakiery[i] - k; r.w = 0; if (r.sqrMagnitude < d) { d = r.sqrMagnitude; naj = i; } } return naj; }
 

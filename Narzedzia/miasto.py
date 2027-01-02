@@ -42,7 +42,11 @@ def dolacz(D):
     D["barwy"].update(M["barwy"]); D["teren"] = {k: M["teren"][k] for k in ("x0", "y0", "krok", "nx", "ny", "z")}
     # Ze zdjęcia trafiają się „auta” i „drzewa” w rzece (łódki) i na płycie rynku (parasole)
     t = D["teren"]; woda = M["woda"] + .5; sucho = lambda p: t["z"][min(t["ny"] - 1, max(0, round((p[1] - t["y0"]) / t["krok"]))) * t["nx"] + min(t["nx"] - 1, max(0, round((p[0] - t["x0"]) / t["krok"])))] > woda
-    D["drzewa"] = [q for q in D["drzewa"] if sucho(q)]; D["auta"] = [a for a in D["auta"] if sucho(a) and not any(wewn(a[:2], p) for p in M["place"] + M["plaze"])]
+    def wys(x, y):
+        u, v = (x - t["x0"]) / t["krok"], (y - t["y0"]) / t["krok"]; i, j = min(t["nx"] - 2, max(0, int(u))), min(t["ny"] - 2, max(0, int(v))); u -= i; v -= j; w = lambda q, r: t["z"][(j + r) * t["nx"] + i + q]
+        return (w(0, 0) * (1 - u) + w(1, 0) * u) * (1 - v) + (w(0, 1) * (1 - u) + w(1, 1) * u) * v
+    spad = lambda a: abs(wys(a[0] + math.cos(a[2]) * 1.3, a[1] + math.sin(a[2]) * 1.3) - wys(a[0] - math.cos(a[2]) * 1.3, a[1] - math.sin(a[2]) * 1.3))      # na skarpie nikt nie parkuje
+    D["drzewa"] = [q for q in D["drzewa"] if sucho(q)]; D["auta"] = [a for a in D["auta"] if sucho(a) and not any(wewn(a[:2], p) for p in M["place"] + M["plaze"]) and spad(a) < .6]
     D["miasto"] = {k: M[k] for k in ("obszar", "woda", "mola", "place")} | {"fontanna": FONTANNA}
 
 
@@ -119,8 +123,10 @@ class Budowniczy:
         """Ściany obrysu z cieniem przy ziemi i pod okapem oraz kolizja."""
         z0 = dol + .6 if z0 is None else z0; k = self.klucz(mat, *p[0]); c = self.ciemniej
         for a, b in zip(p, p[1:] + p[:1]):
-            for z1, z2, k1, k2 in ((dol, z0, c(kolor, .7), c(kolor, .7)), (z0, z0 + 1.4, c(kolor, .7), kolor), (z0 + 1.4, h - 1, kolor, kolor), (h - 1, h, kolor, c(kolor, .84))):
-                self.S.wielokat(mat, [(*a, z1), (*b, z1), (*b, z2), (*a, z2)], [k1, k1, k2, k2], klucz=k)
+            # Cień przy ziemi idzie za terenem, bo na stoku jeden róg stoi dużo niżej od drugiego
+            za, zb = (max(dol + .1, min(self.z_terenu(*q) + self.PODN, h - 2.6)) for q in (a, b))
+            for (a1, b1), (a2, b2), k1, k2 in (((dol, dol), (za, zb), c(kolor, .7), c(kolor, .7)), ((za, zb), (za + 1.4, zb + 1.4), c(kolor, .7), kolor), ((za + 1.4, zb + 1.4), (h - 1, h - 1), kolor, kolor), ((h - 1, h - 1), (h, h), kolor, c(kolor, .84))):
+                self.S.wielokat(mat, [(*a, a1), (*b, b1), (*b, b2), (*a, a2)], [k1, k1, k2, k2], klucz=k)
             self.K.wielokat("Kolizja", [(*a, dol), (*b, dol), (*b, h), (*a, h)], (0, 0, 0))
 
     def plasko(self, p, z, kolor, mat="Dach", kolizja=False):
@@ -197,7 +203,8 @@ class Budowniczy:
     def kamienica(self, b):
         p = uporzadkuj(b["p"])
         if len(p) < 3: return
-        r = random.Random(b["id"]); n = len(p); zt = [self.z_terenu(*q) for q in p]; dol, z0 = min(zt) - .6, sum(zt) / n + self.PODN; pi = b["pietra"]
+        r = random.Random(b["id"]); n = len(p); zt = [self.z_terenu(*q) for q in p]; dol, z0 = min(zt) - .9, sum(zt) / n + self.PODN; pi = b["pietra"]
+        if b["id"] != RATUSZ: z0 = max(z0, max(zt) - .6)               # na stoku parter jest na wysokości górnej ulicy, a od dołu widać wyższy cokół
         pole = abs(sum(a[0] * c[1] - c[0] * a[1] for a, c in zip(p, p[1:] + p[:1]))) / 2; c_, t_, dl_, sz_ = osie(p); gosp = b["typ"] in ("garage", "garages", "service", "outbuilding", "farm_auxiliary", "warehouse") or pole < 28
         stare = not gosp and pole < 1100; dach = tuple(b["dach"]); czerwony = dach[0] > dach[2] + 24; nowy = pole > 1100 or pi >= 5
         kolor = (206, 208, 206) if nowy and not stare else r.choice(ELEWACJE) if not gosp else r.choice(((190, 182, 168), (204, 192, 170), (176, 168, 158)))
@@ -217,18 +224,21 @@ class Budowniczy:
         for i, (a, c) in enumerate(boki):
             l = math.dist(a, c)
             if not wolne[i] or l < 2.2 or gosp:
-                if gosp and l > 3.4 and wolne[i]: pl, _, _, _ = self.sciana(a, c); pl("Drzwi", l / 2, z0 + 1.1, min(2.4, l * .6), 2.1, .03, r.choice(((112, 84, 62), (96, 104, 100), (128, 124, 118))))
+                if gosp and l > 3.4 and wolne[i]: pl, _, _, _ = self.sciana(a, c); pl("Drzwi", l / 2, self.przy_scianie(a, c, l / 2, z0) + 1.1, min(2.4, l * .6), 2.1, .03, r.choice(((112, 84, 62), (96, 104, 100), (128, 124, 118))))
                 continue
             pl, bl, _, _ = self.sciana(a, c); ul = ulica[i]; co = 2.7 if stare else 3.3; m = max(1, int((l - .5) // co)); od = l / m; szo, wyo = (1.05, 1.75) if stare else (1.8, 1.55)
             if ul:
                 bl("Beton", l / 2, h - .42, l + .2, .42, .38, gzyms, -.04); bl("Beton", l / 2, z0 + .5 + pw - .1, l, .2, .14, gzyms, -.02)
-                pl("Elewacja", l / 2, z0 + .3, l, .62, .02, self.ciemniej(MUR, .74))
+                nx, ny = (c[1] - a[1]) / l * .02, (a[0] - c[0]) / l * .02; za, zc = (self.przy_scianie(a, c, s, z0) for s in (0, l))
+                self.S.wielokat("Elewacja", [(a[0] + nx, a[1] + ny, za - .5), (c[0] + nx, c[1] + ny, zc - .5), (c[0] + nx, c[1] + ny, zc + .6), (a[0] + nx, a[1] + ny, za + .6)], self.ciemniej(MUR, .74))
             brama = m // 2 if ul else -1; sklep = ul and stare and kolor != KREM and (zabytkowe(a) and r.random() < .62 or r.random() < .25)
             for k in range(pi):
                 for j in range(m):
-                    s = (j + .5) * od; z = z0 + .5 + k * pw + 1.75
-                    if k == 0 and j == brama: self.drzwi(pl, bl, s, z0, r); continue
-                    if k == 0 and sklep: self.witryna(pl, bl, s, z0, od, r); continue
+                    s = (j + .5) * od; z = z0 + .5 + k * pw + 1.75; zs = self.przy_scianie(a, c, s, z0)
+                    if k == 0 and j == brama: self.drzwi(pl, bl, s, zs, r)
+                    elif k == 0 and sklep: self.witryna(pl, bl, s, zs, od, r)
+                    elif k == 0 and ul and z0 - zs > 1.3: pl("Elewacja", s, zs + 1.05, 1.1, .75, .03, gzyms); pl("Szyba", s, zs + 1.05, .9, .55, .05, (58, 68, 78))      # okienko piwnicy
+                    if k == 0 and (j == brama or sklep) and z0 - zs < 2.2: continue
                     if not ul and r.random() < .25: continue
                     szkl = self.ciemniej((92, 112, 128), r.uniform(.7, 1.15))
                     if ul:
@@ -251,6 +261,10 @@ class Budowniczy:
         if b["nazwa"] and not b["nazwa"].startswith("Muzeum Diec"):
             i = max(range(n), key=lambda q: math.dist(*boki[q]) * (2 if ulica[q] else 1)); self.tabliczka(*boki[i], b["nazwa"], min(h - .7, z0 + 4.35), 8)
         return p, z0, h, d, wys, boki
+
+    def przy_scianie(self, a, c, s, z0):
+        """Wysokość chodnika pod ścianą a-c w odległości s od jej początku; najwyżej trochę ponad parterem."""
+        l = math.dist(a, c); tx, ty = (c[0] - a[0]) / l, (c[1] - a[1]) / l; return min(z0 + .7, self.z_terenu(a[0] + tx * s + ty * .5, a[1] + ty * s - tx * .5) + self.PODN)
 
     def tabliczka(self, a, c, tekst, z, szer):
         l = math.dist(a, c); nn = ((c[1] - a[1]) / l, (a[0] - c[0]) / l)
